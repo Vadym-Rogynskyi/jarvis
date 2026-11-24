@@ -111,13 +111,18 @@ export function WatchPreviewCard({ preview, onSaved }: { preview: WatchPreview; 
   const [time, setTime] = React.useState(`${String(parsed.BYHOUR).padStart(2, "0")}:${String(parsed.BYMINUTE).padStart(2, "0")}`);
   const [threshold, setThreshold] = React.useState(preview.spec.threshold);
   const [channel, setChannel] = React.useState(preview.spec.channel);
+  const [urls, setUrls] = React.useState<string>(preview.spec.sources.filter((x: string) => x.startsWith("url:")).map((x: string) => x.slice(4)).join(", "));
   const [saved, setSaved] = React.useState<{ id: string; summary: string } | null>(null);
   const [busy, setBusy] = React.useState(false);
   const enable = async () => {
     setBusy(true);
     try {
       const [h, m] = time.split(":").map(Number);
-      const spec = { ...preview.spec, query, threshold, channel, geography: { ...preview.spec.geography, states: states.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean) } };
+      const urlSources = urls.split(",").map((u) => u.trim()).filter((u) => /^https?:\/\//.test(u)).map((u) => `url:${u}`);
+      const keep = preview.spec.sources.filter((x: string) => !x.startsWith("url:"));
+      const sources = [...keep, ...urlSources];
+      if (!sources.length) throw new Error("Add at least one source URL (or configure live search).");
+      const spec = { ...preview.spec, sources, query, threshold, channel, geography: { ...preview.spec.geography, states: states.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean) } };
       const r = await api<{ watch: { id: string }; baseline: { summary: string } | null }>("watches", { method: "POST", json: { name, spec, scheduleRule: `FREQ=WEEKLY;BYDAY=${days.join(",")};BYHOUR=${h};BYMINUTE=${m}`, enable: true } });
       setSaved({ id: r.watch.id, summary: r.baseline?.summary ?? "Saved." });
       toast("Watch enabled.");
@@ -139,6 +144,7 @@ export function WatchPreviewCard({ preview, onSaved }: { preview: WatchPreview; 
         <label className="field">States (geography)<input className="input" value={states} onChange={(e) => setStates(e.target.value)} /></label>
         <label className="field">Time ({preview.timezone})<input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
         <label className="field">Alert when<select className="input" value={threshold} onChange={(e) => setThreshold(e.target.value)}><option value="new_or_changed">New, changed or removed</option><option value="new_only">New listings only</option><option value="deadline_changes">Deadline changes only</option></select></label>
+        {session.mode === "personal" && <label className="field">Job-board URLs (comma separated, read via schema.org JobPosting)<input className="input" value={urls} onChange={(e) => setUrls(e.target.value)} placeholder="https://…" /></label>}
         <label className="field">Channel<select className="input" value={channel} onChange={(e) => setChannel(e.target.value)}><option value="inbox">In-app inbox</option><option value="email">Email</option><option value="both">Both</option></select></label>
       </div>
       <fieldset className="row" style={{ border: "none", padding: 0, margin: "10px 0" }}>

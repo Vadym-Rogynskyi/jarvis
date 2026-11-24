@@ -6,7 +6,7 @@ import { encryptJson, hashPassword, hmac, safeEqual, verifyPassword } from "@/li
 import { systemClock } from "@/lib/clock";
 import { nowIso, type Ctx } from "./context";
 import { cookieOptions, encodeSession, SESSION_COOKIE, type Session } from "./session";
-import { ctxFromSession, deploymentMode, ownerExists, readSession, resetDemoVisitor, startDemoVisitor } from "./auth";
+import { ctxFromSession, deploymentMode, ensureDemoVisitor, ownerExists, readSession, resetDemoVisitor, startDemoVisitor } from "./auth";
 import { configReport } from "./config";
 import { googleAuthUrl, googleConfigured, exchangeCode, GOOGLE_SCOPES, markConnection } from "./providers/google";
 import { runAgent } from "@/agent/runtime";
@@ -509,6 +509,7 @@ export async function dispatch(req: Request, segments: string[]): Promise<Respon
   if (!found) return json({ error: "Not found" }, 404);
   try {
     const session = readSession(req);
+    await ensureDemoVisitor(session);
     let result: unknown;
     if (found.auth === "public") result = await (found.handler as PublicHandler)({ req, params, session, url });
     else {

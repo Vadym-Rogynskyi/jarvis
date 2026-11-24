@@ -67,7 +67,10 @@ export function previewWatch(ctx: Ctx, text: string): WatchPreview {
     keywords,
     exclude: [],
     geography: { label: geoLabel, states: allStates },
-    sources: ctx.mode === "demo" || process.env.JARVIS_FIXTURE_PROVIDERS === "1" ? ["board", "conf"] : ["search"],
+    sources:
+      ctx.mode === "demo" || process.env.JARVIS_FIXTURE_PROVIDERS === "1"
+        ? ["board", "conf"]
+        : [...(text.match(/https?:\/\/[^\s,]+/g) ?? []).map((u) => `url:${u}`), ...(ctx.providers.research ? ["search"] : [])].concat(ctx.providers.research || /https?:\/\//.test(text) ? [] : ["search"]),
     threshold: "new_or_changed",
     channel: getPrefs(ctx).notification_channel,
   });

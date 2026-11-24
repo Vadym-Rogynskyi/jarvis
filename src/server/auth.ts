@@ -50,3 +50,16 @@ export async function resetDemoVisitor(userId: string) {
 export function ownerExists() {
   return !!one(getDb("personal"), "SELECT 1 FROM users WHERE kind = 'owner'");
 }
+
+/**
+ * Serverless instances don't share disk. If a demo visitor lands on an instance that has never seen
+ * them, re-seed the same fictional workspace under their id (content is deterministic).
+ */
+export async function ensureDemoVisitor(s: Session | null) {
+  if (s?.kind !== "demo") return;
+  const db = getDb("demo");
+  if (one(db, "SELECT 1 FROM users WHERE id = ?", s.userId)) return;
+  if (!/^vis_[a-f0-9]{20}$/.test(s.userId)) return;
+  await seedDemoWorkspace(db, s.userId);
+  run(db, "INSERT OR REPLACE INTO demo_sessions (user_id, started_at) VALUES (?, ?)", s.userId, s.startedAt);
+}
