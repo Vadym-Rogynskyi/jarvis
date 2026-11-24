@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { getDb, one, run } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { makeCtx, type Ctx } from "./context";
@@ -8,9 +7,10 @@ import { seedDemoWorkspace, purgeUser, pruneDemoVisitors } from "./demo/seed";
 /** "demo" deployments (e.g. the public Vercel demo) never expose personal mode at all. */
 export const deploymentMode = (): "full" | "demo" => (process.env.DEPLOYMENT_MODE === "demo" ? "demo" : "full");
 
-export async function readSession(): Promise<Session | null> {
-  const jar = await cookies();
-  return decodeSession(jar.get(SESSION_COOKIE)?.value);
+export function readSession(req: Request): Session | null {
+  const raw = req.headers.get("cookie") ?? "";
+  const m = raw.split(/;\s*/).find((c) => c.startsWith(`${SESSION_COOKIE}=`));
+  return decodeSession(m ? decodeURIComponent(m.slice(SESSION_COOKIE.length + 1)) : null);
 }
 
 /** Resolves the session to a context bound to the correct database. Returns null if not signed in. */

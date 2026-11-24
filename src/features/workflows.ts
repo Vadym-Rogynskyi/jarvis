@@ -177,6 +177,7 @@ export function compareOpportunities(ctx: Ctx, keys?: string[]) {
   };
   return pick.map((r) => ({
     key: String(r.listing_key),
+    ref: `${r.watch_id}:${r.listing_key}`,
     title: String(r.title),
     organization: String(r.organization),
     location: r.location ?? "unlisted",

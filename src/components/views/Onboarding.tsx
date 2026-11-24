@@ -11,11 +11,13 @@ export function OnboardingView() {
   const [step, setStep] = React.useState(0);
   const status = useAsync<{ integrations: { id: string; label: string; status: string; nextStep: string | null }[] }>(() => api("status"), [step]);
   const [brief, setBrief] = React.useState<{ headline: string; dateLabel: string } | null>(null);
+  const [ready, setReady] = React.useState(false);
   React.useEffect(() => {
-    api("settings").then((p: unknown) => {
-      const prefs = p as { topics: string[] };
-      if (!prefs.topics.length) api("settings", { method: "PATCH", json: { topics: ["Business & MBA coursework", "Finance", "Analytics", "Tennis coaching", "Software projects"] } });
-    });
+    (async () => {
+      const prefs = await api<{ topics: string[] }>("settings");
+      if (!prefs.topics.length) await api("settings", { method: "PATCH", json: { topics: ["Business & MBA coursework", "Finance", "Analytics", "Tennis coaching", "Software projects"] } });
+      setReady(true);
+    })();
   }, []);
   const finish = async () => {
     await api("settings", { method: "PATCH", json: { onboarded: true } });
@@ -33,7 +35,7 @@ export function OnboardingView() {
         <section className="card">
           <h2>Hi {session.name} — tell Jarvis how you work</h2>
           <p className="small muted">These are editable suggestions (timezone defaults to America/New_York). You can change everything later in Settings.</p>
-          <ProfileForm submitLabel="Save and continue" onSaved={() => setStep(1)} />
+          {ready ? <ProfileForm submitLabel="Save and continue" onSaved={() => setStep(1)} /> : <p className="muted">Loading…</p>}
         </section>
       )}
       {step === 1 && (

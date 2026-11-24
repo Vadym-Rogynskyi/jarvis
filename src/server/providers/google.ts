@@ -73,7 +73,7 @@ function loadTokens({ db, userId }: GoogleDeps): GoogleTokens {
 export function markConnection(db: Db, userId: string, provider: string, fields: { status?: string; error?: string | null; success?: boolean; now: string }) {
   run(
     db,
-    `INSERT INTO connections (id, user_id, provider, status, updated_at, last_attempt_at) VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO connections (id, user_id, provider, status, updated_at, last_attempt_at, last_success_at, last_error) VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? THEN ? END, ?)
      ON CONFLICT(user_id, provider) DO UPDATE SET
        status = COALESCE(?, status), last_attempt_at = ?, updated_at = ?,
        last_error = CASE WHEN ? THEN NULL ELSE COALESCE(?, last_error) END,
@@ -84,6 +84,9 @@ export function markConnection(db: Db, userId: string, provider: string, fields:
     fields.status ?? "error",
     fields.now,
     fields.now,
+    fields.success ? 1 : 0,
+    fields.now,
+    fields.error ?? null,
     fields.status ?? null,
     fields.now,
     fields.now,

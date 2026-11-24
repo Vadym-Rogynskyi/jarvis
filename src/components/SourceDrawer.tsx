@@ -11,7 +11,10 @@ import { Icon, Pill } from "./ui";
 export function SourceDrawer({ source, onClose }: { source: SourceRef | null; onClose: () => void }) {
   const { session, toast, refresh } = useApp();
   const tz = session.timezone;
-  const [data, setData] = React.useState<Record<string, unknown> | null>(null);
+  const [loaded, setLoaded] = React.useState<{ key: string; data: Record<string, unknown> } | null>(null);
+  const key = source ? `${source.kind}:${source.ref}` : "";
+  const data = loaded?.key === key ? loaded.data : null;
+  const setData = (d: Record<string, unknown> | null) => setLoaded(d ? { key, data: d } : null);
   const [err, setErr] = React.useState<string | null>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const lastFocus = React.useRef<HTMLElement | null>(null);
@@ -32,6 +35,7 @@ export function SourceDrawer({ source, onClose }: { source: SourceRef | null; on
       .then((d) => setData(k === "memory" ? { memory: (d as unknown as Record<string, unknown>[]).find((m) => m.id === source.ref) ?? null } : d))
       .catch((e) => setErr((e as Error).message));
     setTimeout(() => closeRef.current?.focus(), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
 
   React.useEffect(() => {

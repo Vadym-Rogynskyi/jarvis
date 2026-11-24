@@ -508,7 +508,7 @@ export async function dispatch(req: Request, segments: string[]): Promise<Respon
   }
   if (!found) return json({ error: "Not found" }, 404);
   try {
-    const session = await readSession();
+    const session = readSession(req);
     let result: unknown;
     if (found.auth === "public") result = await (found.handler as PublicHandler)({ req, params, session, url });
     else {

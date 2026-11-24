@@ -185,7 +185,7 @@ export async function generateBriefing(ctx: Ctx, kind: BriefKind = "on_demand", 
     .filter((t) => t.due_at && new Date(t.due_at).getTime() <= horizon)
     .map((t) => ({ id: `dl_${t.id}`, text: t.title, detail: `Due ${relativeDay(t.due_at!, now, ctx.tz)} at ${fmtLocal(t.due_at!, ctx.tz, { date: false })}`, refs: [{ kind: "task" as const, id: t.id, label: t.title }] }));
   const listingDeadlines = all<{ watch_id: string; listing_key: string; title: string; organization: string; deadline: string }>(ctx.db, "SELECT watch_id, listing_key, title, organization, deadline FROM watch_listings WHERE user_id = ? AND state = 'active' AND deadline IS NOT NULL AND deadline >= ? AND deadline <= ? ORDER BY deadline", ctx.userId, local.toISODate()!, DateTime.fromMillis(horizon).toISODate()!);
-  for (const l of listingDeadlines) deadlines.push({ id: `dl_l_${l.listing_key}`, text: `${l.organization}: ${l.title}`, detail: `Application deadline ${fmtDay(l.deadline)} (from your watch)`, refs: [{ kind: "listing", id: `${l.watch_id}:${l.listing_key}`, label: "Listing" }] });
+  for (const l of listingDeadlines) deadlines.push({ id: `dl_l_${l.listing_key}`, text: `${l.organization}: ${l.title}`, detail: `Application deadline ${fmtDay(l.deadline)} (from your watch)`, refs: [{ kind: "listing", id: `${l.watch_id}:${l.listing_key}`, label: `${l.organization} listing` }] });
 
   const snapshot = takeSnapshot(ctx);
   // Morning/weekly briefs compare with the previous successful brief. On-demand briefs compare with the

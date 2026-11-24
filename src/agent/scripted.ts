@@ -655,7 +655,7 @@ const compareIntent: Intent = async (s) => {
   return out(s, {
     text: `Here are ${rows.length} opportunities side by side. Missing details are marked “unlisted” rather than guessed.${mem ? ` For MBA scheduling fit I used your saved preference: “${mem.value}”.` : " MBA scheduling fit needs your class schedule; add it to memory (e.g. “Remember that my MBA classes are Tue/Thu evenings”)."}`,
     table: { columns: ["Organization", "Role", "Location", "Benefits", "Duties", "Deadline", "Link"], rows: rows.map((x) => [x.organization, x.title, x.location, x.benefits, x.duties, x.deadline, x.url]) },
-    items: rows.map((x) => ({ label: `${x.organization} — ${x.title}`, kind: "listing", ref: x.key, detail: `${x.location}; deadline ${x.deadline}; ${x.benefits}` })),
+    items: rows.map((x) => ({ label: `${x.organization} — ${x.title}`, kind: "listing", ref: x.ref, detail: `${x.location}; deadline ${x.deadline}; ${x.benefits}` })),
     citations: r.citations,
     intent: "compare",
   });

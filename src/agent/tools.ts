@@ -290,7 +290,7 @@ export const TOOLS = [
     input: z.object({}),
     async handler({ ctx }) {
       const r = compareOpportunities(ctx);
-      return { summary: `Compared ${r.length} listings`, data: r, citations: r.map((x) => ({ id: `listing:${x.key}`, kind: "listing" as const, scope: "public" as const, label: `${x.organization} — ${x.title}`, ref: x.key, url: x.url, fictional: ctx.mode === "demo" })) };
+      return { summary: `Compared ${r.length} listings`, data: r, citations: r.map((x) => ({ id: `listing:${x.key}`, kind: "listing" as const, scope: "public" as const, label: `${x.organization} — ${x.title}`, ref: x.ref, url: x.url, fictional: ctx.mode === "demo" })) };
     },
   }),
 ] as const;
