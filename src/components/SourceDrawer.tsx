@@ -26,7 +26,7 @@ export function SourceDrawer({ source, onClose }: { source: SourceRef | null; on
     setErr(null);
     const k = source.kind;
     const path =
-      k === "event" ? `events/${source.ref}` : k === "task" ? `tasks/${source.ref}` : k === "passage" || k === "email" ? (source.ref.startsWith("doc_") ? `library/${source.ref}` : `passages/${source.ref}`) : k === "web" ? `sources/${source.ref}` : k === "listing" ? `listings/${source.ref.split(":")[0]}/${source.ref.split(":")[1]}` : k === "memory" ? "memory" : null;
+      k === "event" ? `events/${source.ref}` : k === "task" ? `tasks/${source.ref}` : k === "passage" || k === "email" ? (source.ref.startsWith("doc_") ? `library/${source.ref}` : `passages/${source.ref}`) : k === "web" ? `sources/${source.ref}` : k === "listing" ? `listings/${source.ref.split(":")[0]}/${source.ref.split(":")[1]}` : k === "memory" ? "memory" : k === "bill" ? `bills/${source.ref}` : null;
     if (!path) {
       setData({});
       return;
@@ -81,7 +81,7 @@ export function SourceDrawer({ source, onClose }: { source: SourceRef | null; on
 }
 
 function titleFor(s: SourceRef) {
-  return { event: "Calendar event", task: "Task", passage: "Document passage", email: "Message", web: "Public source", listing: "Listing", memory: "Saved memory", briefing: "Briefing" }[s.kind] ?? "Source";
+  return { event: "Calendar event", task: "Task", passage: "Document passage", email: "Message", web: "Public source", listing: "Listing", memory: "Saved memory", briefing: "Briefing", bill: "Bill from your email" }[s.kind] ?? "Source";
 }
 
 function Body({ source, data, tz, onReminder, fictional }: { source: SourceRef; data: Record<string, unknown>; tz?: string; onReminder: (t: string, d: string | null, ref: string) => void; fictional: boolean }) {
@@ -204,6 +204,8 @@ function Body({ source, data, tz, onReminder, fictional }: { source: SourceRef; 
         </>
       );
     }
+    case "bill":
+      return <BillBody bill={d} tz={tz} onReminder={onReminder} fictional={fictional} />;
     default:
       return <p className="muted">{source.label}</p>;
   }
@@ -219,6 +221,52 @@ function Highlighted({ text, needle }: { text: string; needle?: string }) {
       {text.slice(0, i)}
       <mark>{text.slice(i, i + n.length)}</mark>
       {text.slice(i + n.length)}
+    </>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function BillBody({ bill, tz, onReminder, fictional }: { bill: Record<string, any>; tz?: string; onReminder: (t: string, d: string | null, ref: string) => void; fictional: boolean }) {
+  const { toast, refresh } = useApp();
+  const [b, setB] = React.useState(bill);
+  const setStatus = async (status: "open" | "paid" | "dismissed") => {
+    try {
+      setB(await api(`bills/${b.id}/status`, { method: "POST", json: { status } }));
+      toast(status === "paid" ? "Marked paid. (Jarvis doesn't make payments.)" : status === "dismissed" ? "Dismissed." : "Reopened.");
+      refresh();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+  const amount = b.amount_cents === null ? "Not stated in the email" : `$${(b.amount_cents / 100).toFixed(2)}`;
+  return (
+    <>
+      <div className="item-title">{b.vendor}</div>
+      <div className="row small muted"><Pill s={b.status === "open" ? (b.past_due ? "error" : "pending") : "completed"}>{b.status === "open" ? (b.past_due ? "past due" : "open") : b.status}</Pill>{fictional && <span className="badge-demo">Fictional email</span>}</div>
+      <dl className="kv">
+        <dt>Type</dt><dd>{b.kind === "renewal" ? "Subscription / renewal" : b.kind === "deadline" ? "Deadline" : "Bill"}</dd>
+        <dt>Amount</dt><dd>{amount}</dd>
+        <dt>{b.kind === "renewal" ? "Renews" : "Due"}</dt><dd>{b.due_date ? fmtDate(`${b.due_date}T12:00:00Z`, "UTC") : "No date in the email"}</dd>
+        <dt>Email</dt><dd>“{b.subject}”</dd>
+        <dt>From</dt><dd className="small">{b.source_from}</dd>
+        <dt>Received</dt><dd>{fmtTime(b.source_date, tz)}{b.message_ids?.length > 1 ? ` · ${b.message_ids.length} emails merged` : ""}</dd>
+        {b.status_note && (<><dt>Note</dt><dd>{b.status_note}</dd></>)}
+      </dl>
+      {b.snippet && <div className="quote">{b.snippet}</div>}
+      <div><div className="tiny faint">Why Jarvis thinks this is a bill</div><ul className="reasons">{b.reasons.map((r: string) => <li key={r}>{r}</li>)}</ul></div>
+      <p className="tiny faint">Amounts and dates are read from the email text. Check the original before paying. Jarvis never pays bills.</p>
+      <div className="row">
+        {b.status === "open" ? (
+          <>
+            <button className="btn btn-primary" onClick={() => setStatus("paid")}>I paid it</button>
+            {b.due_date && <button className="btn" onClick={() => onReminder(`Pay ${b.vendor} (${amount})`, new Date(`${b.due_date}T13:00:00Z`).toISOString(), b.id)}>Remind me as a task</button>}
+            <button className="btn btn-ghost" onClick={() => setStatus("dismissed")}>Not a bill</button>
+          </>
+        ) : (
+          <button className="btn" onClick={() => setStatus("open")}>Reopen</button>
+        )}
+        {b.link && !fictional && <a className="btn" href={b.link} target="_blank" rel="noopener noreferrer">Open in Gmail ↗</a>}
+      </div>
     </>
   );
 }

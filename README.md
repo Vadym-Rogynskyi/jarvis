@@ -9,7 +9,7 @@ It runs in two modes that are separated at the server **and** data layers:
 | Who | You (owner login) | Anyone, instantly at `/demo` |
 | Data | `data/jarvis.db` | `data/demo.db` (a different file), one fictional workspace per visitor |
 | AI / search | Claude + web search if `ANTHROPIC_API_KEY` is set; otherwise the local engine | Scripted, labelled “scripted”; never calls paid services |
-| Calendar / email | Google Calendar (optional), Gmail send (optional) | Local fictional calendar; “sends” go to a scripted outbox |
+| Calendar / email | Google Calendar (optional), Gmail send (optional), Gmail read-only bill watcher (optional) | Local fictional calendar; “sends” go to a scripted outbox |
 | Scheduler | Worker process or cron endpoint | “Run now” only |
 
 ---
@@ -74,6 +74,7 @@ Run `npm run config:check` after editing `.env.local`. Settings → Integrations
 
 * **Claude (model + live web research)** — set `ANTHROPIC_API_KEY` (optional `ANTHROPIC_MODEL`, default `claude-sonnet-5-5`). Without it, Jarvis uses its deterministic local engine (same tools, same approvals) and research reports “not configured”.
 * **Google Calendar** — Google Cloud Console → APIs & Services → enable *Google Calendar API* (and *Gmail API* if you want sending) → OAuth consent screen (External, add yourself as test user) → Credentials → OAuth client ID (Web) with redirect URI `http://localhost:3000/api/integrations/google/callback`. Put the three `GOOGLE_*` values in `.env.local`, restart, then Settings → Integrations → **Connect Google Calendar** (scope `calendar.events`) or **Connect + allow sending email** (adds `gmail.send` only — Jarvis cannot read your mail). Tokens are AES-GCM encrypted with `SESSION_SECRET`. Disconnect removes tokens; cached events stay readable.
+* **Bill & deadline watcher (optional, read-only)** — needs the *Gmail API* enabled on the same OAuth client. Settings → Integrations → **Connect + watch my bills (read-only)** (or **Add bill watching** if Google is already connected). This adds the `gmail.readonly` scope only: Jarvis can search for bill-like emails but can never send, label, archive, delete or pay anything. Each morning (with the brief) it checks the last 45 days of mail, pulls out vendor / amount / due date with local rules (no email text is sent to a model), merges reminder emails for the same bill, marks a bill paid when a payment-confirmation email arrives, and sends **one** digest notification when something is overdue or due within 7 days. Only a 200-character snippet and the extracted fields are stored. Today → **Bills** lists them; “Paid” and “Not a bill” are labels you set. Disconnect Google to stop it. The demo reads a fictional inbox.
 * **Email alerts** — `RESEND_API_KEY` + `NOTIFY_FROM_EMAIL` (a sender on a domain verified in Resend), then add your address in Settings → Delivery.
 
 Messages for drafting: Jarvis reads threads you import into the Library tagged `email` (`.txt`). It never invents a prior conversation, attachment, or commitment.
@@ -116,7 +117,7 @@ src/
     providers/         adapters: anthropic (model + web search), google (calendar, gmail send),
                        resend, listings (JSON-LD + search), local calendar, fixtures, SSRF-guarded fetch
     demo/              fictional documents + deterministic seed
-  features/            briefing, calendar, planning (slot math), proposals (approvals + commit handlers),
+  features/            briefing, bills (read-only email bill watcher), calendar, planning (slot math), proposals (approvals + commit handlers),
                        drafts, tasks, watches, notifications, scheduler, library, memory, research,
                        workflows (calculators), conversations, core (prefs, activity, budgets)
   agent/               versioned prompt loader + bounded tool loop (runtime.ts), typed tools (tools.ts),

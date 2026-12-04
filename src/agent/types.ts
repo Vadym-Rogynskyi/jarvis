@@ -3,7 +3,7 @@ import type { WatchPreview } from "@/features/watches";
 
 export interface Citation {
   id: string;
-  kind: "web" | "passage" | "event" | "task" | "listing" | "memory" | "email" | "briefing";
+  kind: "web" | "passage" | "event" | "task" | "listing" | "memory" | "email" | "briefing" | "bill";
   scope: "workspace" | "public";
   label: string;
   ref: string; // id used by the source drawer

@@ -3,6 +3,7 @@ import { all, one, run } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { fmtLocal, fmtRange, relativeDay, utcIso } from "@/lib/time";
 import { nowIso, type Ctx } from "@/server/context";
+import { billDigest, billLine, fmtMoney, lastBillScan } from "./bills";
 import { calendarCoverage, dayRange, eventsBetween, syncCalendar, type CalendarCoverage, type EventRow } from "./calendar";
 import { getPrefs } from "./core";
 import { activeMemories } from "./memory";
@@ -12,7 +13,7 @@ import { listTasks, type TaskRow } from "./tasks";
 export type BriefKind = "on_demand" | "morning" | "weekly";
 
 export interface BriefRef {
-  kind: "event" | "task" | "listing" | "source" | "passage" | "watch";
+  kind: "event" | "task" | "listing" | "source" | "passage" | "watch" | "bill";
   id: string;
   label: string;
 }
@@ -186,6 +187,11 @@ export async function generateBriefing(ctx: Ctx, kind: BriefKind = "on_demand", 
     .map((t) => ({ id: `dl_${t.id}`, text: t.title, detail: `Due ${relativeDay(t.due_at!, now, ctx.tz)} at ${fmtLocal(t.due_at!, ctx.tz, { date: false })}`, refs: [{ kind: "task" as const, id: t.id, label: t.title }] }));
   const listingDeadlines = all<{ watch_id: string; listing_key: string; title: string; organization: string; deadline: string }>(ctx.db, "SELECT watch_id, listing_key, title, organization, deadline FROM watch_listings WHERE user_id = ? AND state = 'active' AND deadline IS NOT NULL AND deadline >= ? AND deadline <= ? ORDER BY deadline", ctx.userId, local.toISODate()!, DateTime.fromMillis(horizon).toISODate()!);
   for (const l of listingDeadlines) deadlines.push({ id: `dl_l_${l.listing_key}`, text: `${l.organization}: ${l.title}`, detail: `Application deadline ${fmtDay(l.deadline)} (from your watch)`, refs: [{ kind: "listing", id: `${l.watch_id}:${l.listing_key}`, label: `${l.organization} listing` }] });
+  // Bills from the bill watcher: overdue first, then anything due inside the brief's horizon.
+  const bills = billDigest(ctx);
+  const horizonDate = DateTime.fromMillis(horizon).setZone(ctx.tz).toISODate()!;
+  for (const bl of [...bills.overdue, ...bills.dueSoon.filter((x) => x.due_date! <= horizonDate)])
+    deadlines.push({ id: `dl_b_${bl.id}`, text: billLine(bl, bills.today), detail: bills.overdue.includes(bl) ? "Overdue bill (from your email)" : `${bl.kind === "renewal" ? "Renewal" : "Bill"} from your email${bl.amount_cents !== null ? ` · ${fmtMoney(bl.amount_cents)}` : ""}`, refs: [{ kind: "bill", id: bl.id, label: `${bl.vendor} email` }] });
 
   const snapshot = takeSnapshot(ctx);
   // Morning/weekly briefs compare with the previous successful brief. On-demand briefs compare with the
@@ -206,7 +212,11 @@ export async function generateBriefing(ctx: Ctx, kind: BriefKind = "on_demand", 
     message: w.last_success_at ? `Last checked ${fmtLocal(w.last_success_at, ctx.tz)}${w.last_error ? ` (${w.last_error.slice(0, 80)})` : ""}` : "Not checked yet",
     lastSuccessAt: w.last_success_at,
   }));
-  const coverageAll = [coverage, { source: "tasks", label: "Tasks", state: "ok", message: `${tasks.length} open task${tasks.length === 1 ? "" : "s"} in Jarvis.`, lastSuccessAt: nowIso(ctx) }, ...watchCoverage];
+  const scan = lastBillScan(ctx);
+  const billCoverage = ctx.providers.mailReader
+    ? [{ source: "bills", label: "Bills (email)", state: !scan ? "pending" : scan.status === "failed" ? "error" : "ok", message: !scan ? "Not checked yet" : scan.status === "failed" ? (scan.error ?? "Last check failed") : `Last checked ${fmtLocal(scan.finished_at ?? scan.started_at, ctx.tz)} · ${bills.headline}`, lastSuccessAt: scan?.status === "succeeded" ? scan.finished_at : null }]
+    : [];
+  const coverageAll = [coverage, { source: "tasks", label: "Tasks", state: "ok", message: `${tasks.length} open task${tasks.length === 1 ? "" : "s"} in Jarvis.`, lastSuccessAt: nowIso(ctx) }, ...watchCoverage, ...billCoverage];
 
   const headline =
     coverage.state === "revoked"

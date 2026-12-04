@@ -681,7 +681,19 @@ const helpIntent: Intent = async (s) =>
 
 const firstSentence = (t: string) => (t.replace(/\*\*/g, "").match(/^[\s\S]*?[.!?](\s|$)/)?.[0] ?? t).trim();
 
-const INTENTS: Intent[] = [followShorter, followNumbers, followSource, followTask, followOrdinal, memoryIntent, whyFirst, reviseScheduleIntent, moveIntent, scheduleIntent, draftIntent, meetingPrepIntent, notesIntent, backwardPlanIntent, libraryIntent, breakEvenIntent, portfolioIntent, watchIntent, compareIntent, projectUpdateIntent, researchIntent, briefingIntent];
+async function billsIntent(s: Scope): Promise<AnswerPayload | null> {
+  if (!/\b(bills?|invoices?|what do i owe|payments? (are )?due|renewals?|subscriptions? (renew|due)|overdue)\b/i.test(s.lower)) return null;
+  const r = await tool(s, "list_bills", {});
+  const d = r.data as { connected: boolean; headline: string; overdue: { id: string; line: string }[]; dueSoon: { id: string; line: string }[]; later: { id: string; line: string }[]; noDate: { id: string; line: string }[] };
+  if (!d.connected) return out(s, { text: "Bill watching isn't connected yet. In Settings → Integrations, choose **Connect + watch my bills (read-only)**. Jarvis will then read bill emails each morning but can never send, delete or pay anything.", intent: "bills" });
+  const sec = (title: string, xs: { line: string }[]) => (xs.length ? `**${title}**\n${xs.map((x) => `- ${x.line}`).join("\n")}` : null);
+  const parts = [`${d.headline}.`, sec("Overdue", d.overdue), sec("Due in the next 7 days", d.dueSoon), sec("Later", d.later), sec("No due date in the email", d.noDate)].filter(Boolean);
+  parts.push("I can't pay bills. Mark them paid in Today → Bills, or say “turn the first one into a task” for a reminder.");
+  const items = [...d.overdue, ...d.dueSoon, ...d.later, ...d.noDate].map((x) => ({ label: x.line, kind: "bill", ref: x.id }));
+  return out(s, { text: parts.join("\n\n"), short: d.headline, items, citations: r.citations ?? [], intent: "bills" });
+}
+
+const INTENTS: Intent[] = [followShorter, followNumbers, followSource, followTask, followOrdinal, memoryIntent, whyFirst, billsIntent, reviseScheduleIntent, moveIntent, scheduleIntent, draftIntent, meetingPrepIntent, notesIntent, backwardPlanIntent, libraryIntent, breakEvenIntent, portfolioIntent, watchIntent, compareIntent, projectUpdateIntent, researchIntent, briefingIntent];
 
 export async function runScripted(tc: ToolContext, history: MessageRow[], progress: Progress, engine: AnswerPayload["engine"]): Promise<AnswerPayload> {
   const prev = [...history].reverse().find((h) => h.role === "assistant" && h.payload)?.payload ?? null;

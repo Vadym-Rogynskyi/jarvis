@@ -1,6 +1,7 @@
 "use client";
 import React from "react";
 import type { Briefing, BriefItem, Priority } from "@/features/briefing";
+import type { BillDigest, BillItem } from "@/features/bills";
 import { api, fmtTime } from "../client";
 import { useApp } from "../AppContext";
 import { ProposalCard } from "../ProposalCard";
@@ -133,7 +134,8 @@ export function TodayView() {
         )}
       </div>
 
-      <aside aria-label="Tasks and approvals">
+      <aside aria-label="Bills, tasks and approvals">
+        <BillsCard />
         <section className="card">
           <h2>Pending approvals</h2>
           {proposals.data?.length ? proposals.data.slice(0, 4).map((p) => <ProposalCard key={p.id} id={p.id} />) : <p className="muted small">Nothing waiting for your approval.</p>}
@@ -170,7 +172,7 @@ function Item({ item, onTask, openSource, compact }: { item: BriefItem; onTask: 
         {item.detail && <div className="small muted">{item.detail}</div>}
         <div className="actions">
           {item.refs.map((r) => (
-            <button key={`${r.kind}:${r.id}`} className="chip" onClick={() => openSource({ kind: r.kind === "listing" ? "listing" : r.kind === "event" ? "event" : "task", ref: r.id, label: r.label })} aria-label={`Open source: ${r.label}`}>
+            <button key={`${r.kind}:${r.id}`} className="chip" onClick={() => openSource({ kind: r.kind === "listing" ? "listing" : r.kind === "event" ? "event" : r.kind === "bill" ? "bill" : "task", ref: r.id, label: r.label })} aria-label={`Open source: ${r.label}`}>
               ↗ {r.label}
             </button>
           ))}
@@ -223,4 +225,108 @@ function TaskQuickAdd({ onAdd }: { onAdd: () => void }) {
       </div>
     </form>
   );
+}
+
+interface BillsResponse {
+  connected: boolean;
+  source: string | null;
+  lastScan: { status: string; finished_at: string | null; started_at: string; error: string | null } | null;
+  digest: BillDigest;
+}
+
+/** Bill & deadline watcher: one glanceable list. Jarvis reads email only; it never pays anything. */
+function BillsCard() {
+  const { session, toast, openSource, refresh, refreshKey } = useApp();
+  const tz = session.timezone;
+  const [scanning, setScanning] = React.useState(false);
+  const [showLater, setShowLater] = React.useState(false);
+  const bills = useAsync<BillsResponse>(() => api("bills"), [refreshKey]);
+  const ref = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(location.search).get("panel") === "bills") ref.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
+  const scan = async () => {
+    setScanning(true);
+    try {
+      const r = await api<{ summary: string }>("bills/scan", { method: "POST" });
+      toast(r.summary);
+      refresh();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setScanning(false);
+    }
+  };
+  const setStatus = async (b: BillItem, status: "paid" | "dismissed") => {
+    try {
+      await api(`bills/${b.id}/status`, { method: "POST", json: { status } });
+      toast(status === "paid" ? `Marked ${b.vendor} paid.` : `Dismissed ${b.vendor}.`);
+      refresh();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+  const d = bills.data?.digest;
+  const row = (b: BillItem, tone: "overdue" | "soon" | "later") => (
+    <li key={b.id} className="item row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
+      <button className="chip" style={{ border: "none", background: "none", padding: 0, color: "var(--text)", flex: 1, textAlign: "left" }} onClick={() => openSource({ kind: "bill", ref: b.id, label: b.vendor })} aria-label={`Open bill from ${b.vendor}`}>
+        <span>
+          <span className="small" style={{ fontWeight: 600 }}>{b.vendor}</span>{" "}
+          <span className="small">{b.amount_cents === null ? "" : `$${(b.amount_cents / 100).toFixed(2)}`}</span>
+          <br />
+          <span className="tiny" style={{ color: tone === "overdue" ? "var(--red)" : undefined }}>
+            {dueText(b, d!.today)}
+          </span>
+        </span>
+      </button>
+      <span className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
+        <button className="btn btn-sm" onClick={() => setStatus(b, "paid")} aria-label={`Mark ${b.vendor} paid`}>Paid</button>
+        <button className="btn btn-ghost btn-sm" onClick={() => setStatus(b, "dismissed")} aria-label={`Dismiss ${b.vendor}`}>✕</button>
+      </span>
+    </li>
+  );
+  return (
+    <section className="card" id="bills" ref={ref} aria-labelledby="bills-h">
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h2 id="bills-h" style={{ margin: 0 }}>Bills</h2>
+        {bills.data?.connected && <button className="btn btn-sm" onClick={scan} disabled={scanning}>{scanning ? "Checking…" : "Check email"}</button>}
+      </div>
+      {bills.error && <div className="banner err small">{bills.error}</div>}
+      {bills.data && !bills.data.connected && (
+        <p className="small muted">
+          Jarvis can check your email each morning for bills, renewals and payment deadlines (read-only; it never pays or sends anything). <a href="/settings?tab=integrations">Turn on bill watching</a>
+        </p>
+      )}
+      {d && bills.data?.connected && (
+        <>
+          <p className="small" style={{ margin: "8px 0" }}><b>{d.headline}</b></p>
+          {bills.data.lastScan?.status === "failed" && <div className="banner warn small">{bills.data.lastScan.error}</div>}
+          <ul className="list">
+            {d.overdue.map((b) => row(b, "overdue"))}
+            {d.dueSoon.map((b) => row(b, "soon"))}
+          </ul>
+          {d.later.length + d.noDate.length > 0 && (
+            <>
+              <button className="btn btn-ghost btn-sm" style={{ paddingLeft: 0 }} aria-expanded={showLater} onClick={() => setShowLater(!showLater)}>
+                {showLater ? "Hide" : "Show"} {d.later.length + d.noDate.length} later / undated
+              </button>
+              {showLater && <ul className="list">{[...d.later, ...d.noDate].map((b) => row(b, "later"))}</ul>}
+            </>
+          )}
+          <p className="tiny faint" style={{ marginBottom: 0 }}>
+            {bills.data.source} · {bills.data.lastScan?.finished_at ? `checked ${fmtTime(bills.data.lastScan.finished_at, tz)}` : "not checked yet"}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function dueText(b: BillItem, today: string) {
+  const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
+  const verb = b.kind === "renewal" ? "Renews" : b.kind === "deadline" ? "Deadline" : "Due";
+  if (!b.due_date) return b.past_due ? "Past due (no date in email)" : "No date in email";
+  if (b.due_date < today) return `Overdue · was due ${fmt(b.due_date)}`;
+  if (b.due_date === today) return `${verb} today`;
+  return `${verb} ${fmt(b.due_date)}`;
 }

@@ -83,9 +83,9 @@ function Profile() {
 function Integrations() {
   const { session, toast } = useApp();
   const st = useAsync<any>(() => api("status"), []);
-  const connect = async (allowSend: boolean) => {
+  const connect = async (allowSend: boolean, allowBills = false) => {
     try {
-      const r = await api<{ url: string }>("integrations/google/start", { method: "POST", json: { allowSend } });
+      const r = await api<{ url: string }>("integrations/google/start", { method: "POST", json: { allowSend, allowBills } });
       location.href = r.url;
     } catch (e) {
       toast((e as Error).message);
@@ -122,10 +122,12 @@ function Integrations() {
                 <>
                   <button className="btn btn-primary" onClick={() => connect(false)}>{i.status === "revoked" ? "Reconnect" : "Connect"} Google Calendar</button>
                   <button className="btn" onClick={() => connect(true)}>Connect + allow sending email</button>
+                  <button className="btn" onClick={() => connect(false, true)}>Connect + watch my bills (read-only)</button>
                 </>
               ) : (
                 <>
                   <button className="btn" onClick={sync}>Sync now</button>
+                  {!i.gmailRead && <button className="btn" onClick={() => connect(i.gmailSend, true)} title="Adds Gmail read-only access. Jarvis can read bill emails but can never send, delete or pay.">Add bill watching (read-only)</button>}
                   <button className="btn btn-danger" onClick={() => disconnect("google_calendar")}>Disconnect</button>
                 </>
               )}

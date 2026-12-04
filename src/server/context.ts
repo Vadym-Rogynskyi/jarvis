@@ -1,6 +1,6 @@
 import { getDb, one, type Db, type DbKind } from "@/lib/db";
 import { DEMO_REFERENCE_ISO, systemClock, type Clock } from "@/lib/clock";
-import type { CalendarProvider, ListingProvider, MailSender, ModelClient, ResearchProvider } from "./providers/types";
+import type { CalendarProvider, ListingProvider, MailReader, MailSender, ModelClient, ResearchProvider } from "./providers/types";
 import { buildProviders } from "./providers";
 
 /**
@@ -14,6 +14,8 @@ export interface Providers {
   listings: ListingProvider | null;
   calendar: CalendarProvider; // local calendar if nothing connected
   mail: MailSender | null;
+  /** Read-only inbox access for the bill watcher; null unless the owner opted in (gmail.readonly). */
+  mailReader: MailReader | null;
   emailNotifier: { send(to: string, subject: string, text: string, idempotencyKey: string): Promise<{ id: string }> } | null;
 }
 

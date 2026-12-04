@@ -10,6 +10,7 @@ import { ctxFromSession, deploymentMode, ensureDemoVisitor, ownerExists, readSes
 import { configReport } from "./config";
 import { googleAuthUrl, googleConfigured, exchangeCode, GOOGLE_SCOPES, markConnection } from "./providers/google";
 import { runAgent } from "@/agent/runtime";
+import { billDigest, getBill, lastBillScan, listBills, scanBills, setBillStatus } from "@/features/bills";
 import { briefingHistory, generateBriefing, getBriefing, latestBriefing } from "@/features/briefing";
 import { addLocalEvent, dayRange, getEvent, syncCalendar } from "@/features/calendar";
 import { budgetState, createUser, getPrefs, listActivity, logActivity, updatePrefs } from "@/features/core";
@@ -126,7 +127,17 @@ function integrationStatus(ctx: Ctx, conns: Record<string, string>[]) {
       lastError: g?.last_error ?? null,
       account: g?.account_label ?? null,
       gmailSend: !!g?.scopes?.includes("gmail.send"),
+      gmailRead: !!g?.scopes?.includes("gmail.readonly"),
       nextStep: demo ? "The demo uses a local fictional calendar." : !googleConfigured() ? "Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI, restart, then click Connect." : g?.status === "revoked" ? "Access was revoked. Click Reconnect and approve calendar access again." : g?.status === "connected" ? null : "Click Connect Google Calendar and approve access to events.",
+    },
+    {
+      id: "bill_watcher",
+      label: "Bill & deadline watcher (Gmail, read-only, optional)",
+      configured: !!ctx.providers.mailReader,
+      connected: !!ctx.providers.mailReader,
+      status: demo ? "demo" : ctx.providers.mailReader?.live ? "connected" : "not_configured",
+      lastSuccessAt: lastBillScan(ctx)?.finished_at ?? null,
+      nextStep: demo ? "The demo reads a fictional inbox." : ctx.providers.mailReader ? null : "Optional: click “Connect + watch my bills (read-only)”. Jarvis can then read bill emails but can never send, delete or pay.",
     },
     { id: "local_calendar", label: "Jarvis local calendar", configured: true, connected: true, status: "connected", lastSuccessAt: nowIso(ctx), nextStep: null },
     { id: "research", label: "Live web research (Anthropic web search)", configured: !!ctx.providers.research?.live, connected: !!ctx.providers.research?.live, status: demo ? "demo" : ctx.providers.research?.live ? "connected" : "not_configured", nextStep: demo ? "The demo uses scripted fictional sources." : ctx.providers.research?.live ? null : "Set ANTHROPIC_API_KEY and restart." },
@@ -344,6 +355,21 @@ r("POST", "inbox/read", async ({ req, ctx }) => {
 });
 
 // ---------------- Library ----------------
+// ---------------- Bills (read-only email watcher) ----------------
+r("GET", "bills", async ({ ctx, url }) => {
+  // The demo's fictional inbox is checked automatically the first time a visitor opens it.
+  if (ctx.mode === "demo" && !lastBillScan(ctx)) await scanBills(ctx, { trigger: "manual" });
+  const status = z.enum(["open", "paid", "dismissed", "all"]).catch("open").parse(url.searchParams.get("status") ?? "open");
+  return { connected: !!ctx.providers.mailReader, source: ctx.providers.mailReader?.label ?? null, lastScan: lastBillScan(ctx) ?? null, digest: billDigest(ctx), items: listBills(ctx, { status }) };
+});
+r("POST", "bills/scan", async ({ ctx }) => scanBills(ctx, { trigger: "manual" }));
+r("GET", "bills/:id", ({ ctx, params }) => must(getBill(ctx, params.id), "Bill not found"));
+r("POST", "bills/:id/status", async ({ req, ctx, params }) => {
+  const b = await body(req, z.object({ status: z.enum(["open", "paid", "dismissed"]) }));
+  must(getBill(ctx, params.id), "Bill not found");
+  return setBillStatus(ctx, params.id, b.status);
+});
+
 r("GET", "library", ({ ctx, url }) => listDocuments(ctx, { tag: url.searchParams.get("tag") ?? undefined, q: url.searchParams.get("q") ?? undefined }));
 r("POST", "library", async ({ req, ctx }) => {
   const len = Number(req.headers.get("content-length") ?? 0);
@@ -418,7 +444,7 @@ r("GET", "memory/export", ({ ctx }) => new Response(JSON.stringify(exportMemorie
 
 // ---------------- Privacy ----------------
 r("GET", "export", ({ ctx }) => {
-  const tables = ["tasks", "events", "memories", "watches", "watch_listings", "notifications", "drafts", "proposals", "action_receipts", "activity", "research_reports", "conversations"];
+  const tables = ["tasks", "events", "memories", "watches", "watch_listings", "bill_items", "notifications", "drafts", "proposals", "action_receipts", "activity", "research_reports", "conversations"];
   const data: Record<string, unknown> = { exportedAt: nowIso(ctx), preferences: getPrefs(ctx) };
   for (const t of tables) data[t] = all(ctx.db, `SELECT * FROM ${t} WHERE user_id = ?`, ctx.userId);
   data.documents = listDocuments(ctx).map((d) => exportDocument(ctx, d.id));
@@ -434,7 +460,7 @@ r("POST", "privacy/delete-all", async ({ req, ctx }) => {
   ownerOnly(ctx, "Deleting all data");
   const b = await body(req, z.object({ confirm: z.literal("DELETE MY DATA") }));
   void b;
-  const tables = ["chunk_fts", "retrieval_cache", "document_chunks", "documents", "messages", "conversations", "memories", "tasks", "events", "watches", "notifications", "drafts", "proposals", "action_receipts", "activity", "research_reports", "briefings", "connections", "jobs", "agent_runs"];
+  const tables = ["chunk_fts", "retrieval_cache", "document_chunks", "documents", "messages", "conversations", "memories", "tasks", "events", "watches", "bill_items", "bill_scans", "notifications", "drafts", "proposals", "action_receipts", "activity", "research_reports", "briefings", "connections", "jobs", "agent_runs"];
   for (const t of tables) run(ctx.db, `DELETE FROM ${t} WHERE user_id = ?`, ctx.userId);
   return { ok: true };
 });
@@ -443,21 +469,25 @@ r("POST", "privacy/delete-all", async ({ req, ctx }) => {
 r("POST", "integrations/google/start", async ({ req, ctx }) => {
   ownerOnly(ctx, "Connecting Google");
   if (!googleConfigured()) throw bad("Google OAuth isn't configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI.");
-  const b = await body(req, z.object({ allowSend: z.boolean().default(false) }));
+  const b = await body(req, z.object({ allowSend: z.boolean().default(false), allowBills: z.boolean().default(false) }));
   const nonce = newId("st");
-  const state = `${nonce}.${b.allowSend ? 1 : 0}.${hmac(`${ctx.userId}:${nonce}`)}`;
-  return { url: googleAuthUrl(state, [...GOOGLE_SCOPES.calendar, ...(b.allowSend ? GOOGLE_SCOPES.gmailSend : [])]) };
+  // Flags: first digit = send, second = read-only bill watching. Signed with the nonce below.
+  const flags = `${b.allowSend ? 1 : 0}${b.allowBills ? 1 : 0}`;
+  const state = `${nonce}.${flags}.${hmac(`${ctx.userId}:${nonce}:${flags}`)}`;
+  return { url: googleAuthUrl(state, [...GOOGLE_SCOPES.calendar, ...(b.allowSend ? GOOGLE_SCOPES.gmailSend : []), ...(b.allowBills ? GOOGLE_SCOPES.gmailRead : [])]) };
 });
 r("GET", "integrations/google/callback", async ({ ctx, url }) => {
   ownerOnly(ctx, "Connecting Google");
-  const [nonce, send, sig] = (url.searchParams.get("state") ?? "").split(".");
-  if (!nonce || !sig || !safeEqual(sig, hmac(`${ctx.userId}:${nonce}`))) throw bad("OAuth state mismatch; start the connection again.");
+  const [nonce, flags = "", sig] = (url.searchParams.get("state") ?? "").split(".");
+  if (!nonce || !sig || !safeEqual(sig, hmac(`${ctx.userId}:${nonce}:${flags}`))) throw bad("OAuth state mismatch; start the connection again.");
+  const send = flags[0];
+  const bills = flags[1] === "1";
   const err = url.searchParams.get("error");
   if (err) return Response.redirect(new URL(`/settings?tab=integrations&error=${encodeURIComponent(err)}`, url), 303);
   const tokens = await exchangeCode(must(url.searchParams.get("code"), "Missing code"));
   markConnection(ctx.db, ctx.userId, "google_calendar", { status: "connected", now: nowIso(ctx), error: null });
-  run(ctx.db, "UPDATE connections SET token_ciphertext = ?, scopes = ?, account_label = ? WHERE user_id = ? AND provider = 'google_calendar'", encryptJson(tokens), tokens.scope ?? (send === "1" ? "calendar.events gmail.send" : "calendar.events"), "Google account", ctx.userId);
-  logActivity(ctx, { kind: "integration", summary: "Connected Google Calendar", status: "completed" });
+  run(ctx.db, "UPDATE connections SET token_ciphertext = ?, scopes = ?, account_label = ? WHERE user_id = ? AND provider = 'google_calendar'", encryptJson(tokens), tokens.scope ?? ["calendar.events", send === "1" ? "gmail.send" : null, bills ? "gmail.readonly" : null].filter(Boolean).join(" "), "Google account", ctx.userId);
+  logActivity(ctx, { kind: "integration", summary: `Connected Google Calendar${bills ? " with read-only bill watching" : ""}`, status: "completed" });
   return Response.redirect(new URL("/settings?tab=integrations&connected=google", url), 303);
 });
 r("POST", "integrations/:provider/disconnect", ({ ctx, params }) => {
