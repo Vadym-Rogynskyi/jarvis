@@ -2,16 +2,19 @@ import { one, run, type Db } from "@/lib/db";
 import { decryptJson, encryptJson } from "@/lib/secrets";
 import { sha256 } from "@/lib/ids";
 import { fetchWithPolicy } from "./http";
-import { providerError, type CalendarProvider, type MailSender, type ProviderEvent } from "./types";
+import { providerError, type CalendarProvider, type InboxMessage, type MailReader, type MailSender, type ProviderEvent } from "./types";
 
 /**
  * Google Calendar (and optional Gmail send) adapter.
  * Scopes requested: calendar.events (read/write events on calendars the user picks: primary).
  * Gmail send is a separate, optional consent: gmail.send only (cannot read mail).
+ * Bill watching is another separate, optional consent: gmail.readonly (can read, can never send,
+ * label, archive or delete). Jarvis only searches for bill-like messages and stores a short summary.
  */
 export const GOOGLE_SCOPES = {
   calendar: ["https://www.googleapis.com/auth/calendar.events", "openid", "email"],
   gmailSend: ["https://www.googleapis.com/auth/gmail.send"],
+  gmailRead: ["https://www.googleapis.com/auth/gmail.readonly"],
 };
 
 export interface GoogleTokens {
@@ -222,6 +225,82 @@ export function gmailSender(d: GoogleDeps): MailSender {
     async findSent() {
       // gmail.send cannot read mailboxes; reconciliation therefore requires the owner to check Sent.
       return null;
+    },
+  };
+}
+
+/** Max characters of a message body kept in memory for extraction; nothing beyond a short snippet is stored. */
+export const MAIL_BODY_LIMIT = 4000;
+
+interface GmailPart {
+  mimeType?: string;
+  body?: { data?: string };
+  parts?: GmailPart[];
+}
+const b64 = (s?: string) => (s ? Buffer.from(s, "base64url").toString("utf8") : "");
+/** Prefer text/plain; fall back to text/html with tags stripped. */
+export function gmailPlainText(payload: GmailPart | undefined): string {
+  if (!payload) return "";
+  const plain: string[] = [];
+  const html: string[] = [];
+  const walk = (p: GmailPart) => {
+    if (p.mimeType === "text/plain" && p.body?.data) plain.push(b64(p.body.data));
+    else if (p.mimeType === "text/html" && p.body?.data) html.push(b64(p.body.data));
+    for (const c of p.parts ?? []) walk(c);
+  };
+  walk(payload);
+  const text = plain.length
+    ? plain.join("\n")
+    : html
+        .join("\n")
+        .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+        .replace(/<br\s*\/?>|<\/(p|div|tr|li)>/gi, "\n")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/g, " ")
+        .replace(/&amp;/g, "&")
+        .replace(/&#36;|&dollar;/g, "$");
+  return text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAIL_BODY_LIMIT);
+}
+
+/** Gmail read-only search (gmail.readonly scope). Never modifies the mailbox. */
+export function gmailReader(d: GoogleDeps): MailReader {
+  const base = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
+  return {
+    id: "gmail_read",
+    live: true,
+    label: "Gmail (read-only)",
+    async search({ query, newerThanDays, max }, signal) {
+      const ids: { id: string; threadId: string }[] = [];
+      let pageToken: string | undefined;
+      do {
+        const p = new URLSearchParams({ q: `${query} newer_than:${newerThanDays}d`, maxResults: String(Math.min(max, 100)) });
+        if (pageToken) p.set("pageToken", pageToken);
+        const res = await gfetch(d, `${base}?${p}`, { signal });
+        if (!res.ok) throw providerError("bad_response", `Gmail search failed ${res.status}`);
+        const j = (await res.json()) as { messages?: { id: string; threadId: string }[]; nextPageToken?: string };
+        ids.push(...(j.messages ?? []));
+        pageToken = j.nextPageToken;
+      } while (pageToken && ids.length < max);
+      const out: InboxMessage[] = [];
+      for (const m of ids.slice(0, max)) {
+        const res = await gfetch(d, `${base}/${encodeURIComponent(m.id)}?format=full`, { signal });
+        if (res.status === 404) continue; // deleted between search and read
+        if (!res.ok) throw providerError("bad_response", `Gmail read failed ${res.status}`);
+        const j = (await res.json()) as { id: string; threadId: string; snippet?: string; internalDate?: string; payload?: GmailPart & { headers?: { name: string; value: string }[] } };
+        const h = (n: string) => j.payload?.headers?.find((x) => x.name.toLowerCase() === n)?.value ?? "";
+        out.push({
+          id: j.id,
+          threadId: j.threadId,
+          from: h("from"),
+          subject: h("subject"),
+          date: new Date(Number(j.internalDate ?? Date.parse(h("date")))).toISOString(),
+          snippet: (j.snippet ?? "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"),
+          body: gmailPlainText(j.payload),
+          link: `https://mail.google.com/mail/u/0/#all/${j.threadId}`,
+        });
+      }
+      markConnection(d.db, d.userId, "google_calendar", { status: "connected", success: true, error: null, now: d.now().toISOString() });
+      return out;
     },
   };
 }

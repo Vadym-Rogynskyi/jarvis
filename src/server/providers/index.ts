@@ -2,8 +2,8 @@ import { one } from "@/lib/db";
 import { sha256 } from "@/lib/ids";
 import type { Ctx, Providers } from "../context";
 import { anthropicConfigured, anthropicModel, anthropicResearch } from "./anthropic";
-import { fixtureListingProvider, fixtureResearchProvider } from "./fixtures";
-import { googleCalendar, googleConfigured, gmailSender } from "./google";
+import { fixtureListingProvider, fixtureMailReader, fixtureResearchProvider } from "./fixtures";
+import { googleCalendar, googleConfigured, gmailReader, gmailSender } from "./google";
 import { liveListingProvider } from "./listings";
 import { localCalendar } from "./local-calendar";
 import { resendConfigured, resendNotifier } from "./resend";
@@ -31,10 +31,10 @@ export function buildProviders(ctx: Ctx): Providers {
   const now = () => ctx.clock.now();
   const local = localCalendar(ctx.db, ctx.userId, now);
   if (ctx.mode === "demo") {
-    return { model: null, research: fixtureResearchProvider(), listings: fixtureListingProvider(), calendar: local, mail: demoOutbox(), emailNotifier: null };
+    return { model: null, research: fixtureResearchProvider(), listings: fixtureListingProvider(), calendar: local, mail: demoOutbox(), mailReader: fixtureMailReader(now), emailNotifier: null };
   }
   if (process.env.JARVIS_FIXTURE_PROVIDERS === "1") {
-    return { model: null, research: fixtureResearchProvider(), listings: fixtureListingProvider(), calendar: local, mail: demoOutbox(), emailNotifier: null };
+    return { model: null, research: fixtureResearchProvider(), listings: fixtureListingProvider(), calendar: local, mail: demoOutbox(), mailReader: fixtureMailReader(now), emailNotifier: null };
   }
   const research = anthropicConfigured() ? anthropicResearch() : null;
   const conn = one<{ status: string; scopes: string | null }>(ctx.db, "SELECT status, scopes FROM connections WHERE user_id = ? AND provider = 'google_calendar'", ctx.userId);
@@ -45,6 +45,7 @@ export function buildProviders(ctx: Ctx): Providers {
     listings: liveListingProvider(research),
     calendar: googleOk ? googleCalendar({ db: ctx.db, userId: ctx.userId, now }) : local,
     mail: googleOk && conn?.scopes?.includes("gmail.send") ? gmailSender({ db: ctx.db, userId: ctx.userId, now }) : null,
+    mailReader: googleOk && conn?.scopes?.includes("gmail.readonly") ? gmailReader({ db: ctx.db, userId: ctx.userId, now }) : null,
     emailNotifier: resendConfigured() ? resendNotifier() : null,
   };
 }

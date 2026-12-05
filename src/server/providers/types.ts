@@ -102,6 +102,25 @@ export interface MailSender {
   findSent(idempotencyKey: string): Promise<{ providerMessageId: string } | null>;
 }
 
+// ---------- Mail reading (bill & deadline watcher) ----------
+export interface InboxMessage {
+  id: string; // provider message id
+  threadId?: string;
+  from: string; // raw From header, e.g. "Duke Energy <billing@duke-energy.com>"
+  subject: string;
+  date: string; // UTC ISO
+  snippet: string;
+  body?: string; // plain text, already truncated by the adapter
+  link?: string; // where the owner can open the original message
+}
+export interface MailReader {
+  id: string;
+  live: boolean;
+  label: string;
+  /** Read-only search. Adapters must never modify, label or delete mail. */
+  search(q: { query: string; newerThanDays: number; max: number }, signal?: AbortSignal): Promise<InboxMessage[]>;
+}
+
 // ---------- Model ----------
 export interface ModelTool {
   name: string;

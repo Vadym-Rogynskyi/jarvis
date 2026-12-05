@@ -5,6 +5,7 @@ import { newId } from "@/lib/ids";
 import { fmtLocal, fmtRange, localTimeToUtc } from "@/lib/time";
 import { nowIso, type Ctx } from "@/server/context";
 import { explainPriority, generateBriefing, type Briefing } from "@/features/briefing";
+import { billDigest, billLine, fmtMoney, lastBillScan } from "@/features/bills";
 import { eventsBetween, getEvent } from "@/features/calendar";
 import { createDraft, editDraft, getDraft } from "@/features/drafts";
 import { listDocuments, searchLibrary } from "@/features/library";
@@ -152,6 +153,23 @@ export const TOOLS = [
     async handler({ ctx }) {
       const t = listTasks(ctx);
       return { summary: `Reviewed ${t.length} open tasks`, data: t.map((x) => ({ id: x.id, title: x.title, due: x.due_at ? fmtLocal(x.due_at, ctx.tz) : null, minutes: x.duration_minutes, priority: x.priority, blockedBy: x.blocked_by })), citations: t.map((x) => ({ id: `task:${x.id}`, kind: "task" as const, scope: "workspace" as const, label: x.title, ref: x.id })) };
+    },
+  }),
+  def({
+    name: "list_bills",
+    description: "List open bills, renewals and payment deadlines found in the owner's email (read-only): overdue, due in the next 7 days, later, and no date. Jarvis cannot pay bills; the owner marks them paid.",
+    kind: "read",
+    input: z.object({}),
+    async handler({ ctx }) {
+      const d = billDigest(ctx);
+      const scan = lastBillScan(ctx);
+      const pick = (b: (typeof d.overdue)[number]) => ({ id: b.id, vendor: b.vendor, kind: b.kind, amount: fmtMoney(b.amount_cents), due: b.due_date, line: billLine(b, d.today), subject: b.subject });
+      const items = [...d.overdue, ...d.dueSoon, ...d.later, ...d.noDate];
+      return {
+        summary: ctx.providers.mailReader ? `Checked ${items.length} open bill${items.length === 1 ? "" : "s"} from your email` : "Bill watching isn't connected",
+        data: { connected: !!ctx.providers.mailReader, lastChecked: scan?.finished_at ?? null, headline: d.headline, overdue: d.overdue.map(pick), dueSoon: d.dueSoon.map(pick), later: d.later.map(pick), noDate: d.noDate.map(pick), note: "Jarvis never pays bills. The owner can mark them paid in Today → Bills." },
+        citations: items.map((b) => ({ id: `bill:${b.id}`, kind: "bill" as const, scope: "workspace" as const, label: `${b.vendor} · ${b.subject}`, ref: b.id, excerpt: b.snippet ?? undefined, fictional: ctx.mode === "demo" })),
+      };
     },
   }),
   def({

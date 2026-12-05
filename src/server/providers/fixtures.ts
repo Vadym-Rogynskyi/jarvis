@@ -1,4 +1,4 @@
-import type { ListingProvider, ListingSourceResult, RawListing, ResearchProvider, ResearchResult } from "./types";
+import type { InboxMessage, ListingProvider, ListingSourceResult, MailReader, RawListing, ResearchProvider, ResearchResult } from "./types";
 
 /**
  * Deterministic fixture data. Every organization, person and URL here is FICTIONAL
@@ -148,3 +148,41 @@ export function fixtureResearchProvider(opts: { failAfter?: number } = {}): Rese
   };
 }
 export const FIXTURE_RETRIEVED_AT = RETRIEVED;
+
+// ---------- Fictional inbox for the bill watcher (demo + tests) ----------
+const mail = (id: string, from: string, subject: string, date: string, body: string): InboxMessage => ({
+  id,
+  threadId: `thr_${id}`,
+  from,
+  subject,
+  date,
+  snippet: body.replace(/\s+/g, " ").slice(0, 140),
+  body,
+});
+export const FIXTURE_INBOX: InboxMessage[] = [
+  mail("m_power_1", "Piedmont Power <billing@piedmontpower.example>", "Your April electric bill is ready", "2026-04-10T13:05:00Z", "Hello,\nYour April statement is ready.\nAmount due: $86.42\nDue date: April 24, 2026\nAutopay is OFF for this account."),
+  mail("m_power_2", "Piedmont Power <billing@piedmontpower.example>", "Reminder: payment due Apr 24", "2026-04-16T13:05:00Z", "Friendly reminder that your balance of $86.42 is due on April 24, 2026."),
+  mail("m_phone", "Catawba Wireless <no-reply@catawbawireless.example>", "Your bill is past due", "2026-04-14T15:30:00Z", "Your payment of $54.00 was due 04/12/2026 and has not been received. Please pay now to avoid a $5 late fee."),
+  mail("m_stream", "StreamBox <account@streambox.example>", "Your membership renews soon", "2026-04-15T09:00:00Z", "Your StreamBox Premium membership will auto-renew on April 21 for $15.49/month. Cancel any time before then to avoid being charged."),
+  mail("m_tuition", "Lenoir Valley University Bursar <bursar@lvu.example>", "Fall 2026 enrollment deposit", "2026-04-13T17:45:00Z", "Reminder: the $250.00 Fall 2026 enrollment deposit is due by May 1, 2026. Submit it through the student portal."),
+  mail("m_insure", "Northstate Auto Insurance <policy@northstate.example>", "Policy renewal notice", "2026-04-12T11:00:00Z", "Your auto policy renews on 2026-05-08. Renewal premium: $612.30. Payment is due on the renewal date."),
+  mail("m_gym_bill", "CourtSide Gym <billing@courtside.example>", "Invoice #2291", "2026-04-08T12:00:00Z", "Invoice #2291 for your April membership. Total due: $39.00. Due April 15, 2026."),
+  mail("m_gym_paid", "CourtSide Gym <billing@courtside.example>", "Payment received — thank you", "2026-04-15T18:20:00Z", "We received your payment of $39.00 for invoice #2291. Thank you!"),
+  mail("m_promo", "Racket Outlet <deals@racketoutlet.example>", "Spring SALE — 40% off strings, ends Sunday", "2026-04-16T08:00:00Z", "Don't miss out! 40% off all strings and grips. Sale ends Sunday April 19. Prices from $9.99."),
+];
+
+/** Read-only fictional mailbox. Filters by date like a real search, so tests can move the clock. */
+export function fixtureMailReader(now: () => Date, inbox: InboxMessage[] = FIXTURE_INBOX): MailReader {
+  return {
+    id: "fixture_mail",
+    live: false,
+    label: "Fictional demo inbox",
+    async search({ newerThanDays, max }) {
+      const since = now().getTime() - newerThanDays * 86400_000;
+      return inbox.filter((m) => {
+        const t = new Date(m.date).getTime();
+        return t >= since && t <= now().getTime();
+      }).slice(0, max);
+    },
+  };
+}

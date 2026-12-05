@@ -76,9 +76,12 @@ export async function executeJob(job: NonNullable<ReturnType<typeof claimJob>>, 
   }
   if (job.kind === "morning_brief") {
     const { generateBriefing } = await import("./briefing");
+    const { morningBillCheck } = await import("./bills");
+    // Check bills first so the brief's deadlines include anything that arrived overnight.
+    const bills = await morningBillCheck(ctx, job.subject_id, (n) => enqueueNotification(ctx, n));
     const b = await generateBriefing(ctx, "morning");
     enqueueNotification(ctx, { dedupeKey: `brief:${job.subject_id}`, kind: "briefing", title: `Morning brief · ${b.dateLabel}`, body: b.headline, link: `/?briefing=${b.id}`, payload: { briefingId: b.id } });
-    return "briefing created";
+    return `briefing created${bills ? `; bills: ${bills.digest.headline}` : ""}`;
   }
   return "noop";
 }
