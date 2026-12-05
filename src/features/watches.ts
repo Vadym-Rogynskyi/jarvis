@@ -6,6 +6,13 @@ import { nowIso, type Ctx } from "@/server/context";
 import type { RawListing } from "@/server/providers/types";
 import { logActivity, reserveBudget, getPrefs } from "./core";
 import { enqueueNotification } from "./notifications";
+import { fitFor } from "./jobfit";
+
+/** " Fit 82/100 (Strong fit): …" when the owner saved a resume; empty otherwise. */
+function fitLine(ctx: Ctx, c: { title: string; organization?: string; location?: string; description?: string }) {
+  const f = fitFor(ctx, c);
+  return f ? ` Fit ${f.score}/100 (${f.label})${f.matched.length ? `: matches ${f.matched.slice(0, 3).join(", ")}` : ""}.` : "";
+}
 
 // ---------------- Spec ----------------
 export const WatchSpec = z.object({
@@ -197,7 +204,7 @@ export interface RunOutcome {
   status: "succeeded" | "partial" | "failed";
   alreadyRan: boolean;
   summary: string;
-  changes: { type: string; title: string; organization?: string; old?: string | null; new?: string | null; url?: string; reasons?: string[] }[];
+  changes: { type: string; title: string; organization?: string; location?: string; description?: string; old?: string | null; new?: string | null; url?: string; reasons?: string[] }[];
   notificationsCreated: number;
   sourcesOk: number;
   sourcesFailed: number;
@@ -285,7 +292,7 @@ export async function runWatch(ctx: Ctx, watchId: string, opts: { trigger: "sche
         if (isBaseline || rebaseline) obs(key, "baseline", null, s.l.deadline ?? null, s.l.url, rebaseline ? "Added quietly after the watch was broadened" : "Baseline");
         else {
           obs(key, "new", null, s.l.deadline ?? null, s.l.url, s.reasons.join("; "));
-          changes.push({ type: "new", title: s.l.title, organization: s.l.organization, new: s.l.deadline ?? null, url: s.l.url, reasons: s.reasons });
+          changes.push({ type: "new", title: s.l.title, organization: s.l.organization, location: s.l.location, description: s.l.description, new: s.l.deadline ?? null, url: s.l.url, reasons: s.reasons });
         }
         continue;
       }
@@ -321,7 +328,7 @@ export async function runWatch(ctx: Ctx, watchId: string, opts: { trigger: "sche
         c.type === "deadline_changed"
           ? `Deadline changed from ${c.old ?? "unlisted"} to ${c.new}. Source: ${c.url}`
           : c.type === "new"
-            ? `${c.reasons?.join("; ")}. Deadline: ${c.new ?? "unlisted"}. ${c.url}`
+            ? `${c.reasons?.join("; ")}. Deadline: ${c.new ?? "unlisted"}.${fitLine(ctx, c)} ${c.url}`
             : c.type === "removed"
               ? `Not found in 2 consecutive successful checks. Last known deadline: ${c.old ?? "unlisted"}. ${c.url}`
               : `Listed again. ${c.url}`;

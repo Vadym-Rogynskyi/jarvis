@@ -10,6 +10,7 @@ import { ctxFromSession, deploymentMode, ensureDemoVisitor, ownerExists, readSes
 import { configReport } from "./config";
 import { googleAuthUrl, googleConfigured, exchangeCode, GOOGLE_SCOPES, markConnection } from "./providers/google";
 import { runAgent } from "@/agent/runtime";
+import { coverNoteIds, draftCoverNote, fitFor, getProfile, saveProfile } from "@/features/jobfit";
 import { billDigest, getBill, lastBillScan, listBills, scanBills, setBillStatus } from "@/features/bills";
 import { briefingHistory, generateBriefing, getBriefing, latestBriefing } from "@/features/briefing";
 import { addLocalEvent, dayRange, getEvent, syncCalendar } from "@/features/calendar";
@@ -333,12 +334,32 @@ r("POST", "watches", async ({ req, ctx }) => {
 });
 r("GET", "watches/:id", ({ ctx, params }) => {
   const w = must(getWatch(ctx, params.id));
-  return { watch: { ...w, rules: matchingRules(w.spec) }, listings: watchListings(ctx, w.id), history: watchHistory(ctx, w.id) };
+  const notes = coverNoteIds(ctx, w.id);
+  const listings = watchListings(ctx, w.id).map((l) => ({ ...l, state: String(l.state), fit: fitFor(ctx, l as never), cover_draft_id: notes[l.listing_key] ?? null }));
+  // Best fit first among active listings; inactive ones keep their place at the end.
+  listings.sort((a, b) => (a.state === "active" ? 0 : 1) - (b.state === "active" ? 0 : 1) || (b.fit?.score ?? 0) - (a.fit?.score ?? 0));
+  return { watch: { ...w, rules: matchingRules(w.spec) }, listings, history: watchHistory(ctx, w.id), hasProfile: !!getProfile(ctx) };
 });
 r("PATCH", "watches/:id", async ({ req, ctx, params }) => {
   must(getWatch(ctx, params.id));
   const b = await body(req, z.object({ name: z.string().min(1).max(120).optional(), spec: WatchSpec.partial().optional(), scheduleRule: z.string().optional() }));
   return editWatch(ctx, params.id, b);
+});
+r("POST", "watches/:id/listings/:key/cover-note", async ({ req, ctx, params }) => {
+  const b = await body(req, z.object({ regenerate: z.boolean().default(false) }));
+  must(getWatch(ctx, params.id));
+  const l = must(watchListings(ctx, params.id).find((x) => x.listing_key === params.key), "Listing not found");
+  try {
+    return await draftCoverNote(ctx, params.id, l as never, { regenerate: b.regenerate });
+  } catch (e) {
+    throw bad((e as Error).message);
+  }
+});
+// ---------------- Job profile (resume for job matching) ----------------
+r("GET", "jobs/profile", ({ ctx }) => ({ profile: getProfile(ctx) }));
+r("PUT", "jobs/profile", async ({ req, ctx }) => {
+  const b = await body(req, z.object({ resumeText: z.string().min(40, "Paste at least a few lines of your resume.").max(20000), targetRoles: z.array(z.string().max(80)).max(10).default([]), preferredStates: z.array(z.string().length(2)).max(20).default([]), skills: z.array(z.string()).max(40).optional() }));
+  return { profile: saveProfile(ctx, b) };
 });
 r("POST", "watches/:id/run", async ({ ctx, params }) => {
   must(getWatch(ctx, params.id));
@@ -424,7 +445,8 @@ r("GET", "listings/:watchId/:key", ({ ctx, params }) => {
   must(getWatch(ctx, params.watchId));
   const l = must(watchListings(ctx, params.watchId).find((x) => x.listing_key === params.key), "Listing not found");
   const obs = all(ctx.db, "SELECT * FROM watch_observations WHERE watch_id = ? AND listing_key = ? AND user_id = ? AND change_type <> 'unchanged' ORDER BY created_at DESC", params.watchId, params.key, ctx.userId);
-  return { listing: l, observations: obs };
+  const note = coverNoteIds(ctx, params.watchId)[params.key];
+  return { listing: l, observations: obs, fit: fitFor(ctx, l as never), coverDraftId: note ?? null, hasProfile: !!getProfile(ctx) };
 });
 
 // ---------------- Memory ----------------
@@ -444,7 +466,7 @@ r("GET", "memory/export", ({ ctx }) => new Response(JSON.stringify(exportMemorie
 
 // ---------------- Privacy ----------------
 r("GET", "export", ({ ctx }) => {
-  const tables = ["tasks", "events", "memories", "watches", "watch_listings", "bill_items", "notifications", "drafts", "proposals", "action_receipts", "activity", "research_reports", "conversations"];
+  const tables = ["tasks", "events", "memories", "watches", "watch_listings", "bill_items", "job_profiles", "notifications", "drafts", "proposals", "action_receipts", "activity", "research_reports", "conversations"];
   const data: Record<string, unknown> = { exportedAt: nowIso(ctx), preferences: getPrefs(ctx) };
   for (const t of tables) data[t] = all(ctx.db, `SELECT * FROM ${t} WHERE user_id = ?`, ctx.userId);
   data.documents = listDocuments(ctx).map((d) => exportDocument(ctx, d.id));
@@ -460,7 +482,7 @@ r("POST", "privacy/delete-all", async ({ req, ctx }) => {
   ownerOnly(ctx, "Deleting all data");
   const b = await body(req, z.object({ confirm: z.literal("DELETE MY DATA") }));
   void b;
-  const tables = ["chunk_fts", "retrieval_cache", "document_chunks", "documents", "messages", "conversations", "memories", "tasks", "events", "watches", "bill_items", "bill_scans", "notifications", "drafts", "proposals", "action_receipts", "activity", "research_reports", "briefings", "connections", "jobs", "agent_runs"];
+  const tables = ["chunk_fts", "retrieval_cache", "document_chunks", "documents", "messages", "conversations", "memories", "tasks", "events", "watches", "bill_items", "bill_scans", "job_profiles", "notifications", "drafts", "proposals", "action_receipts", "activity", "research_reports", "briefings", "connections", "jobs", "agent_runs"];
   for (const t of tables) run(ctx.db, `DELETE FROM ${t} WHERE user_id = ?`, ctx.userId);
   return { ok: true };
 });

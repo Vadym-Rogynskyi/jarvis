@@ -181,6 +181,16 @@ function Body({ source, data, tz, onReminder, fictional }: { source: SourceRef; 
             <div key={i} className="banner warn small">Deadline changed from <b>{o.old_value ?? "unlisted"}</b> to <b>{o.new_value}</b> (seen {fmtTime(o.created_at, tz)}). Source: <span className="mono">{o.source_url}</span></div>
           ))}
           <div><div className="tiny faint">Why it matched</div><ul className="reasons">{l.match_reasons.map((r: string) => <li key={r}>{r}</li>)}</ul></div>
+          {d.fit ? (
+            <div>
+              <div className="tiny faint">Fit with your resume</div>
+              <p className="small" style={{ margin: "4px 0" }}><b>{d.fit.score}/100 · {d.fit.label}</b></p>
+              <ul className="reasons">{d.fit.reasons.map((r: string) => <li key={r}>{r}</li>)}{d.fit.gaps.length > 0 && <li>Gaps: {d.fit.gaps.join(", ")}</li>}</ul>
+              <p className="tiny faint">Draft a cover note from Watchlist → Listings.</p>
+            </div>
+          ) : (
+            <p className="tiny faint">Add your resume on the Watchlist page to see how well this fits you.</p>
+          )}
           {l.description && <div className="quote">{l.description}</div>}
           {l.deadline && <button className="btn btn-primary" onClick={() => onReminder(`Apply: ${l.organization} — ${l.title}`, new Date(`${l.deadline}T16:00:00Z`).toISOString(), source.ref)}>Save reminder for the deadline</button>}
         </>

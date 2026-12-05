@@ -11,6 +11,7 @@ import { saveMemory } from "@/features/memory";
 import { createTask } from "@/features/tasks";
 import { runResearch } from "@/features/research";
 import { saveWatch, runWatch, WatchSpec } from "@/features/watches";
+import { saveProfile } from "@/features/jobfit";
 import { deliverDue } from "@/features/notifications";
 import { CLUB_NOTES_MD, PORTFOLIO_CSV, RECRUITER_THREAD_TXT, SYLLABUS_MD } from "./docs";
 
@@ -87,6 +88,8 @@ export async function seedDemoWorkspace(db: Db, userId: string) {
   // Watch: baseline Thursday 7:00, scheduled run Friday 7:00 found a deadline change + a new listing.
   clock.set(at(-1, "07:00"));
   const spec: WatchSpec = WatchSpec.parse({ query: "graduate assistant tennis roles in North Carolina and nearby states", roleTerms: ["graduate assistant"], keywords: ["tennis"], geography: { label: "North Carolina and nearby states", states: ["NC", "SC", "VA", "TN", "GA"] }, sources: ["board", "conf"], threshold: "new_or_changed", channel: "inbox" });
+  // Fictional resume so the job agent can score listings and draft cover notes in the demo.
+  saveProfile(ctx, { resumeText: DEMO_RESUME, targetRoles: ["Graduate Assistant Tennis Coach", "Assistant Tennis Pro"], preferredStates: ["NC", "SC", "VA"] });
   const w = saveWatch(ctx, { name: "Graduate assistant · Tennis — NC and nearby states", spec, scheduleRule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=7;BYMINUTE=0", enable: true });
   await runWatch(ctx, w.id, { trigger: "schedule", scheduledFor: at(-1, "07:00") });
 
@@ -121,3 +124,25 @@ export function pruneDemoVisitors(db: Db, maxAgeHours = 48) {
   for (const s of stale) purgeUser(db, s.user_id);
   return stale.length;
 }
+
+const DEMO_RESUME = `Sam Rivera
+sam.rivera@example.com | Riverbend, NC (fictional)
+
+EDUCATION
+MBA candidate, Business Analytics — Riverbend University (fictional), expected 2027
+BA, Management & Finance — Riverbend University (fictional), 2026
+
+TENNIS
+Four-year NCAA Division II student-athlete; All-Conference selection.
+Coached junior tennis clinics of 8–12 players at Riverbend Park every weekend.
+Built weekly practice plans and drills for the junior program.
+Helped run summer tennis camps for 60+ kids, including scheduling and equipment.
+Scouted opponents with match video analysis for the team.
+
+EXPERIENCE
+Investment club research team: wrote equity research memos and a portfolio risk dashboard.
+Built data analysis projects in Python, Excel and SQL; presented results to the club.
+Led a student committee that planned social events for 300 student-athletes.
+
+SKILLS
+Python, R, Excel, SQL, Power BI, data analytics, financial analysis, public speaking. Bilingual (English/Spanish).`;
