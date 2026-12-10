@@ -795,14 +795,35 @@ function render() {
   $("synced").textContent = "Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+const UI_API_VERSION = 3;
+function fatal(title, message, hint) {
+  $("app").replaceChildren(h("div", { class: "setup" }, h("div", { class: "orb", style: "margin:0 auto 18px" }), h("h1", {}, title), h("p", { class: "sub" }, message), hint, h("p", {}, h("button", { class: "btn", onclick: () => location.reload() }, "Try again"))));
+}
 async function load() {
+  let data;
   try {
-    D = await api("dashboard");
+    data = await api("dashboard");
+  } catch (e) {
+    if (!firstPaint) return toast("Couldn't refresh: " + e.message, "err");
+    if (/jarvis init/.test(e.message)) return fatal("Jarvis needs a vault", e.message, h("p", {}, "In PowerShell run ", h("code", {}, "jarvis init --name YourName"), " and reload."));
+    return fatal("Jarvis isn't responding", e.message, h("p", {}, "Double-click the Jarvis icon again, or in PowerShell run ", h("code", {}, "jarvis app"), "."));
+  }
+  if (data.apiVersion !== UI_API_VERSION) {
+    // An older Jarvis process is still running (e.g. started before an update). Ask it to stop, then reload.
+    if (firstPaint) {
+      fatal("Jarvis was updated", "Restarting the background Jarvis… if this stays here, double-click the Jarvis icon.", null);
+      try { await fetch("/api/shutdown", { method: "POST", headers: { "X-Jarvis": "1" } }); } catch {}
+    }
+    return;
+  }
+  D = data;
+  try {
     render();
     firstPaint = false;
   } catch (e) {
-    if (firstPaint) $("app").replaceChildren(h("div", { class: "setup" }, h("div", { class: "orb", style: "margin:0 auto 18px" }), h("h1", {}, "Jarvis needs a vault"), h("p", { class: "sub" }, e.message), h("p", {}, "In PowerShell run ", h("code", {}, "jarvis init --name YourName"), " and reload.")));
-    else toast("Couldn't refresh: " + e.message, "err");
+    console.error(e);
+    if (firstPaint) fatal("Something went wrong drawing Jarvis", String(e && e.message), h("p", { class: "meta" }, "Your data is safe in your Jarvis folder. Send this message to Claude to fix it."));
+    else toast("Display error: " + e.message, "err");
   }
 }
 
