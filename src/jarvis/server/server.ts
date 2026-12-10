@@ -5,6 +5,7 @@ import { Assistant } from "../app/assistant";
 import { Vault, VaultError } from "../memory/vault";
 import { parseDay } from "../core/dates";
 import { rankTasks } from "../core/priority";
+import { countdownLines, describeRepeat, habitRate, habitStreak, isScheduled } from "../core/life";
 import type { ActionResult } from "../safety/actions";
 
 /**
@@ -43,6 +44,7 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       interactive: confirmText !== undefined,
       confirm: async () => (answers.shift() ?? "").trim().toLowerCase() === "yes",
       show: () => {},
+      env: opts.env ?? process.env,
     });
   };
 
@@ -54,15 +56,25 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
     const ranked = rankTasks(tasks, today, projects);
     const doneToday = tasks.filter((t) => t.completedAt && DateTime.fromISO(t.completedAt).setZone(a.prefs.timezone).toISODate() === today);
     const snoozed = tasks.filter((t) => t.status === "open" && t.snoozedUntil && t.snoozedUntil > today);
-    const briefing = await a.briefing(today);
     const day = DateTime.fromISO(today, { zone: a.prefs.timezone });
+    const briefing = await a.briefing(today);
+    const weather = await a.sources.weather.forecast().catch(() => undefined); // cached by the briefing call
+    const news = await a.sources.news.headlines(a.prefs.watchlist.topics).catch(() => []);
+    const habits = vault.list("habits").filter((h) => !h.archived);
     const events = await a.sources.calendar.listEvents(day.toISO() as string, day.plus({ days: 7 }).toISO() as string);
     return {
       now: a.nowIso(),
       today,
       prefs: { name: a.prefs.name, timezone: a.prefs.timezone, workday: a.prefs.workday, watchlist: a.prefs.watchlist },
       briefing,
-      tasks: ranked.map((r) => ({ ...r.item, score: r.score, reasons: r.reasons })),
+      tasks: ranked.map((r) => ({ ...r.item, score: r.score, reasons: r.reasons, repeatText: r.item.repeat ? describeRepeat(r.item.repeat) : undefined })),
+      weather,
+      news,
+      habits: habits.map((h) => ({ id: h.id, name: h.name, schedule: h.schedule, today: isScheduled(h, today), done: h.log.includes(today), streak: habitStreak(h, today), week: habitRate(h, today), last7: [6, 5, 4, 3, 2, 1, 0].map((i) => { const d = day.minus({ days: i }).toISODate() as string; return { day: d, done: h.log.includes(d), scheduled: isScheduled(h, d) }; }) })),
+      money: { ...a.money(), currency: a.prefs.money.currency },
+      focus: { today: a.focusToday(), goal: a.prefs.focus.dailyGoalMin, defaultMinutes: a.prefs.focus.defaultMinutes, sessions: vault.focusSessions().filter((f) => DateTime.fromISO(f.at).setZone(a.prefs.timezone).toISODate() === today) },
+      countdowns: countdownLines(vault.list("countdowns"), today),
+      location: a.prefs.location?.name,
       doneToday,
       snoozed,
       commitments: vault.list("commitments").filter((c) => c.status === "open"),
@@ -87,6 +99,9 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
         dueToday: ranked.filter((r) => r.item.due === today).length,
         doneToday: doneToday.length,
         promises: vault.list("commitments").filter((c) => c.status === "open").length,
+        focusMin: Math.round(a.focusToday()),
+        habitsDone: habits.filter((h) => isScheduled(h, today) && h.log.includes(today)).length,
+        habitsToday: habits.filter((h) => isScheduled(h, today)).length,
       },
     };
   }
@@ -112,11 +127,60 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       if (!str("text")) throw new HttpError(400, "Type something to log.");
       return reply(await a.log(str("text")), "Logged");
     }
+    // ----- life features
+    if (route === "GET /review") return a.review(body.last ? 1 : 0);
+    if (route === "POST /review") {
+      const r = a.review(body.last ? 1 : 0);
+      const { file, result } = await a.saveReview(r);
+      return { ...reply(result, `Review saved to ${file}`), review: r };
+    }
+    if (route === "POST /wrap") {
+      const w = await a.wrapUp(Boolean(body.roll));
+      return { ok: true, message: w.rolledTo ? `Moved ${w.leftover.length} task(s) to ${w.rolledTo}` : "Day wrapped", wrap: w };
+    }
+    if (route === "POST /habits") {
+      const { habit, result } = await a.addHabit(str("name"), str("days") || undefined);
+      return reply(result, `New habit: ${habit.name}`);
+    }
+    if (method === "POST" && parts[0] === "habits" && parts[1] && (parts[2] === "check" || parts[2] === "uncheck")) {
+      const { habit, streak, result } = await a.checkHabit(parts[1], parts[2] === "check");
+      return reply(result, parts[2] === "check" ? `${habit.name} ✓ ${streak}-day streak` : `${habit.name} unchecked`);
+    }
+    if (method === "POST" && parts[0] === "habits" && parts[1] && parts[2] === "archive") return reply(await a.archiveHabit(parts[1]), "Habit archived");
+    if (route === "POST /expenses") {
+      const { expense, result } = await a.addExpense(Number(body.amount), str("note"), str("category") || undefined);
+      return reply(result, `Logged $${expense.amount.toFixed(2)} ${expense.note}`);
+    }
+    if (method === "POST" && parts[0] === "expenses" && parts[1] && parts[2] === "remove") return reply(await a.deleteExpense(parts[1]), "Expense removed");
+    if (route === "POST /budget") {
+      const n = Number(body.amount);
+      return reply(await a.setBudget(n > 0 ? n : undefined), n > 0 ? `Budget set to ${n}` : "Budget removed");
+    }
+    if (route === "POST /focus") {
+      const taskId = str("taskId") || undefined;
+      return reply(await a.logFocus(Number(body.minutes), taskId, str("label")), `Logged ${Math.round(Number(body.minutes))} min of focus`);
+    }
+    if (route === "POST /countdowns") {
+      const d = parseDay(str("on"), a.now());
+      if (!d) throw new HttpError(400, `Can't read day "${str("on")}"`);
+      return reply(await a.addCountdown(str("title") || "Countdown", d), "Countdown added");
+    }
+    if (method === "POST" && parts[0] === "countdowns" && parts[1] && parts[2] === "remove") return reply(await a.removeCountdown(parts[1]), "Countdown removed");
+    if (route === "POST /location") {
+      const { name, result } = await a.setLocation(str("place"));
+      return reply(result, `Location set to ${name}`);
+    }
+    if (route === "POST /watch") {
+      const topics = Array.isArray(body.topics) ? (body.topics as unknown[]).map(String).filter(Boolean) : [];
+      const tickers = Array.isArray(body.tickers) ? (body.tickers as unknown[]).map(String).filter(Boolean) : [];
+      return reply(await a.updateWatchlist({ topics, tickers }, Boolean(body.remove)), "Watchlist updated");
+    }
+
     if (method === "POST" && parts[0] === "tasks" && parts[1]) {
       const id = parts[1];
       if (parts[2] === "done") {
-        const { task, result } = await a.completeTask(id);
-        return reply(result, `Done: ${task.title}`);
+        const { task, result, next } = await a.completeTask(id);
+        return reply(result, `Done: ${task.title}${next ? ` · next ${next.due}` : ""}`);
       }
       if (parts[2] === "reopen") return reply(await a.reopenTask(id), "Reopened");
       if (parts[2] === "snooze") {
@@ -194,6 +258,7 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
         }
       }
       const parts = url.pathname.slice(5).split("/").filter(Boolean).map(decodeURIComponent);
+      if (method === "GET") for (const [k, v] of url.searchParams) body[k] = v;
       const out = await api(method, parts, body);
       send(200, JSON.stringify(out), "application/json; charset=utf-8");
     } catch (e) {

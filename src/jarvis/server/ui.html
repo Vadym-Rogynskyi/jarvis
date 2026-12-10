@@ -65,7 +65,7 @@
   .ring .lbl { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11.5px; color: var(--muted); font-weight: 600; }
 
   /* Stats */
-  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
   .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; backdrop-filter: blur(16px); }
   .stat .n { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
   .stat .l { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
@@ -183,6 +183,59 @@
   .spark { position: fixed; width: 7px; height: 7px; border-radius: 50%; pointer-events: none; z-index: 70; }
   .footer { margin-top: 18px; color: var(--dim); font-size: 12px; display: flex; justify-content: space-between; }
   kbd { background: var(--panel-2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; font: 11px ui-monospace, Consolas, monospace; color: var(--muted); }
+  /* Weather chip */
+  .wx { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(16px); cursor: default; }
+  .wx .ico { font-size: 26px; filter: drop-shadow(0 0 8px rgba(255,255,255,.25)); animation: float 5s ease-in-out infinite; }
+  .wx .tp { font-size: 20px; font-weight: 650; } .wx .sm { color: var(--muted); font-size: 12px; line-height: 1.3; }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+  /* Habits */
+  .habit { display: flex; align-items: center; gap: 12px; padding: 9px 6px; border-radius: 11px; }
+  .habit:hover { background: rgba(148,163,184,.07); }
+  .hbtn { width: 34px; height: 34px; border-radius: 11px; border: 2px solid rgba(148,163,184,.35); background: transparent; color: transparent; cursor: pointer; font-size: 16px; transition: all .25s var(--ease); flex: 0 0 auto; }
+  .hbtn:hover { border-color: var(--green); transform: scale(1.06); }
+  .hbtn.on { background: linear-gradient(135deg, #34d399, #22d3ee); border-color: transparent; color: #04121a; box-shadow: 0 0 16px rgba(52,211,153,.45); }
+  .hbtn.off { opacity: .35; cursor: default; }
+  .dots { display: flex; gap: 4px; margin-top: 5px; }
+  .dots i { width: 9px; height: 9px; border-radius: 3px; background: rgba(148,163,184,.18); }
+  .dots i.d { background: var(--green); } .dots i.n { background: transparent; border: 1px dashed rgba(148,163,184,.2); }
+  .flame { font-weight: 700; color: var(--amber); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* Focus */
+  .focus { display: grid; grid-template-columns: 150px 1fr; gap: 16px; align-items: center; }
+  .fring { position: relative; width: 150px; height: 150px; }
+  .fring svg { transform: rotate(-90deg); }
+  .fring .tm { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+  .fring .tm b { font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.02em; display: block; }
+  .fring .tm span { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; }
+  .fring.running svg circle:last-child { filter: drop-shadow(0 0 6px rgba(34,211,238,.7)); }
+  .seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+  .seg button.on { background: rgba(34,211,238,.18); color: var(--text); }
+  select { width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: rgba(15,23,42,.85); color: var(--text); font: inherit; font-size: 13px; margin: 10px 0; outline: none; }
+
+  /* Money */
+  .big { font-size: 30px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 14px; color: var(--muted); font-weight: 500; }
+  .bar.money i { background: linear-gradient(90deg, #34d399, #22d3ee); }
+  .bar.money.over i { background: linear-gradient(90deg, #fbbf24, #fb7185); }
+  .cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+
+  /* Countdowns */
+  .cd { display: flex; align-items: center; gap: 14px; padding: 8px 6px; border-radius: 11px; }
+  .cd .num { min-width: 56px; text-align: center; font-size: 24px; font-weight: 700; background: linear-gradient(135deg, #67e8f9, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
+  .cd .num small { display: block; font-size: 10px; letter-spacing: .1em; color: var(--muted); -webkit-text-fill-color: var(--muted); }
+
+  /* Review */
+  .rv h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .rv ul { margin: 0; padding-left: 18px; } .rv li { margin: 3px 0; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; }
+  .kpi { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
+  .kpi b { display: block; font-size: 20px; } .kpi span { color: var(--muted); font-size: 11.5px; }
+  .dialog.wide { width: min(720px, 94vw); max-height: 86vh; overflow: auto; }
+  a.news { color: var(--text); text-decoration: none; } a.news:hover { color: var(--cyan); }
+  .bell { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 2px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+
   .setup { max-width: 560px; margin: 12vh auto; text-align: center; }
   .setup code { background: var(--panel-2); padding: 3px 8px; border-radius: 6px; }
 
@@ -203,6 +256,7 @@
       <div class="sub" id="headline">Getting your day ready…</div>
     </div>
     <div class="right">
+      <div class="wx" id="wx" title="Weather"></div>
       <div class="clock"><div class="t" id="clock">--:--</div><div class="d" id="date"></div></div>
       <div class="ring" title="How much of your workday has passed">
         <svg width="58" height="58" viewBox="0 0 58 58">
@@ -238,11 +292,34 @@
           <button class="btn" id="evAdd">Add</button>
         </div>
       </section>
+      <section class="card" style="animation-delay:.1s"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Habits<span class="grow"></span><span class="count" id="habCount">0/0</span><button class="linkbtn" data-toggle="hbForm" style="margin-left:8px">+ Habit</button></h2>
+        <div id="habits"></div>
+        <div class="inline" id="hbForm"><input id="hbName" placeholder="Habit (Gym, Read 20 pages…)" /><input id="hbDays" placeholder="daily · weekdays · mon wed fri" /><button class="btn" id="hbAdd">Add</button></div>
+      </section>
       <section class="card" style="animation-delay:.15s"><h2><span class="dot" style="background:var(--violet);box-shadow:0 0 10px var(--violet)"></span>You promised<span class="grow"></span><span class="count" id="promCount">0</span></h2><div id="promises"></div></section>
+      <section class="card" style="animation-delay:.2s"><h2><span class="dot" style="background:#67e8f9;box-shadow:0 0 10px #67e8f9"></span>Countdowns<span class="grow"></span><button class="linkbtn" data-toggle="cdForm">+ Add</button></h2>
+        <div id="countdowns"></div>
+        <div class="inline" id="cdForm"><input id="cdTitle" placeholder="Winter break, Graduation…" /><input id="cdOn" placeholder="dec 19 · 2027-12-12" /><button class="btn" id="cdAdd">Add</button></div>
+      </section>
       <section class="card" style="animation-delay:.25s"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Needs approval<span class="grow"></span><span class="count" id="pendCount">0</span></h2><div id="pending"></div></section>
     </div>
 
     <div class="col">
+      <section class="card" style="animation-delay:.05s"><h2><span class="dot"></span>Focus<span class="grow"></span><span class="count" id="focusToday">0m</span></h2>
+        <div class="focus">
+          <div class="fring" id="fring">
+            <svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(148,163,184,.14)" stroke-width="9"/><circle id="farc" cx="75" cy="75" r="64" fill="none" stroke="url(#fg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="402.1" stroke-dashoffset="0"/><defs><linearGradient id="fg" x1="0" x2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs></svg>
+            <div class="tm"><div><b id="ftime">25:00</b><span id="fstate">ready</span></div></div>
+          </div>
+          <div>
+            <div class="seg" id="fpresets"><button data-m="15">15</button><button data-m="25">25</button><button data-m="50">50</button><button data-m="90">90</button></div>
+            <select id="ftask"><option value="">What are you working on?</option></select>
+            <div style="display:flex;gap:8px"><button class="btn" id="fstart">Start</button><button class="btn ghost" id="freset">Reset</button></div>
+            <div class="meta" style="margin-top:10px" id="fgoal"></div>
+            <div class="bar"><i id="fgoalbar"></i></div>
+          </div>
+        </div>
+      </section>
       <section class="card" style="animation-delay:.1s"><h2><span class="dot" style="background:var(--green);box-shadow:0 0 10px var(--green)"></span>Top priorities</h2><div id="top"></div></section>
       <section class="card" style="animation-delay:.2s"><h2><span class="dot"></span>All tasks<span class="grow"></span><span class="count" id="taskCount">0</span></h2><div id="tasks"></div><div id="doneToday"></div></section>
       <section class="card" style="animation-delay:.3s"><h2><span class="dot" style="background:var(--violet);box-shadow:0 0 10px var(--violet)"></span>Projects<span class="grow"></span><button class="linkbtn" data-toggle="pjForm">+ Project</button></h2>
@@ -254,20 +331,28 @@
           <button class="btn" id="pjAdd">Create</button>
         </div>
       </section>
+      <section class="card" style="animation-delay:.36s"><h2><span class="dot" style="background:#f0abfc;box-shadow:0 0 10px #f0abfc"></span>This week<span class="grow"></span><button class="linkbtn" id="rvOpen">Full review →</button></h2><div id="week"></div></section>
     </div>
 
     <div class="col">
       <section class="card" style="animation-delay:.12s"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Deadlines</h2><div id="deadlines"></div></section>
+      <section class="card" style="animation-delay:.17s"><h2><span class="dot" style="background:var(--green);box-shadow:0 0 10px var(--green)"></span>Money<span class="grow"></span><button class="linkbtn" id="budgetBtn">Budget</button></h2>
+        <div id="money"></div>
+        <div class="inline open" style="margin-top:10px"><input id="mAmt" placeholder="$ amount" style="flex:0 1 90px" inputmode="decimal" /><input id="mNote" placeholder="What for? (lunch, gas…)" /><button class="btn ghost" id="mAdd">Add</button></div>
+      </section>
       <section class="card" style="animation-delay:.22s"><h2><span class="dot"></span>Inbox · Bills · Markets · News</h2><div id="world"></div></section>
       <section class="card" style="animation-delay:.32s"><h2><span class="dot" style="background:var(--green);box-shadow:0 0 10px var(--green)"></span>Today's log</h2>
-        <div class="inline open" style="margin:0 0 8px"><input id="logText" placeholder="What did you just do?" /><button class="btn ghost" id="logAdd">Log</button></div>
+        <div class="inline open" style="margin:0 0 8px"><input id="logText" placeholder="What did you just do?" /><button class="btn ghost" id="logAdd">Log</button><button class="btn" id="wrapBtn" title="End-of-day wrap-up">Wrap up day</button></div>
         <div class="feed" id="feed"></div></section>
       <section class="card" style="animation-delay:.42s"><h2><span class="dot" style="background:#c4b5fd;box-shadow:0 0 10px #c4b5fd"></span>Notes & ideas</h2><div id="notes"></div></section>
-      <section class="card" style="animation-delay:.5s"><h2><span class="dot" style="background:var(--dim);box-shadow:none"></span>Connections</h2><div id="sources"></div></section>
+      <section class="card" style="animation-delay:.5s"><h2><span class="dot" style="background:var(--dim);box-shadow:none"></span>Connections</h2><div id="sources"></div>
+        <div class="inline open" style="margin-top:10px"><input id="locIn" placeholder="Your city (Hickory, NC)" /><button class="btn ghost" id="locSet">Set city</button></div>
+        <div class="inline open" style="margin-top:6px"><input id="topicIn" placeholder="News topics: ai, markets, tennis" /><button class="btn ghost" id="topicSet">Add topics</button></div>
+      </section>
     </div>
   </div>
 
-  <div class="footer"><span><kbd>/</kbd> capture · <kbd>Esc</kbd> close · click the orb to hear your briefing</span><span id="synced">…</span></div>
+  <div class="footer"><span><kbd>/</kbd> capture · <kbd>Esc</kbd> close · click the orb to hear your briefing · <button class="bell" id="bell">🔔 Enable reminders</button></span><span id="synced">…</span></div>
 </div>
 
 <div class="toasts" id="toasts"></div>
@@ -372,10 +457,180 @@ function renderHeader() {
   const b = D.briefing;
   $("greet").textContent = b.greeting.split(". ")[0] + ".";
   $("headline").replaceChildren(...b.headline.split(" · ").flatMap((p, i) => (i ? [" · ", h("b", {}, p)] : [h("b", {}, p)])));
-  const stats = [["Open tasks", D.stats.open, ""], ["Due today", D.stats.dueToday, D.stats.dueToday ? "warn" : ""], ["Overdue", D.stats.overdue, D.stats.overdue ? "bad" : "good"], ["Done today", D.stats.doneToday, D.stats.doneToday ? "good" : ""], ["Promises", D.stats.promises, D.stats.promises ? "warn" : ""]];
+  const stats = [["Focus min", D.stats.focusMin, D.stats.focusMin >= D.focus.goal ? "good" : ""], ["Open tasks", D.stats.open, ""], ["Due today", D.stats.dueToday, D.stats.dueToday ? "warn" : ""], ["Overdue", D.stats.overdue, D.stats.overdue ? "bad" : "good"], ["Done today", D.stats.doneToday, D.stats.doneToday ? "good" : ""], ["Promises", D.stats.promises, D.stats.promises ? "warn" : ""]];
   if (!$("stats").children.length) fill("stats", stats.map(([l]) => h("div", { class: "stat" }, h("div", { class: "n" }, "0"), h("div", { class: "l" }, l))));
   [...$("stats").children].forEach((el, i) => { el.className = "stat " + stats[i][2]; countUp(el.querySelector(".n"), stats[i][1]); });
 }
+
+const WX = (c) => c === 0 ? "☀️" : c <= 2 ? "🌤️" : c === 3 ? "☁️" : c === 45 || c === 48 ? "🌫️" : c >= 51 && c <= 67 ? "🌧️" : c >= 71 && c <= 77 ? "❄️" : c >= 80 && c <= 82 ? "🌦️" : c >= 85 && c <= 86 ? "🌨️" : c >= 95 ? "⛈️" : "🌡️";
+const WXW = (c) => c === 0 ? "Clear" : c <= 2 ? "Partly cloudy" : c === 3 ? "Cloudy" : c === 45 || c === 48 ? "Fog" : c >= 51 && c <= 57 ? "Drizzle" : c >= 61 && c <= 67 ? "Rain" : c >= 71 && c <= 77 ? "Snow" : c >= 80 && c <= 82 ? "Showers" : c >= 95 ? "Storms" : "Mixed";
+function renderWeather() {
+  const w = D.weather;
+  if (!w) { fill("wx", h("span", { class: "ico" }, "📍"), h("div", { class: "sm" }, D.location ? "Weather unavailable" : "Set your city", h("br"), h("span", {}, "in Connections ↓"))); return; }
+  const t = w.days.find((d) => d.day === D.today) || w.days[0];
+  $("wx").title = w.place + (w.days[1] ? ` · Tomorrow ${WXW(w.days[1].code)} ${Math.round(w.days[1].max)}°/${Math.round(w.days[1].min)}°` : "");
+  fill("wx", h("span", { class: "ico" }, WX(w.current.code)), h("div", {}, h("div", { class: "tp" }, Math.round(w.current.temp) + "°"), h("div", { class: "sm" }, WXW(w.current.code))),
+    t ? h("div", { class: "sm" }, "H " + Math.round(t.max) + "° L " + Math.round(t.min) + "°", h("br"), (t.rainPct ?? 0) + "% rain") : null);
+}
+
+function renderHabits() {
+  const today = D.habits.filter((x) => x.today);
+  $("habCount").textContent = today.filter((x) => x.done).length + "/" + today.length;
+  fill("habits", D.habits.length ? D.habits.map((x) => {
+    const btn = h("button", { class: "hbtn" + (x.done ? " on" : "") + (x.today ? "" : " off"), title: x.today ? (x.done ? "Undo" : "Mark done") : "Not scheduled today", onclick: async (ev) => {
+      if (!x.today && !x.done) return;
+      const r = ev.currentTarget.getBoundingClientRect();
+      if (!x.done) sparks(r.left + 17, r.top + 17);
+      await act("habits/" + x.id + "/" + (x.done ? "uncheck" : "check"));
+    } }, "✓");
+    return h("div", { class: "habit" }, btn,
+      h("div", { class: "body" }, h("div", { class: "title" }, x.name), h("div", { class: "dots", title: "Last 7 days" }, x.last7.map((d) => h("i", { class: d.done ? "d" : d.scheduled ? "" : "n", title: d.day })))),
+      h("div", { class: "flame", title: "Current streak" }, x.streak ? "🔥 " + x.streak : ""),
+      h("div", { class: "actions" }, h("button", { class: "mini", onclick: () => act("habits/" + x.id + "/archive") }, "Archive")));
+  }) : h("div", { class: "empty" }, "Build streaks: add Gym (mon wed fri), Read 20 pages, Practice serves…"));
+}
+
+function renderCountdowns() {
+  fill("countdowns", D.countdowns.length ? D.countdowns.slice(0, 6).map((c) => h("div", { class: "cd" },
+    h("div", { class: "num" }, c.days, h("small", {}, c.days === 1 ? "DAY" : "DAYS")),
+    h("div", { class: "body" }, h("div", { class: "title" }, c.title), h("div", { class: "meta" }, new Date(c.day + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }))),
+    h("div", { class: "actions" }, h("button", { class: "mini bad", onclick: () => act("countdowns/" + c.id + "/remove") }, "×")))) : h("div", { class: "empty" }, "Count down to what you're looking forward to: breaks, trips, graduation."));
+}
+
+function money$(n) { return (D.money.currency === "USD" ? "$" : D.money.currency + " ") + Number(n).toFixed(2); }
+function renderMoney() {
+  const m = D.money;
+  const over = m.budget && m.projected > m.budget;
+  const bar = h("i");
+  const pct = m.budget ? Math.min(100, (m.total / m.budget) * 100) : 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => (bar.style.width = pct + "%")));
+  fill("money",
+    h("div", { class: "big" }, money$(m.total), h("small", {}, m.budget ? "  of " + money$(m.budget) + " this month" : "  this month")),
+    m.budget ? [h("div", { class: "bar money" + (over ? " over" : "") }, bar), h("div", { class: "meta", style: "margin-top:6px;color:" + (over ? "var(--amber)" : "var(--green)") }, "On pace for " + money$(m.projected) + (over ? " — over budget" : " — within budget"))] : h("div", { class: "meta" }, "Set a monthly budget to see your pace."),
+    m.byCategory.length ? h("div", { class: "cats" }, m.byCategory.slice(0, 6).map((c) => h("span", { class: "tag" }, c.category + " " + money$(c.total)))) : null,
+    m.recent.slice(0, 4).map((e) => h("div", { class: "row", style: "padding:5px 6px" }, h("div", { class: "body" }, h("div", { class: "title", style: "font-weight:450" }, money$(e.amount) + "  " + e.note), h("div", { class: "meta" }, e.category + " · " + rel(e.day))),
+      h("div", { class: "actions" }, h("button", { class: "mini bad", title: "Remove", onclick: () => act("expenses/" + e.id + "/remove") }, "×")))));
+}
+
+function renderWeek() {
+  const done = D.doneToday.length;
+  const habitsWk = D.habits.reduce((a, x) => [a[0] + x.week.done, a[1] + x.week.scheduled], [0, 0]);
+  fill("week", h("div", { class: "kpis" },
+    h("div", { class: "kpi" }, h("b", {}, D.stats.open), h("span", {}, "open")),
+    h("div", { class: "kpi" }, h("b", {}, done), h("span", {}, "done today")),
+    h("div", { class: "kpi" }, h("b", {}, habitsWk[1] ? Math.round((habitsWk[0] / habitsWk[1]) * 100) + "%" : "–"), h("span", {}, "habits (7d)")),
+    h("div", { class: "kpi" }, h("b", {}, money$(D.money.total).replace(/\.\d\d$/, "")), h("span", {}, "spent (month)"))),
+    h("div", { class: "meta", style: "margin-top:10px" }, "Every Sunday evening Jarvis writes your weekly review to the reviews folder."));
+}
+
+async function openReview(last) {
+  try {
+    const r = await api("review" + (last ? "?last=1" : ""));
+    const list = (title, items) => items.length ? [h("h4", {}, title), h("ul", {}, items.map((x) => h("li", {}, x)))] : [];
+    fill("dialog",
+      h("h3", {}, "Week " + r.weekStart + " → " + r.weekEnd),
+      h("div", { class: "kpis" }, h("div", { class: "kpi" }, h("b", {}, r.completed.length), h("span", {}, "done")), h("div", { class: "kpi" }, h("b", {}, Math.round(r.focusMinutes) + "m"), h("span", {}, "focus")), h("div", { class: "kpi" }, h("b", {}, r.slipped.length), h("span", {}, "slipped")), h("div", { class: "kpi" }, h("b", {}, money$(r.spent).replace(/\.\d\d$/, "")), h("span", {}, "spent"))),
+      h("div", { class: "rv" },
+        list("Wins", r.wins), list("Done", r.completed.map((c) => c.day.slice(5) + "  " + c.title)), list("Slipped", r.slipped.map((x) => x.title + " (due " + x.due + ")")),
+        list("Habits", r.habits.map((x) => x.name + ": " + x.done + "/" + x.scheduled + " · 🔥" + x.streak)), list("Projects", r.projects.map((p) => p.name + ": " + p.doneThisWeek + " done, " + p.open + " open" + (p.quiet ? " · quiet" : ""))),
+        list("Next week", r.nextWeek.map((n) => n.due + "  " + n.title)), list("Suggestions", r.suggestions)),
+      h("div", { class: "btns", style: "margin-top:16px" }, h("button", { class: "btn ghost", onclick: () => openReview(!last) }, last ? "This week" : "Last week"), h("button", { class: "btn ghost", onclick: close }, "Close"), h("button", { class: "btn", onclick: async () => { close(); await act("review", { last: last ? 1 : 0 }); } }, "Save to reviews/")));
+    $("dialog").classList.add("wide"); $("modal").classList.add("open");
+  } catch (e) { toast(e.message, "err"); }
+}
+
+async function wrapUp() {
+  try {
+    const { wrap: w } = await api("wrap", {});
+    fill("dialog",
+      h("h3", {}, "Day wrap-up 🌙"),
+      h("div", { class: "kpis" }, h("div", { class: "kpi" }, h("b", {}, w.done.length), h("span", {}, "done")), h("div", { class: "kpi" }, h("b", {}, Math.round(w.focusMin) + "m"), h("span", {}, "focus")), h("div", { class: "kpi" }, h("b", {}, w.habits.filter((x) => x.done).length + "/" + w.habits.length), h("span", {}, "habits")), h("div", { class: "kpi" }, h("b", {}, money$(w.spent).replace(/\.\d\d$/, "")), h("span", {}, "spent"))),
+      h("div", { class: "rv" },
+        w.done.length ? [h("h4", {}, "Finished"), h("ul", {}, w.done.map((t) => h("li", {}, t.title)))] : h("p", { class: "meta" }, "Nothing marked done today — tomorrow is a new one."),
+        w.leftover.length ? [h("h4", {}, "Still open (due today or earlier)"), h("ul", {}, w.leftover.map((t) => h("li", {}, t.title)))] : h("p", { class: "meta", style: "color:var(--green)" }, "Nothing left over. Great day.")),
+      h("div", { class: "btns", style: "margin-top:16px" }, h("button", { class: "btn ghost", onclick: close }, "Close"), w.leftover.length ? h("button", { class: "btn", onclick: async () => { close(); await act("wrap", { roll: true }); } }, "Move " + w.leftover.length + " to tomorrow") : null));
+    $("dialog").classList.add("wide"); $("modal").classList.add("open");
+  } catch (e) { toast(e.message, "err"); }
+}
+
+// ---------- focus timer (keeps running across refreshes) ----------
+const F = { total: 25 * 60, left: 25 * 60, running: false, endAt: 0, taskId: "" };
+try { Object.assign(F, JSON.parse(localStorage.getItem("jarvis.focus") || "{}")); } catch {}
+const saveF = () => { try { localStorage.setItem("jarvis.focus", JSON.stringify(F)); } catch {} };
+function drawFocus() {
+  if (F.running) F.left = Math.max(0, Math.round((F.endAt - Date.now()) / 1000));
+  $("ftime").textContent = String(Math.floor(F.left / 60)).padStart(2, "0") + ":" + String(F.left % 60).padStart(2, "0");
+  $("fstate").textContent = F.running ? "focusing" : F.left < F.total ? "paused" : "ready";
+  $("farc").style.strokeDashoffset = String(402.1 * (1 - F.left / F.total));
+  $("fring").classList.toggle("running", F.running);
+  $("fstart").textContent = F.running ? "Pause" : F.left < F.total ? "Resume" : "Start";
+  document.querySelectorAll("#fpresets button").forEach((b) => b.classList.toggle("on", +b.dataset.m * 60 === F.total));
+  if (F.running && F.left === 0) finishFocus();
+}
+async function finishFocus() {
+  const minutes = Math.round(F.total / 60);
+  F.running = false; F.left = F.total; saveF(); drawFocus();
+  chime(); const r = $("fring").getBoundingClientRect(); sparks(r.left + 75, r.top + 75);
+  notify("Focus session done ✓", minutes + " minutes logged. Take a short break.");
+  await act("focus", { minutes, taskId: F.taskId || undefined });
+}
+function chime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [659.25, 783.99, 1046.5].forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; o.connect(g); g.connect(ctx.destination); const t = ctx.currentTime + i * 0.18; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.start(t); o.stop(t + 0.55); });
+  } catch {}
+}
+$("fstart").addEventListener("click", () => {
+  if (F.running) { F.running = false; F.left = Math.max(0, Math.round((F.endAt - Date.now()) / 1000)); }
+  else { F.running = true; F.endAt = Date.now() + F.left * 1000; F.taskId = $("ftask").value; askNotify(); }
+  saveF(); drawFocus();
+});
+$("freset").addEventListener("click", async () => {
+  const spent = Math.round((F.total - (F.running ? Math.round((F.endAt - Date.now()) / 1000) : F.left)) / 60);
+  F.running = false; F.left = F.total; saveF(); drawFocus();
+  if (spent >= 5) await act("focus", { minutes: spent, taskId: F.taskId || undefined }, "Logged " + spent + " min of focus");
+});
+document.querySelectorAll("#fpresets button").forEach((b) => b.addEventListener("click", () => { if (F.running) return; F.total = F.left = +b.dataset.m * 60; F.custom = true; saveF(); drawFocus(); }));
+$("ftask").addEventListener("change", () => { F.taskId = $("ftask").value; saveF(); });
+function renderFocus() {
+  $("focusToday").textContent = Math.round(D.focus.today) + "m";
+  const cur = $("ftask").value || F.taskId;
+  fill("ftask", h("option", { value: "" }, "What are you working on?"), D.tasks.slice(0, 25).map((t) => h("option", { value: t.id }, t.title)));
+  $("ftask").value = D.tasks.some((t) => t.id === cur) ? cur : "";
+  const pct = D.focus.goal ? Math.min(100, (D.focus.today / D.focus.goal) * 100) : 0;
+  $("fgoal").textContent = Math.round(D.focus.today) + " of " + D.focus.goal + " min daily goal · " + D.focus.sessions.length + " session" + (D.focus.sessions.length === 1 ? "" : "s") + " today";
+  requestAnimationFrame(() => ($("fgoalbar").style.width = pct + "%"));
+  if (!F.running && F.left === F.total && !F.custom) { F.total = F.left = D.focus.defaultMinutes * 60; }
+  drawFocus();
+}
+setInterval(() => F.running && drawFocus(), 1000);
+
+// ---------- reminders (desktop notifications while Jarvis is open) ----------
+const notified = new Set();
+function notify(title, body) {
+  try { if ("Notification" in window && Notification.permission === "granted") new Notification(title, { body, silent: false }); } catch {}
+  toast(title + " — " + body, "ok");
+}
+function askNotify() { try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().then(paintBell); } catch {} }
+function paintBell() { const on = "Notification" in window && Notification.permission === "granted"; $("bell").textContent = on ? "🔔 Reminders on" : "🔔 Enable reminders"; }
+$("bell").addEventListener("click", askNotify);
+function checkReminders() {
+  if (!D) return;
+  const now = Date.now();
+  for (const e of D.events) {
+    const t = Date.parse(e.start), key = "e" + e.id + e.start;
+    if (!e.allDay && t - now <= 10 * 60000 && t - now > 0 && !notified.has(key)) { notified.add(key); notify("In " + Math.max(1, Math.round((t - now) / 60000)) + " min: " + e.title, e.location || "Starting soon"); }
+  }
+  for (const t of D.tasks) {
+    if (t.due !== D.today || !t.dueTime) continue;
+    const key = "t" + t.id;
+    const due = partsIn(new Date()), cur = due.h * 60 + due.m, mins = toMin(t.dueTime) - cur;
+    if (mins <= 15 && mins >= 0 && !notified.has(key)) { notified.add(key); notify("Due at " + t.dueTime + ": " + t.title, "Mark it done in Jarvis when finished"); }
+  }
+  const p = partsIn(new Date());
+  if (p.h === 21 && p.m < 2 && !notified.has("wrap" + D.today)) { notified.add("wrap" + D.today); notify("Time to wrap up the day 🌙", "Open Jarvis → Wrap up day"); }
+}
+setInterval(checkReminders, 30000);
 
 function taskRow(t, opts = {}) {
   const row = h("div", { class: "row" });
@@ -385,6 +640,7 @@ function taskRow(t, opts = {}) {
   if (t.priority === "urgent") tags.push(h("span", { class: "tag bad" }, "urgent"));
   else if (t.priority === "high") tags.push(h("span", { class: "tag warn" }, "high"));
   if (t.estimateMin) tags.push(h("span", { class: "tag" }, "~" + t.estimateMin + "m"));
+  if (t.repeatText) tags.push(h("span", { class: "tag ok" }, "↻ " + t.repeatText));
   for (const x of t.tags || []) tags.push(h("span", { class: "tag" }, "#" + x));
   if (opts.reasons && t.reasons && t.reasons.length) tags.push(h("span", {}, "· " + t.reasons.join(", ")));
   const check = h("button", { class: "check", title: "Mark done", "aria-label": "Mark done", onclick: async (ev) => {
@@ -393,7 +649,7 @@ function taskRow(t, opts = {}) {
     setTimeout(() => row.classList.add("leaving"), 450);
     try {
       await api("tasks/" + t.id + "/done", {});
-      toast("Done: " + t.title, "ok", { label: "Undo", run: () => act("tasks/" + t.id + "/reopen", {}, "Reopened") });
+      toast("Done: " + t.title + (t.repeatText ? " · next one scheduled ↻" : ""), "ok", { label: "Undo", run: () => act("tasks/" + t.id + "/reopen", {}, "Reopened") });
       setTimeout(load, 700);
     } catch (e) { toast(e.message, "err"); load(); }
   } });
@@ -475,7 +731,7 @@ function approve(p) {
   };
   ask(false);
 }
-function close() { $("modal").classList.remove("open"); }
+function close() { $("modal").classList.remove("open"); setTimeout(() => $("dialog").classList.remove("wide"), 200); }
 
 function renderProjects() {
   fill("projects", D.projects.length ? D.projects.map((p) => {
@@ -502,6 +758,13 @@ function renderWorld() {
   for (const id of ["inbox", "bills", "markets", "news"]) {
     const s = D.briefing.sections.find((x) => x.id === id);
     if (!s) continue;
+    if (id === "news" && D.news && D.news.length) {
+      blocks.push(h("div", { class: "meta", style: "margin:10px 2px 4px;text-transform:uppercase;letter-spacing:.06em;font-size:11px" }, "News"));
+      blocks.push(...D.news.map((n) => h("div", { class: "row", style: "padding:6px" }, h("div", { class: "body" },
+        n.url ? h("a", { class: "news title", href: n.url, target: "_blank", rel: "noopener noreferrer" }, n.title) : h("div", { class: "title" }, n.title),
+        h("div", { class: "meta" }, n.outlet + (n.topic ? " · " + n.topic : "") + (n.publishedAt ? " · " + new Date(n.publishedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""))))));
+      continue;
+    }
     blocks.push(h("div", { class: "meta", style: "margin:10px 2px 4px;text-transform:uppercase;letter-spacing:.06em;font-size:11px" }, s.title));
     if (!s.lines.length) blocks.push(h("div", { class: "empty" }, s.empty));
     else blocks.push(...s.lines.map((l) => h("div", { class: "row", style: "padding:6px" }, h("div", { class: "body" }, h("div", { class: "title", style: id === "markets" ? `font-variant-numeric:tabular-nums;color:${l.tone === "ok" ? "var(--green)" : "var(--red)"}` : "" }, l.text), l.meta ? h("div", { class: "meta" }, l.meta) : null))));
@@ -521,14 +784,14 @@ function renderNotes() {
 }
 
 function renderSources() {
-  const labels = { connected: "connected", fixture: "sample data", not_configured: "Phase 2", error: "error" };
-  fill("sources", D.sources.map((s) => h("div", { class: "src" }, h("span", { class: "led " + s.state }), h("span", { style: "flex:1" }, s.name), h("span", { class: "tag" }, labels[s.state] || s.state))),
+  const labels = { connected: "live", fixture: "sample data", not_configured: "set up", error: "offline" };
+  fill("sources", D.sources.map((s) => h("div", { class: "src", title: s.detail || "" }, h("span", { class: "led " + s.state }), h("span", { style: "flex:1" }, s.name), h("span", { class: "tag" }, labels[s.state] || s.state))),
     h("div", { class: "meta", style: "margin-top:8px" }, "Vault: everything lives in plain files in your Jarvis folder."));
 }
 
 function render() {
-  renderHeader(); renderTimeline(); renderTasks(); renderPromises(); renderPending(); renderProjects(); renderDeadlines(); renderWorld(); renderFeed(); renderNotes(); renderSources();
-  tickClock();
+  renderHeader(); renderWeather(); renderHabits(); renderCountdowns(); renderMoney(); renderWeek(); renderFocus(); renderTimeline(); renderTasks(); renderPromises(); renderPending(); renderProjects(); renderDeadlines(); renderWorld(); renderFeed(); renderNotes(); renderSources();
+  tickClock(); checkReminders(); paintBell();
   $("synced").textContent = "Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
@@ -587,6 +850,37 @@ $("evAdd").addEventListener("click", async () => {
   await act("events", { title: $("evTitle").value, on: $("evOn").value, at: $("evAt").value, minutes: Number($("evMin").value) || 60 });
   $("evTitle").value = $("evAt").value = ""; $("evForm").classList.remove("open");
 });
+$("hbAdd").addEventListener("click", async () => {
+  if (!$("hbName").value.trim()) return toast("Name the habit", "err");
+  await act("habits", { name: $("hbName").value, days: $("hbDays").value });
+  $("hbName").value = $("hbDays").value = ""; $("hbForm").classList.remove("open");
+});
+$("cdAdd").addEventListener("click", async () => {
+  if (!$("cdTitle").value.trim() || !$("cdOn").value.trim()) return toast("Title and day, please", "err");
+  await act("countdowns", { title: $("cdTitle").value, on: $("cdOn").value });
+  $("cdTitle").value = $("cdOn").value = ""; $("cdForm").classList.remove("open");
+});
+const addMoney = async () => {
+  const amount = parseFloat(($("mAmt").value || "").replace(/[^0-9.,]/g, "").replace(",", "."));
+  if (!(amount > 0)) return toast("Enter an amount", "err");
+  await act("expenses", { amount, note: $("mNote").value });
+  $("mAmt").value = $("mNote").value = "";
+};
+$("mAdd").addEventListener("click", addMoney);
+$("mNote").addEventListener("keydown", (e) => e.key === "Enter" && addMoney());
+$("budgetBtn").addEventListener("click", () => {
+  const input = h("input", { placeholder: "Monthly budget, e.g. 600 (0 to remove)", inputmode: "decimal", value: D && D.money.budget ? String(D.money.budget) : "" });
+  const save = async () => { close(); await act("budget", { amount: Number(input.value) || 0 }); };
+  input.addEventListener("keydown", (e) => e.key === "Enter" && save());
+  $("dialog").classList.remove("wide");
+  fill("dialog", h("h3", {}, "Monthly budget"), h("div", { class: "meta" }, "Jarvis shows your pace against it every day."), input, h("div", { class: "btns" }, h("button", { class: "btn ghost", onclick: close }, "Cancel"), h("button", { class: "btn", onclick: save }, "Save")));
+  $("modal").classList.add("open"); setTimeout(() => input.focus(), 50);
+});
+$("rvOpen").addEventListener("click", () => openReview(false));
+$("wrapBtn").addEventListener("click", wrapUp);
+$("locSet").addEventListener("click", async () => { const v = $("locIn").value.trim(); if (!v) return; $("locIn").value = ""; toast("Looking up " + v + "…"); await act("location", { place: v }); });
+$("topicSet").addEventListener("click", async () => { const topics = $("topicIn").value.split(",").map((x) => x.trim()).filter(Boolean); if (!topics.length) return; $("topicIn").value = ""; await act("watch", { topics }); });
+
 const logIt = async () => { const v = $("logText").value.trim(); if (!v) return; $("logText").value = ""; await act("log", { text: v }); };
 $("logAdd").addEventListener("click", logIt);
 $("logText").addEventListener("keydown", (e) => e.key === "Enter" && logIt());

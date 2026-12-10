@@ -20,6 +20,7 @@ Two surfaces share this repo:
 - Every state change is an `Action` run through `safety/actions.ts#runAction`. `POLICY` sets the minimum risk per kind; actions can't under-declare. Unknown kinds = external. Add new kinds to `POLICY` and to the built-in list in `tests/unit/jarvis/briefing-safety.test.ts`.
 - External (L2) actions: typed "yes", irreversible ones twice, queued to `pending.json` when non-interactive. There is no `--yes` flag on purpose.
 - Connectors implement read interfaces in `integrations/types.ts`; writes register an executor in `ExecutorRegistry`. Each needs a fixture twin so tests never hit the network.
+- Life features live in `core/life.ts` (recurrence, habits, money, review: pure). Live web connectors in `integrations/web.ts` (Open-Meteo, Google News RSS) cache in `<vault>/.cache`; tests and smoke set `JARVIS_OFFLINE=1`.
 - Weekday names mean the next one after today ("thursday" on a Thursday = next week).
 - Windows is the main target: use `path.join`, read with `/\r?\n/`, strip BOM, no shell-specific npm scripts.
 

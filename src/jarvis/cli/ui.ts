@@ -47,8 +47,10 @@ export interface ParsedArgs {
 
 const VALUE_FLAGS = new Set([
   "vault", "now", "date", "name", "timezone", "project", "area", "deadline", "on", "at", "for", "where",
-  "limit", "to", "subject", "body", "status", "port",
+  "limit", "to", "subject", "body", "status", "port", "days", "budget",
 ]);
+
+const GREEDY = new Set(["on", "deadline", "date", "days"]);
 
 /** Tiny argv parser: `--flag`, `--flag value`, `--flag=value`, `--` ends flags. */
 export function parseArgv(argv: string[]): ParsedArgs {
@@ -73,6 +75,8 @@ export function parseArgv(argv: string[]): ParsedArgs {
       if (v === undefined || v.startsWith("--")) throw new UsageError(`--${key} needs a value`);
       flags[key] = v;
       i++;
+      // Day phrases may be several words without quotes: --on dec 19, --deadline next fri.
+      while (GREEDY.has(key) && argv[i + 1] !== undefined && !argv[i + 1].startsWith("--")) flags[key] += ` ${argv[++i]}`;
     } else flags[key] = true;
   }
   if (argv.includes("-h")) flags.help = true;

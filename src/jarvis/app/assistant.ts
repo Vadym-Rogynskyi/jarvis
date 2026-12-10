@@ -5,6 +5,20 @@ import { makeClock, isoDay, type Clock } from "../core/dates";
 import { parseCapture, slugify, type ParsedCapture } from "../core/capture";
 import { composeBriefing, renderBriefingMarkdown, type Briefing } from "../core/briefing";
 import { fixtureSources, liveSources } from "../integrations/sources";
+import { geocode } from "../integrations/web";
+import {
+  focusMinutes,
+  guessCategory,
+  habitStreak,
+  isScheduled,
+  moneySummary,
+  nextOccurrence,
+  parseHabitSchedule,
+  renderReviewMarkdown,
+  weeklyReview,
+  type MoneySummary,
+  type WeeklyReview,
+} from "../core/life";
 import type { SourceStatus, Sources } from "../integrations/types";
 import {
   ExecutorRegistry,
@@ -13,7 +27,7 @@ import {
   type ActionContext,
   type ActionResult,
 } from "../safety/actions";
-import type { Commitment, Note, PendingAction, Preferences, Project, Task } from "../memory/schemas";
+import type { Commitment, Countdown, Expense, Habit, Note, PendingAction, Preferences, Project, Task } from "../memory/schemas";
 
 export interface AssistantOptions {
   vault: Vault;
@@ -26,6 +40,8 @@ export interface AssistantOptions {
   show(text: string): void;
   sources?: Sources;
   executors?: ExecutorRegistry;
+  /** Environment for connectors (JARVIS_OFFLINE, keys). Defaults to process.env. */
+  env?: NodeJS.ProcessEnv;
 }
 
 /**
@@ -48,7 +64,7 @@ export class Assistant {
     this.prefs = this.vault.preferences();
     this.mode = opts.mode;
     this.clock = makeClock(this.prefs.timezone, opts.now);
-    this.sources = opts.sources ?? (opts.fixtures ? fixtureSources(this.clock.now()) : liveSources(this.vault));
+    this.sources = opts.sources ?? (opts.fixtures ? fixtureSources(this.clock.now()) : liveSources(this.vault, this.prefs, opts.env ?? process.env));
     this.executors = opts.executors ?? defaultExecutors(this.vault, Boolean(opts.fixtures));
     this.actx = {
       mode: opts.mode,
@@ -101,11 +117,20 @@ export class Assistant {
       apply: () => {
         if (needsProject) this.vault.upsert("projects", newProject(needsProject, needsProject, at));
         switch (parsed.kind) {
+          case "expense": {
+            const e: Expense = {
+              id: newId("x"), createdAt: at, updatedAt: at, source, day: today, amount: parsed.amount!, currency: this.prefs.money.currency,
+              category: parsed.category ?? "other", note: parsed.text,
+            };
+            this.vault.upsert("expenses", e);
+            id = e.id;
+            break;
+          }
           case "task": {
             const t: Task = {
               id: newId("t"), createdAt: at, updatedAt: at, source, title: parsed.text, status: "open",
               priority: parsed.priority, project: parsed.project, tags: parsed.tags, people: parsed.people,
-              due: parsed.due, dueTime: parsed.dueTime, estimateMin: parsed.estimateMin,
+              due: parsed.due, dueTime: parsed.dueTime, estimateMin: parsed.estimateMin, repeat: parsed.repeat,
             };
             this.vault.upsert("tasks", t);
             id = t.id;
@@ -130,7 +155,8 @@ export class Assistant {
         if (parsed.project) this.touchProject(parsed.project, at);
         this.vault.appendCapture({ id: newId("cap"), at, raw, classifiedAs: parsed.kind, refId: id });
         const time = this.now().toFormat("HH:mm");
-        const line = parsed.kind === "log" ? `${time} ${parsed.text}` : `${time} [${parsed.kind}] ${parsed.text}${id ? ` \`${id}\`` : ""}`;
+        const label = parsed.kind === "expense" ? `$${parsed.amount!.toFixed(2)} ${parsed.text}` : parsed.text;
+        const line = parsed.kind === "log" ? `${time} ${parsed.text}` : `${time} [${parsed.kind}] ${label}${id ? ` \`${id}\`` : ""}`;
         this.vault.appendDaily(today, this.dailyHeading(today), parsed.kind === "log" ? "Log" : "Captured", line);
         return id;
       },
@@ -146,22 +172,29 @@ export class Assistant {
 
   // ------------------------------------------------------------------ tasks
 
-  async completeTask(ref: string): Promise<{ task: Task; result: ActionResult }> {
+  async completeTask(ref: string): Promise<{ task: Task; result: ActionResult; next?: Task }> {
     const task = this.vault.find("tasks", ref);
     const at = this.nowIso();
     const today = this.today();
+    let next: Task | undefined;
+    if (task.repeat && task.status === "open") {
+      let due = nextOccurrence(task.repeat, task.due ?? today);
+      for (let i = 0; due && due <= today && i < 400; i++) due = nextOccurrence(task.repeat, due);
+      if (due) next = { ...task, id: newId("t"), createdAt: at, updatedAt: at, status: "open", due, snoozedUntil: undefined, completedAt: undefined };
+    }
     const result = await this.run({
       kind: "task.complete",
       risk: "local_write",
-      summary: `mark done: "${task.title}"`,
-      payload: { id: task.id },
+      summary: `mark done: "${task.title}"${next ? ` (next: ${next.due})` : ""}`,
+      payload: { id: task.id, next: next?.due },
       apply: () => {
         this.vault.upsert("tasks", { ...task, status: "done", completedAt: at, updatedAt: at });
+        if (next) this.vault.upsert("tasks", next);
         if (task.project) this.touchProject(task.project, at);
         this.vault.appendDaily(today, this.dailyHeading(today), "Done", `${this.now().toFormat("HH:mm")} ${task.title} \`${task.id}\``);
       },
     });
-    return { task, result };
+    return { task, result, next };
   }
 
   async reopenTask(ref: string): Promise<ActionResult> {
@@ -243,6 +276,177 @@ export class Assistant {
     });
   }
 
+  // ------------------------------------------------------------------ habits
+
+  async addHabit(name: string, schedule?: string): Promise<{ habit: Habit; result: ActionResult }> {
+    if (!name.trim()) throw new Error("Habit needs a name.");
+    const at = this.nowIso();
+    const habit: Habit = { id: newId("h"), createdAt: at, updatedAt: at, source: "cli", name: name.trim(), schedule: parseHabitSchedule(schedule, this.now()), log: [], archived: false };
+    const result = await this.run({ kind: "habit.create", risk: "local_write", summary: `new habit "${habit.name}" (${habit.schedule})`, payload: habit, apply: () => this.vault.upsert("habits", habit) });
+    return { habit, result };
+  }
+
+  /** Mark a habit done (or undone) for a day, default today. */
+  async checkHabit(ref: string, done = true, day = this.today()): Promise<{ habit: Habit; streak: number; result: ActionResult }> {
+    const h = this.findHabit(ref);
+    const log = new Set(h.log);
+    if (done) log.add(day);
+    else log.delete(day);
+    const updated = { ...h, log: [...log].sort(), updatedAt: this.nowIso() };
+    const result = await this.run({
+      kind: done ? "habit.check" : "habit.uncheck",
+      risk: "local_write",
+      summary: `${done ? "did" : "undo"} "${h.name}" on ${day}`,
+      payload: { id: h.id, day },
+      apply: () => {
+        this.vault.upsert("habits", updated);
+        if (done && day === this.today()) this.vault.appendDaily(day, this.dailyHeading(day), "Done", `${this.now().toFormat("HH:mm")} habit: ${h.name}`);
+      },
+    });
+    return { habit: updated, streak: habitStreak(updated, this.today()), result };
+  }
+
+  async archiveHabit(ref: string): Promise<ActionResult> {
+    const h = this.findHabit(ref);
+    return this.run({ kind: "habit.archive", risk: "local_write", summary: `archive habit "${h.name}"`, payload: { id: h.id }, apply: () => this.vault.upsert("habits", { ...h, archived: true, updatedAt: this.nowIso() }) });
+  }
+
+  /** Habits can be referred to by id or by (start of) name: `jarvis habit done gym`. */
+  findHabit(ref: string): Habit {
+    const all = this.vault.list("habits").filter((h) => !h.archived);
+    const byName = all.filter((h) => h.name.toLowerCase().startsWith(ref.toLowerCase()));
+    if (byName.length === 1) return byName[0];
+    return this.vault.find("habits", ref);
+  }
+
+  // ------------------------------------------------------------------ money
+
+  async addExpense(amount: number, note: string, category?: string, day = this.today()): Promise<{ expense: Expense; result: ActionResult }> {
+    if (!(amount > 0)) throw new Error("Amount must be a positive number.");
+    const at = this.nowIso();
+    const expense: Expense = { id: newId("x"), createdAt: at, updatedAt: at, source: "cli", day, amount: Math.round(amount * 100) / 100, currency: this.prefs.money.currency, category: (category || guessCategory(note)).toLowerCase(), note: note || "Expense" };
+    const result = await this.run({ kind: "expense.create", risk: "local_write", summary: `spent ${expense.amount} on ${expense.note} (${expense.category})`, payload: expense, apply: () => this.vault.upsert("expenses", expense) });
+    return { expense, result };
+  }
+
+  async deleteExpense(ref: string): Promise<ActionResult> {
+    const e = this.vault.find("expenses", ref);
+    return this.run({ kind: "expense.remove", risk: "local_write", summary: `remove expense ${e.amount} ${e.note}`, payload: { id: e.id }, apply: () => this.vault.save("expenses", this.vault.list("expenses").filter((x) => x.id !== e.id)) });
+  }
+
+  async setBudget(amount: number | undefined): Promise<ActionResult> {
+    const next = structuredClone(this.prefs);
+    next.money.monthlyBudget = amount;
+    return this.run({ kind: "prefs.budget", risk: "local_write", summary: amount ? `monthly budget ${amount}` : "remove monthly budget", payload: { amount }, apply: () => { this.vault.savePreferences(next); this.prefs.money.monthlyBudget = amount; } });
+  }
+
+  money(): MoneySummary {
+    return moneySummary(this.vault.list("expenses"), this.today(), this.prefs.money.monthlyBudget);
+  }
+
+  // ------------------------------------------------------------------ focus
+
+  async logFocus(minutes: number, taskRef?: string, label = ""): Promise<ActionResult> {
+    if (!(minutes > 0)) throw new Error("Minutes must be positive.");
+    const task = taskRef ? this.vault.find("tasks", taskRef) : undefined;
+    const session = { id: newId("f"), at: this.nowIso(), minutes: Math.round(minutes * 10) / 10, taskId: task?.id, label: label || task?.title || "Focus" };
+    const today = this.today();
+    return this.run({
+      kind: "focus.log",
+      risk: "local_write",
+      summary: `focused ${session.minutes} min on ${session.label}`,
+      payload: session,
+      apply: () => {
+        this.vault.appendFocus(session);
+        this.vault.appendDaily(today, this.dailyHeading(today), "Log", `${this.now().toFormat("HH:mm")} focus ${Math.round(session.minutes)}m: ${session.label}`);
+      },
+    });
+  }
+
+  focusToday(): number {
+    return focusMinutes(this.vault.focusSessions(), this.today(), this.prefs.timezone);
+  }
+
+  // ------------------------------------------------------------------ countdowns
+
+  async addCountdown(title: string, day: string): Promise<ActionResult> {
+    const at = this.nowIso();
+    const c: Countdown = { id: newId("d"), createdAt: at, updatedAt: at, source: "cli", title, day };
+    return this.run({ kind: "countdown.create", risk: "local_write", summary: `countdown "${title}" on ${day}`, payload: c, apply: () => this.vault.upsert("countdowns", c) });
+  }
+
+  async removeCountdown(ref: string): Promise<ActionResult> {
+    const c = this.vault.find("countdowns", ref);
+    return this.run({ kind: "countdown.remove", risk: "local_write", summary: `remove countdown "${c.title}"`, payload: { id: c.id }, apply: () => this.vault.save("countdowns", this.vault.list("countdowns").filter((x) => x.id !== c.id)) });
+  }
+
+  // ------------------------------------------------------------------ location
+
+  async setLocation(place: string): Promise<{ name: string; result: ActionResult }> {
+    const loc = await geocode(place, this.opts.env ?? process.env);
+    const next = structuredClone(this.prefs);
+    next.location = loc;
+    const result = await this.run({ kind: "prefs.location", risk: "local_write", summary: `location ${loc.name}`, payload: loc, apply: () => { this.vault.savePreferences(next); this.prefs.location = loc; } });
+    return { name: loc.name, result };
+  }
+
+  // ------------------------------------------------------------------ review + wrap-up
+
+  review(weeksAgo = 0): WeeklyReview {
+    return weeklyReview({
+      today: this.today(),
+      zone: this.prefs.timezone,
+      tasks: this.vault.list("tasks"),
+      commitments: this.vault.list("commitments"),
+      habits: this.vault.list("habits"),
+      focus: this.vault.focusSessions(),
+      expenses: this.vault.list("expenses"),
+      projects: this.vault.list("projects"),
+      weeksAgo,
+    });
+  }
+
+  async saveReview(r: WeeklyReview): Promise<{ file: string; result: ActionResult }> {
+    const week = DateTime.fromISO(r.weekStart).toFormat("kkkk-'W'WW");
+    const rel = `reviews/${week}.md`;
+    const result = await this.run({
+      kind: "review.save",
+      risk: "local_write",
+      summary: `save weekly review to ${rel}`,
+      payload: { week },
+      apply: () => {
+        fs.mkdirSync(this.vault.file("reviews"), { recursive: true });
+        fs.writeFileSync(this.vault.file(rel), renderReviewMarkdown(r, this.prefs.money.currency === "USD" ? "$" : `${this.prefs.money.currency} `), "utf8");
+      },
+    });
+    return { file: this.vault.file(rel), result };
+  }
+
+  /** End-of-day summary; with roll=true, unfinished work due today or earlier moves to tomorrow. */
+  async wrapUp(roll = false): Promise<{ done: Task[]; focusMin: number; habits: { name: string; done: boolean }[]; spent: number; leftover: Task[]; rolledTo?: string; result?: ActionResult }> {
+    const today = this.today();
+    const tomorrow = DateTime.fromISO(today).plus({ days: 1 }).toISODate() as string;
+    const tasks = this.vault.list("tasks");
+    const done = tasks.filter((t) => t.completedAt && DateTime.fromISO(t.completedAt).setZone(this.prefs.timezone).toISODate() === today);
+    const leftover = tasks.filter((t) => t.status === "open" && t.due && t.due <= today && (!t.snoozedUntil || t.snoozedUntil <= today));
+    const habits = this.vault.list("habits").filter((h) => !h.archived && isScheduled(h, today)).map((h) => ({ name: h.name, done: h.log.includes(today) }));
+    const spent = this.money().today;
+    let result: ActionResult | undefined;
+    if (roll && leftover.length) {
+      result = await this.run({
+        kind: "task.roll",
+        risk: "local_write",
+        summary: `move ${leftover.length} unfinished task(s) to ${tomorrow}`,
+        payload: { ids: leftover.map((t) => t.id), to: tomorrow },
+        apply: () => {
+          const ids = new Set(leftover.map((t) => t.id));
+          this.vault.save("tasks", this.vault.list("tasks").map((t) => (ids.has(t.id) ? { ...t, due: tomorrow, updatedAt: this.nowIso() } : t)));
+        },
+      });
+    }
+    return { done, focusMin: this.focusToday(), habits, spent, leftover, rolledTo: roll && leftover.length ? tomorrow : undefined, result };
+  }
+
   // ------------------------------------------------------------------ local calendar
 
   /** Add an event to calendar.json (your own local calendar; Google comes in Phase 2). */
@@ -291,7 +495,7 @@ export class Assistant {
   // ------------------------------------------------------------------ briefing
 
   sourceStatuses(): SourceStatus[] {
-    return [this.sources.calendar.status(), this.sources.mail.status(), this.sources.news.status()];
+    return [this.sources.weather.status(), this.sources.calendar.status(), this.sources.mail.status(), this.sources.news.status()];
   }
 
   async briefing(date = this.today()): Promise<Briefing> {
@@ -299,12 +503,13 @@ export class Assistant {
     const day = DateTime.fromISO(date, { zone });
     const yesterday = isoDay(day.minus({ days: 1 }));
     const tasks = this.vault.list("tasks");
-    const [events, mail, bills, news, quotes] = await Promise.all([
+    const [events, mail, bills, news, quotes, weather] = await Promise.all([
       this.sources.calendar.listEvents(day.toISO() as string, day.plus({ days: 1 }).toISO() as string),
       this.sources.mail.needsReply(),
       this.sources.mail.bills(),
       this.sources.news.headlines(this.prefs.watchlist.topics),
       this.sources.news.quotes(this.prefs.watchlist.tickers),
+      this.sources.weather.forecast().catch(() => undefined),
     ]);
     return composeBriefing({
       now: this.now(),
@@ -321,6 +526,11 @@ export class Assistant {
       yesterdayLog: this.vault.dailySection(yesterday, "Log"),
       completedYesterday: tasks.filter((t) => t.completedAt && DateTime.fromISO(t.completedAt).setZone(zone).toISODate() === yesterday).length,
       sources: this.sourceStatuses(),
+      weather,
+      habits: this.vault.list("habits"),
+      money: moneySummary(this.vault.list("expenses"), date, this.prefs.money.monthlyBudget),
+      countdowns: this.vault.list("countdowns"),
+      focusYesterdayMin: focusMinutes(this.vault.focusSessions(), yesterday, zone),
     });
   }
 

@@ -4,7 +4,8 @@ import { parseEnv } from "node:util";
 import type { DateTime } from "luxon";
 import type { Vault } from "../memory/vault";
 import type { CalendarSource, MailSource, NewsSource, SourceStatus, Sources } from "./types";
-import type { Bill, CalendarEvent, MailItem, MarketQuote, NewsItem } from "../memory/schemas";
+import type { Bill, CalendarEvent, MailItem, MarketQuote, NewsItem, Preferences, Weather } from "../memory/schemas";
+import { GoogleNewsRss, OpenMeteoWeather } from "./web";
 
 /** Planned connectors and the env variable names each will read. Values are never printed. */
 export const INTEGRATIONS = [
@@ -88,8 +89,13 @@ export class DisconnectedNews implements NewsSource {
   }
 }
 
-export function liveSources(vault: Vault): Sources {
-  return { calendar: new VaultCalendar(vault), mail: new DisconnectedMail(), news: new DisconnectedNews() };
+export function liveSources(vault: Vault, prefs: Preferences, env: NodeJS.ProcessEnv = process.env): Sources {
+  return {
+    calendar: new VaultCalendar(vault),
+    mail: new DisconnectedMail(),
+    news: new GoogleNewsRss(vault, prefs, env),
+    weather: new OpenMeteoWeather(vault, prefs, env),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -125,7 +131,15 @@ export function fixtureSources(now: DateTime): Sources {
   ];
   const quotes: Record<string, [number, number]> = { SPY: [612.4, 0.42], AAPL: [231.1, -0.85], WMT: [98.3, 1.12], NVDA: [181.5, 2.3] };
   const asOf = now.toISO() as string;
+  const weather: Weather = {
+    place: "Hickory, North Carolina (sample)",
+    unit: "F",
+    asOf,
+    current: { temp: 47, code: 2, wind: 6 },
+    days: [0, 1, 2].map((i) => ({ day: day.plus({ days: i }).toISODate() as string, max: [54, 49, 58][i], min: [36, 33, 40][i], rainPct: [10, 60, 20][i], code: [2, 61, 1][i] })),
+  };
   return {
+    weather: { status: () => fx("Weather", "weather"), forecast: async () => weather },
     calendar: {
       status: () => fx("Calendar", "calendar"),
       listEvents: async (from, to) => events.filter((e) => overlaps(e, from, to)),

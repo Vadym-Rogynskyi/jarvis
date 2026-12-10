@@ -235,3 +235,60 @@ describe("projects, watchlist, doctor", () => {
     expect(r.out).not.toContain("secret-value-123");
   });
 });
+
+describe("life features", () => {
+  it("repeating tasks schedule their next occurrence when done", async () => {
+    await jarvis(["init"]);
+    const { id } = await json(["capture", "Practice serves every mon and thu"]);
+    const r = await jarvis(["done", id]);
+    expect(r.out).toContain("next: 2026-12-14");
+    const open = await json(["tasks"]);
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ title: "Practice serves", due: "2026-12-14", repeat: "weekly:mon,thu" });
+  });
+
+  it("habits: add, check by name, streak", async () => {
+    await jarvis(["init"]);
+    await jarvis(["habit", "add", "Read 20 pages"]);
+    await jarvis(["habit", "add", "Gym", "--days", "mon", "wed", "fri"]);
+    expect((await jarvis(["habit", "done", "read"])).out).toContain("1🔥 streak");
+    const list = await json(["habit"]);
+    expect(list.find((h: { name: string }) => h.name === "Gym").schedule).toBe("weekly:mon,wed,fri");
+    expect(list.find((h: { name: string }) => h.name === "Read 20 pages")).toMatchObject({ doneToday: true, streak: 1, week: { done: 1, scheduled: 1 } });
+    await jarvis(["habit", "undo", "read"]);
+    expect((await json(["habit"])).find((h: { name: string }) => h.name === "Read 20 pages").doneToday).toBe(false);
+    expect((await jarvis(["briefing"])).out).toContain("Habits today");
+  });
+
+  it("money: spend, capture, budget", async () => {
+    await jarvis(["init"]);
+    await jarvis(["spend", "12.5", "lunch"]);
+    await jarvis(["capture", "spent 40 on gas"]);
+    const m = await json(["money", "--budget", "600"]);
+    expect(m).toMatchObject({ total: 52.5, budget: 600 });
+    expect(m.byCategory.map((c: { category: string }) => c.category)).toEqual(["transport", "food"]);
+    expect((await jarvis(["briefing"])).out).toContain("$52.50 spent of $600");
+  });
+
+  it("countdowns, focus, review and wrap-up", async () => {
+    await jarvis(["init"]);
+    await jarvis(["countdown", "add", "Winter break", "--on", "dec", "19"]);
+    expect((await json(["countdown"]))[0]).toMatchObject({ title: "Winter break", days: 9 });
+    await jarvis(["focus", "50", "--log"]);
+    await jarvis(["capture", "t: Late task due:2026-12-09"]);
+    const w = await json(["wrap"]);
+    expect(w).toMatchObject({ focusMin: 50 });
+    expect(w.leftover.map((t: { title: string }) => t.title)).toEqual(["Late task"]);
+    await jarvis(["wrap", "--roll"]);
+    expect((await json(["tasks"]))[0].due).toBe("2026-12-11");
+    const r = await jarvis(["review", "--save"]);
+    expect(r.out).toContain("# Week 2026-12-07 → 2026-12-13");
+    expect(fs.readFileSync(path.join(dir, "reviews", "2026-W50.md"), "utf8")).toContain("Focus: 50 min");
+  });
+
+  it("weather and news say how to set them up when not configured", async () => {
+    await jarvis(["init"]);
+    expect((await jarvis(["weather"])).out).toContain("jarvis location");
+    expect((await jarvis(["news"])).out).toContain("topic:");
+  });
+});

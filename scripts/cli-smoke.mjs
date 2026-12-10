@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const bin = path.join(root, "bin", "jarvis.mjs");
 const vault = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-smoke-"));
-const env = { ...process.env, JARVIS_VAULT: vault, JARVIS_NOW: "2026-12-10T07:30", NO_COLOR: "1" };
+const env = { ...process.env, JARVIS_VAULT: vault, JARVIS_NOW: "2026-12-10T07:30", NO_COLOR: "1", JARVIS_OFFLINE: "1" };
 let failures = 0;
 
 function jarvis(...args) {
@@ -44,7 +44,7 @@ const cap = step("capture a task", ["capture", "Call the bank tomorrow at 10am !
 step("tasks lists it", ["tasks"], (r) => r.code === 0 && r.out.includes("Call the bank"));
 step("briefing (json)", ["briefing", "--json", "--fixtures"], (r) => {
   const b = JSON.parse(r.out);
-  return r.code === 0 && b.sections.length === 10 && b.sections.find((s) => s.id === "priorities").lines.length === 3;
+  return r.code === 0 && b.sections.length === 14 && b.sections.find((s) => s.id === "priorities").lines.length === 3;
 });
 step("briefing --save", ["briefing", "--save"], (r) => r.code === 0 && fs.readFileSync(path.join(vault, "daily", "2026-12-10.md"), "utf8").includes("## Briefing"));
 const id = JSON.parse(cap.out || "{}").id ?? "missing";

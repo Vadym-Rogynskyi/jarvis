@@ -50,7 +50,7 @@ describe("jarvis app server", () => {
     await start();
     const d = await get("/api/dashboard");
     expect(d.prefs.name).toBe("Vadym");
-    expect(d.briefing.sections.length).toBe(10);
+    expect(d.briefing.sections.length).toBe(14);
     expect(d.tasks[0]).toMatchObject({ title: "Submit discussion post" });
     expect(d.tasks[0].reasons).toContain("due tomorrow");
     expect(d.commitments).toHaveLength(1);
@@ -123,5 +123,30 @@ describe("jarvis app server", () => {
     expect(yes.json).toMatchObject({ ok: true, outcome: "applied" });
     expect(fs.readFileSync(path.join(dir, "outbox.jsonl"), "utf8")).toContain("Hello");
     expect((await get("/api/dashboard")).pending).toHaveLength(0);
+  });
+});
+
+describe("jarvis app server: life features", () => {
+  it("habits, money, focus, countdowns, review and wrap over the API", async () => {
+    await cli(["init"]);
+    await start(true);
+    await post("habits", { name: "Gym", days: "mon wed fri" });
+    await post("habits", { name: "Read" });
+    let d = await get("/api/dashboard");
+    const read = d.habits.find((h: { name: string }) => h.name === "Read");
+    expect((await post(`habits/${read.id}/check`)).json.message).toContain("1-day streak");
+    await post("expenses", { amount: 12.5, note: "lunch" });
+    await post("budget", { amount: 300 });
+    await post("focus", { minutes: 25 });
+    await post("countdowns", { title: "Break", on: "dec 19" });
+    d = await get("/api/dashboard");
+    expect(d.stats).toMatchObject({ focusMin: 25, habitsDone: 1 });
+    expect(d.money).toMatchObject({ total: 12.5, budget: 300 });
+    expect(d.countdowns[0]).toMatchObject({ title: "Break", days: 9 });
+    expect(d.weather.place).toContain("sample");
+    const rv = await get("/api/review");
+    expect(rv.focusMinutes).toBe(25);
+    expect((await post("review")).json.message).toContain("2026-W50.md");
+    expect((await post("wrap", {})).json.wrap.focusMin).toBe(25);
   });
 });
