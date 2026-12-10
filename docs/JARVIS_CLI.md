@@ -29,8 +29,26 @@ your briefing read aloud. It refreshes every minute and whenever you switch back
 On Windows, `npm run app:windows` adds a **Jarvis** icon to the Desktop and Start menu and starts Jarvis quietly at
 login so the window opens instantly (`-- -NoAutostart` to skip that; `npm run unapp:windows` removes the icons).
 
+## Life features
+
+| Feature | CLI | In the app |
+|---|---|---|
+| Repeating tasks | `jarvis c "Pay rent every month on the 1st"`, `every mon and thu`, `daily`, `every 3 days` | ↻ tag; finishing one schedules the next |
+| Habits + streaks | `jarvis habit add "Gym" --days mon wed fri`, `habit done gym` | Habits card: tap to check, 🔥 streak, last-7-days dots |
+| Focus timer | `jarvis focus 50 t_k3f` (terminal timer) or `--log` | Focus ring with 15/25/50/90, task picker, chime, daily goal |
+| Money | `jarvis spend 12.50 lunch`, `jarvis c "$9 coffee"`, `jarvis money --budget 600` | Money card: month total, budget pace, categories |
+| Countdowns | `jarvis countdown add "Winter break" --on dec 19` | Countdowns card |
+| Weather (Open-Meteo, free) | `jarvis location "Hickory, NC"`, `jarvis weather` | Header widget; umbrella warning in the briefing |
+| News (Google News RSS, free) | `jarvis watch add topic:ai topic:markets`, `jarvis news` | Clickable headlines |
+| Weekly review | `jarvis review [--last] [--save]` → `reviews/2026-W50.md` | "This week" card → Full review |
+| Evening wrap-up | `jarvis wrap [--roll]` | "Wrap up day" button; moves leftovers to tomorrow |
+| Reminders | | Desktop notifications 10 min before events, 15 min before timed tasks, and at 9 pm for the wrap-up |
+
+Weather and news are cached in `<vault>/.cache` (30 and 60 minutes) and fall back to the last good data when offline. `JARVIS_OFFLINE=1` turns off all network use.
+
 ## Automation
 
+- **Weekly review:** the same script also schedules `jarvis review --save` every Sunday at 18:00.
 - **Morning briefing on your PC:** `npm run schedule:windows` (optionally `-- -Time 06:30`) registers a Windows scheduled task that runs `jarvis briefing --save` every day and writes it to `<vault>\daily\<date>.md`. If the PC was off, it runs when you next log in. `npm run unschedule:windows` removes it. The task only writes to your vault; anything external still waits in `jarvis pending`.
 - **Checks on GitHub:** `.github/workflows/jarvis-cli.yml` runs `npm run verify:cli` on Windows and Linux for every push and pull request.
 

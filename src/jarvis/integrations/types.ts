@@ -1,4 +1,4 @@
-import type { Bill, CalendarEvent, MailItem, MarketQuote, NewsItem } from "../memory/schemas";
+import type { Bill, CalendarEvent, MailItem, MarketQuote, NewsItem, Weather } from "../memory/schemas";
 
 /**
  * Integration contracts. Every connector implements one of these read
@@ -14,7 +14,7 @@ export type SourceState = "connected" | "not_configured" | "fixture" | "error";
 export interface SourceStatus {
   name: string;
   /** What the briefing uses it for. */
-  provides: "calendar" | "mail" | "bills" | "news" | "markets" | "notes" | "meetings";
+  provides: "calendar" | "mail" | "bills" | "news" | "markets" | "notes" | "meetings" | "weather";
   state: SourceState;
   detail?: string;
 }
@@ -37,8 +37,14 @@ export interface NewsSource {
   quotes(symbols: string[]): Promise<MarketQuote[]>;
 }
 
+export interface WeatherSource {
+  status(): SourceStatus;
+  forecast(): Promise<Weather | undefined>;
+}
+
 export interface Sources {
   calendar: CalendarSource;
   mail: MailSource;
   news: NewsSource;
+  weather: WeatherSource;
 }

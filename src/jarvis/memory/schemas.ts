@@ -38,6 +38,8 @@ export const TaskSchema = z.object({
   snoozedUntil: day.optional(),
   completedAt: ts.optional(),
   notes: z.string().optional(),
+  /** Recurrence rule, e.g. "daily", "weekdays", "weekly:mon,thu", "monthly:1", "every:3d", "every:2w". */
+  repeat: z.string().optional(),
 });
 export type Task = z.infer<typeof TaskSchema>;
 
@@ -78,19 +80,25 @@ export const ProjectSchema = z.object({
 export type Project = z.infer<typeof ProjectSchema>;
 
 export const BriefingSectionId = z.enum([
+  "weather",
   "schedule",
   "priorities",
   "deadlines",
   "commitments",
   "inbox",
   "bills",
+  "habits",
   "projects",
+  "money",
+  "countdowns",
   "markets",
   "news",
   "yesterday",
 ]);
 export type BriefingSectionId = z.infer<typeof BriefingSectionId>;
 export const DEFAULT_SECTIONS: BriefingSectionId[] = BriefingSectionId.options;
+/** The section list Phase 1 wrote into preferences.json; such files get upgraded to the new default. */
+export const PHASE1_SECTIONS = ["schedule", "priorities", "deadlines", "commitments", "inbox", "bills", "projects", "markets", "news", "yesterday"];
 
 export const PreferencesSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION).default(SCHEMA_VERSION),
@@ -110,6 +118,12 @@ export const PreferencesSchema = z.object({
     .object({ tickers: z.array(z.string()).default([]), topics: z.array(z.string()).default([]) })
     .default({ tickers: [], topics: [] }),
   notify: z.object({ email: z.string().email().optional() }).default({}),
+  /** Where you are, for weather. Set with `jarvis location "Hickory, NC"`. */
+  location: z.object({ name: z.string(), lat: z.number(), lon: z.number() }).optional(),
+  money: z
+    .object({ currency: z.string().default("USD"), monthlyBudget: z.number().positive().optional() })
+    .default({ currency: "USD" }),
+  focus: z.object({ defaultMinutes: z.number().int().min(5).max(180).default(25), dailyGoalMin: z.number().int().min(0).max(960).default(120) }).default({ defaultMinutes: 25, dailyGoalMin: 120 }),
 });
 export type Preferences = z.infer<typeof PreferencesSchema>;
 
@@ -118,10 +132,57 @@ export const CaptureSchema = z.object({
   id: z.string(),
   at: ts,
   raw: z.string(),
-  classifiedAs: z.enum(["task", "note", "idea", "commitment", "log"]),
+  classifiedAs: z.enum(["task", "note", "idea", "commitment", "log", "expense"]),
   refId: z.string().optional(),
 });
 export type Capture = z.infer<typeof CaptureSchema>;
+
+/** A habit you want to keep. `log` holds the days it was done (YYYY-MM-DD). */
+export const HabitSchema = z.object({
+  ...base,
+  name: z.string().min(1),
+  /** "daily", "weekdays", or "weekly:mon,wed,fri". */
+  schedule: z.string().default("daily"),
+  log: z.array(day).default([]),
+  archived: z.boolean().default(false),
+});
+export type Habit = z.infer<typeof HabitSchema>;
+
+export const ExpenseSchema = z.object({
+  ...base,
+  day,
+  amount: z.number().positive(),
+  currency: z.string().default("USD"),
+  category: z.string().default("other"),
+  note: z.string().default(""),
+});
+export type Expense = z.infer<typeof ExpenseSchema>;
+
+export const CountdownSchema = z.object({
+  ...base,
+  title: z.string().min(1),
+  day,
+});
+export type Countdown = z.infer<typeof CountdownSchema>;
+
+/** One finished focus session (append-only log). */
+export const FocusSessionSchema = z.object({
+  id: z.string(),
+  at: ts,
+  minutes: z.number().positive().max(600),
+  taskId: z.string().optional(),
+  label: z.string().default(""),
+});
+export type FocusSession = z.infer<typeof FocusSessionSchema>;
+
+export const WeatherSchema = z.object({
+  place: z.string(),
+  current: z.object({ temp: z.number(), code: z.number(), wind: z.number().optional() }),
+  days: z.array(z.object({ day, max: z.number(), min: z.number(), rainPct: z.number().optional(), code: z.number() })),
+  unit: z.enum(["F", "C"]).default("F"),
+  asOf: ts,
+});
+export type Weather = z.infer<typeof WeatherSchema>;
 
 export const CalendarEventSchema = z.object({
   id: z.string(),

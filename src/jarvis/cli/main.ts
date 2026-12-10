@@ -6,7 +6,8 @@ import { Assistant } from "../app/assistant";
 import { Vault, VaultError, resolveVaultRoot, type CollectionName } from "../memory/vault";
 import { parseDay, parseTime, relativeDay, isValidZone } from "../core/dates";
 import { rankTasks } from "../core/priority";
-import { renderBriefingMarkdown, renderBriefingText } from "../core/briefing";
+import { renderBriefingMarkdown, renderBriefingText, weatherWord } from "../core/briefing";
+import { countdownLines, describeRepeat, habitRate, habitStreak, isScheduled, renderReviewMarkdown } from "../core/life";
 import { INTEGRATIONS, envConfigured, loadEnvFiles } from "../integrations/sources";
 import { makeStyler, parseArgv, splitArgs, str, UsageError, type ParsedArgs } from "./ui";
 import type { ActionResult } from "../safety/actions";
@@ -44,6 +45,15 @@ Tasks & promises
   promises [--all]                      What you promised people
   kept <id> | dropped <id>              Close a promise
   notes [--project P] [--limit N]       Notes and ideas
+
+Life
+  habit [list] | add "<name>" [--days "mon wed fri"|weekdays] | done <name> | undo <name> | archive <name>
+  focus [minutes] [task-id]             Focus timer in the terminal (default 25m); logs the session
+  spend <amount> "<what>" [#category]   Log spending (or capture "$12 lunch"); money [--budget 600] shows the month
+  countdown [list] | add "<title>" --on <day> | remove <id>
+  review [--last] [--save]              Weekly review: wins, slipped, habits, focus, money, next week
+  wrap [--roll]                         End-of-day wrap-up; --roll moves unfinished work to tomorrow
+  location "<City, ST>"                 Set your city for weather;  weather · news   show live data
 
 Projects, calendar, watchlist
   project list | add "<name>" [--area A] [--deadline D] | show <slug> | pause|resume|finish <slug>
@@ -147,6 +157,7 @@ function assistant(ctx: Ctx): Assistant {
     interactive: ctx.io.interactive,
     confirm: ctx.io.confirm,
     show: (t) => ctx.io.out(`${t}\n`),
+    env: ctx.io.env,
   });
 }
 
@@ -217,6 +228,8 @@ const COMMANDS: Record<string, Handler> = {
       p.due ? `due ${relativeDay(p.due, a.today())} (${p.due})${p.dueTime ? ` ${p.dueTime}` : ""}` : p.dueTime ? `at ${p.dueTime}` : "",
       p.priority !== "normal" ? p.priority : "",
       p.to ? `to ${p.to}` : "",
+      p.repeat ? `↻ ${describeRepeat(p.repeat)}` : "",
+      p.amount ? `$${p.amount.toFixed(2)} · ${p.category}` : "",
       p.estimateMin ? `~${p.estimateMin}m` : "",
       p.tags.length ? p.tags.map((t) => `#${t}`).join(" ") : "",
       p.people.length ? p.people.map((x) => `@${x}`).join(" ") : "",
@@ -258,7 +271,7 @@ const COMMANDS: Record<string, Handler> = {
         const t = r.item;
         const due = t.due ? relativeDay(t.due, today) : "";
         const paint = t.due && t.due < today ? ctx.st.warn : (s: string) => s;
-        const meta = [due, t.dueTime, t.project ? `+${t.project}` : "", t.priority !== "normal" ? t.priority : "", t.id].filter(Boolean).join(" · ");
+        const meta = [due, t.dueTime, t.project ? `+${t.project}` : "", t.priority !== "normal" ? t.priority : "", t.repeat ? `↻ ${describeRepeat(t.repeat)}` : "", t.id].filter(Boolean).join(" · ");
         return `${String(i + 1).padStart(2)}. ${paint(t.title)}  ${ctx.st.dim(meta)}`;
       });
       return lines.join("\n") + (hidden ? `\n${ctx.st.dim(`   + ${hidden} snoozed`)}` : "") + "\n";
@@ -270,8 +283,8 @@ const COMMANDS: Record<string, Handler> = {
     const a = assistant(ctx);
     const out: string[] = [];
     for (const ref of ctx.args.positionals) {
-      const { task, result } = await a.completeTask(ref);
-      out.push(`${ctx.st.ok("✓")} done: ${task.title}${outcomeNote(ctx, result)}`);
+      const { task, result, next } = await a.completeTask(ref);
+      out.push(`${ctx.st.ok("✓")} done: ${task.title}${outcomeNote(ctx, result)}${next && result.outcome === "applied" ? ctx.st.dim(`  ↻ next: ${next.due} ${next.id}`) : ""}`);
     }
     ctx.io.out(out.join("\n") + "\n");
     return 0;
@@ -578,6 +591,187 @@ const COMMANDS: Record<string, Handler> = {
       process.once("SIGTERM", stop);
     });
     return 0;
+  },
+
+  async habit(ctx) {
+    const a = assistant(ctx);
+    const [sub = "list", ...rest] = ctx.args.positionals;
+    const name = rest.join(" ").trim();
+    const today = a.today();
+    if (sub === "list") {
+      const habits = ctx.vault.list("habits").filter((h) => !h.archived);
+      return emit(ctx, habits.map((h) => ({ ...h, streak: habitStreak(h, today), doneToday: h.log.includes(today), week: habitRate(h, today) })), () =>
+        habits.length
+          ? habits.map((h) => {
+              const r = habitRate(h, today);
+              const due = isScheduled(h, today);
+              const mark = h.log.includes(today) ? ctx.st.ok("✓") : due ? "○" : ctx.st.dim("·");
+              return `${mark} ${h.name}${ctx.st.dim(`  ${habitStreak(h, today)}🔥 · ${r.done}/${r.scheduled} this week · ${h.schedule}`)}`;
+            }).join("\n") + "\n"
+          : 'No habits yet. jarvis habit add "Gym" --days "mon wed fri"\n',
+      );
+    }
+    if (sub === "add") {
+      if (!name) throw new UsageError('habit add "<name>" [--days "mon wed fri"]');
+      const { habit, result } = await a.addHabit(name, str(ctx.args.flags, "days"));
+      ctx.io.out(`${ctx.st.ok("✓")} habit ${habit.name} (${habit.schedule})${outcomeNote(ctx, result)}\n`);
+      return 0;
+    }
+    if (sub === "done" || sub === "undo") {
+      if (!name) throw new UsageError(`habit ${sub} <name>`);
+      const { habit, streak, result } = await a.checkHabit(name, sub === "done");
+      ctx.io.out(`${sub === "done" ? ctx.st.ok("✓") : "↺"} ${habit.name}${sub === "done" ? `  ${streak}🔥 streak` : ""}${outcomeNote(ctx, result)}\n`);
+      return 0;
+    }
+    if (sub === "archive") {
+      const r = await a.archiveHabit(name);
+      ctx.io.out(`archived${outcomeNote(ctx, r)}\n`);
+      return 0;
+    }
+    throw new UsageError("habit list | add | done | undo | archive");
+  },
+
+  async focus(ctx) {
+    const a = assistant(ctx);
+    const [minArg, taskRef] = ctx.args.positionals;
+    const minutes = Number(minArg ?? a.prefs.focus.defaultMinutes);
+    if (!(minutes > 0 && minutes <= 300)) throw new UsageError("focus [minutes] [task-id], e.g. jarvis focus 50 t_k3f");
+    const task = taskRef ? ctx.vault.find("tasks", taskRef) : undefined;
+    if (ctx.args.flags.log) {
+      const r = await a.logFocus(minutes, task?.id);
+      ctx.io.out(`${ctx.st.ok("✓")} logged ${minutes} min${outcomeNote(ctx, r)}\n`);
+      return 0;
+    }
+    const label = task?.title ?? "Focus";
+    const started = Date.now();
+    ctx.io.out(`${ctx.st.accent("◉")} Focus: ${label} for ${minutes} min. Ctrl+C to stop early (time so far is still logged).\n`);
+    let stopped = false;
+    const stop = () => (stopped = true);
+    process.once("SIGINT", stop);
+    while (!stopped && Date.now() - started < minutes * 60000) {
+      const left = minutes * 60000 - (Date.now() - started);
+      if (ctx.io.interactive) process.stdout.write(`\r  ${String(Math.floor(left / 60000)).padStart(2, "0")}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")} left   `);
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    process.removeListener("SIGINT", stop);
+    const done = Math.max(1, Math.round((Date.now() - started) / 60000));
+    const r = await a.logFocus(done, task?.id);
+    ctx.io.out(`\n${ctx.st.ok("✓")} ${done} min of focus logged${outcomeNote(ctx, r)}. Today: ${Math.round(a.focusToday())} min.\n\x07`);
+    return 0;
+  },
+
+  async spend(ctx) {
+    const a = assistant(ctx);
+    const [amt, ...rest] = ctx.args.positionals;
+    const amount = Number(String(amt ?? "").replace(/^\$/, ""));
+    if (!(amount > 0)) throw new UsageError('spend <amount> "<what>" [#category], e.g. jarvis spend 12.50 lunch');
+    const tag = rest.find((r) => r.startsWith("#"));
+    const note = rest.filter((r) => !r.startsWith("#")).join(" ");
+    const { expense, result } = await a.addExpense(amount, note, tag?.slice(1));
+    const m = a.money();
+    ctx.io.out(`${ctx.st.ok("✓")} $${expense.amount.toFixed(2)} ${expense.note} · ${expense.category}${outcomeNote(ctx, result)}  ${ctx.st.dim(`month: $${m.total.toFixed(2)}${m.budget ? ` of $${m.budget}` : ""}`)}\n`);
+    return 0;
+  },
+
+  async money(ctx) {
+    const a = assistant(ctx);
+    const b = str(ctx.args.flags, "budget");
+    if (b !== undefined) {
+      const n = Number(b);
+      if (!(n >= 0)) throw new UsageError("--budget <monthly amount>, 0 to remove");
+      await a.setBudget(n > 0 ? n : undefined);
+    }
+    const m = a.money();
+    return emit(ctx, m, () => {
+      const lines = [ctx.st.bold(`${m.month}: $${m.total.toFixed(2)} spent${m.budget ? ` of $${m.budget}` : ""}`)];
+      if (m.budget) lines.push((m.projected > m.budget ? ctx.st.warn : ctx.st.ok)(`  on pace for $${m.projected.toFixed(0)}`));
+      for (const c of m.byCategory) lines.push(`  ${c.category.padEnd(12)} $${c.total.toFixed(2)}`);
+      if (m.recent.length) lines.push(ctx.st.dim("Recent"), ...m.recent.map((e) => ctx.st.dim(`  ${e.day}  $${e.amount.toFixed(2)}  ${e.note} · ${e.category}  ${e.id}`)));
+      return lines.join("\n") + "\n";
+    });
+  },
+
+  async countdown(ctx) {
+    const a = assistant(ctx);
+    const [sub = "list", ...rest] = ctx.args.positionals;
+    if (sub === "list") {
+      const items = countdownLines(ctx.vault.list("countdowns"), a.today());
+      return emit(ctx, items, () => (items.length ? items.map((c) => `${String(c.days).padStart(4)} days  ${c.title}${ctx.st.dim(`  ${c.day} · ${c.id}`)}`).join("\n") + "\n" : 'No countdowns. jarvis countdown add "Graduation" --on 2027-12-12\n'));
+    }
+    if (sub === "add") {
+      const title = rest.join(" ").trim();
+      const day = dayFlag(a, str(ctx.args.flags, "on"), "--on");
+      if (!title || !day) throw new UsageError('countdown add "<title>" --on <day>');
+      const r = await a.addCountdown(title, day);
+      ctx.io.out(`${ctx.st.ok("✓")} ${title} · ${day}${outcomeNote(ctx, r)}\n`);
+      return 0;
+    }
+    if (sub === "remove") {
+      const r = await a.removeCountdown(rest[0] ?? "");
+      ctx.io.out(`removed${outcomeNote(ctx, r)}\n`);
+      return 0;
+    }
+    throw new UsageError("countdown list | add | remove");
+  },
+
+  async review(ctx) {
+    const a = assistant(ctx);
+    const r = a.review(ctx.args.flags.last ? 1 : 0);
+    let note = "";
+    if (ctx.args.flags.save) {
+      const { file, result } = await a.saveReview(r);
+      note = result.outcome === "applied" ? `\n${ctx.st.dim(`Saved to ${file}`)}\n` : outcomeNote(ctx, result);
+    }
+    return emit(ctx, r, () => renderReviewMarkdown(r) + note);
+  },
+
+  async wrap(ctx) {
+    const a = assistant(ctx);
+    const w = await a.wrapUp(Boolean(ctx.args.flags.roll));
+    return emit(ctx, w, () => {
+      const lines = [ctx.st.bold(`Day wrap-up · ${a.today()}`)];
+      lines.push(`${ctx.st.ok("✓")} Done: ${w.done.length ? w.done.map((t) => t.title).join(", ") : "nothing marked done"}`);
+      lines.push(`◉ Focus: ${Math.round(w.focusMin)} min${a.prefs.focus.dailyGoalMin ? ` of ${a.prefs.focus.dailyGoalMin}` : ""}`);
+      if (w.habits.length) lines.push(`🔥 Habits: ${w.habits.map((h) => `${h.done ? "✓" : "○"} ${h.name}`).join("  ")}`);
+      if (w.spent) lines.push(`$ Spent today: $${w.spent.toFixed(2)}`);
+      if (w.leftover.length) {
+        lines.push(ctx.st.warn(`Unfinished (${w.leftover.length}): ${w.leftover.map((t) => t.title).join(", ")}`));
+        lines.push(w.rolledTo ? ctx.st.ok(`→ moved to ${w.rolledTo}`) : ctx.st.dim("  jarvis wrap --roll moves them to tomorrow"));
+      }
+      return lines.join("\n") + "\n";
+    });
+  },
+
+  async location(ctx) {
+    const a = assistant(ctx);
+    const place = ctx.args.positionals.join(" ").trim();
+    if (!place) {
+      ctx.io.out(a.prefs.location ? `${a.prefs.location.name} (${a.prefs.location.lat}, ${a.prefs.location.lon})\n` : 'Not set. jarvis location "Hickory, NC"\n');
+      return 0;
+    }
+    const { name, result } = await a.setLocation(place);
+    ctx.io.out(`${ctx.st.ok("✓")} location: ${name}${outcomeNote(ctx, result)}\n`);
+    return 0;
+  },
+
+  async weather(ctx) {
+    const a = assistant(ctx);
+    const w = await a.sources.weather.forecast();
+    if (!w) {
+      ctx.io.out(`${a.sources.weather.status().detail ?? "Weather unavailable."}\n`);
+      return 0;
+    }
+    return emit(ctx, w, () =>
+      [`${ctx.st.bold(w.place)}: ${weatherWord(w.current.code)}, ${Math.round(w.current.temp)}°${w.unit}`, ...w.days.map((d) => `  ${d.day}  ${weatherWord(d.code).padEnd(14)} ${Math.round(d.max)}°/${Math.round(d.min)}°${d.rainPct !== undefined ? `  ${d.rainPct}% rain` : ""}`)].join("\n") + "\n",
+    );
+  },
+
+  async news(ctx) {
+    const a = assistant(ctx);
+    const items = await a.sources.news.headlines(a.prefs.watchlist.topics);
+    return emit(ctx, items, () =>
+      items.length ? items.map((n) => `• ${n.title}${ctx.st.dim(`  ${n.outlet}${n.topic ? ` · ${n.topic}` : ""}`)}${n.url ? `\n  ${ctx.st.dim(n.url)}` : ""}`).join("\n") + "\n" : `${a.sources.news.status().detail ?? "No headlines right now."}\n`,
+    );
   },
 
   async shell(ctx) {

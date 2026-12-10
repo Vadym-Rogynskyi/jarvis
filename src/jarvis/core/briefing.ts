@@ -1,12 +1,16 @@
 import { DateTime } from "luxon";
 import { daysBetween, relativeDay } from "./dates";
 import { rankTasks } from "./priority";
+import { countdownLines, describeRepeat, habitStreak, isScheduled, type MoneySummary } from "./life";
 import type {
   Bill,
   BriefingSectionId,
   CalendarEvent,
   Commitment,
+  Countdown,
+  Habit,
   MailItem,
+  Weather,
   MarketQuote,
   NewsItem,
   Preferences,
@@ -31,6 +35,11 @@ export interface BriefingInput {
   yesterdayLog: string[];
   completedYesterday: number;
   sources: SourceStatus[];
+  weather?: Weather;
+  habits?: Habit[];
+  money?: MoneySummary;
+  countdowns?: Countdown[];
+  focusYesterdayMin?: number;
 }
 
 export type Tone = "warn" | "ok" | "muted" | "plain";
@@ -57,6 +66,10 @@ export interface Briefing {
 }
 
 const TITLES: Record<BriefingSectionId, string> = {
+  weather: "Weather",
+  habits: "Habits today",
+  money: "Money this month",
+  countdowns: "Countdowns",
   schedule: "Schedule",
   priorities: "Top priorities",
   deadlines: "Deadlines (next {h} days)",
@@ -146,7 +159,7 @@ export function composeBriefing(input: BriefingInput): Briefing {
     "priorities",
     top.map((r) => ({
       text: r.item.title + (r.item.dueTime ? ` (${r.item.dueTime})` : ""),
-      meta: [r.reasons.join(", "), r.item.project ? `+${r.item.project}` : ""].filter(Boolean).join(" · ") || undefined,
+      meta: [r.reasons.join(", "), r.item.project ? `+${r.item.project}` : "", r.item.repeat ? `↻ ${describeRepeat(r.item.repeat)}` : ""].filter(Boolean).join(" · ") || undefined,
       tone: r.reasons.some((x) => x.startsWith("overdue")) ? "warn" : "plain",
       ref: r.item.id,
     })),
@@ -227,7 +240,7 @@ export function composeBriefing(input: BriefingInput): Briefing {
       text: `${q.symbol.padEnd(5)} ${q.price.toFixed(2)}  ${q.changePct >= 0 ? "+" : ""}${q.changePct.toFixed(2)}%`,
       tone: q.changePct >= 0 ? "ok" : "warn",
     })),
-    notConnected("news", prefs.watchlist.tickers.length ? "No quotes." : "Add tickers: `jarvis watch add AAPL WMT`."),
+    notConnected("news", prefs.watchlist.tickers.length ? "Live quotes arrive with the markets connector." : "Add tickers: `jarvis watch add AAPL WMT`."),
   );
   add(
     "news",
@@ -235,8 +248,54 @@ export function composeBriefing(input: BriefingInput): Briefing {
     notConnected("news", "No headlines."),
   );
 
+  // Weather
+  const w = input.weather;
+  const wl: BriefingLine[] = [];
+  if (w) {
+    const today = w.days.find((d) => d.day === date) ?? w.days[0];
+    wl.push({ text: `${weatherWord(w.current.code)}, ${Math.round(w.current.temp)}°${w.unit} now`, meta: w.place });
+    if (today) wl.push({ text: `High ${Math.round(today.max)}° · low ${Math.round(today.min)}°${today.rainPct !== undefined ? ` · ${today.rainPct}% rain` : ""}`, tone: (today.rainPct ?? 0) >= 50 ? "warn" : "plain" });
+    const tmr = w.days.find((d) => d.day > date);
+    if (tmr) wl.push({ text: `Tomorrow: ${weatherWord(tmr.code).toLowerCase()}, ${Math.round(tmr.max)}°/${Math.round(tmr.min)}°${tmr.rainPct !== undefined ? `, ${tmr.rainPct}% rain` : ""}`, tone: "muted" });
+    if ((today?.rainPct ?? 0) >= 50) wl.push({ text: "Bring an umbrella; outdoor practice may move.", tone: "warn" });
+  }
+  add("weather", wl, prefs.location ? "Weather unavailable right now." : 'Set your city: jarvis location "Hickory, NC"');
+
+  // Habits
+  const habits = (input.habits ?? []).filter((h) => !h.archived && isScheduled(h, date));
+  add(
+    "habits",
+    habits.map((h) => {
+      const done = h.log.includes(date);
+      const streak = habitStreak(h, date);
+      return { text: `${done ? "✓" : "○"} ${h.name}`, meta: streak ? `${streak}-day streak` : undefined, tone: done ? "ok" : "plain", ref: h.id };
+    }),
+    'No habits yet. Try: jarvis habit add "Gym" --days "mon wed fri"',
+  );
+
+  // Money
+  const m = input.money;
+  const ml: BriefingLine[] = [];
+  if (m && (m.total > 0 || m.budget)) {
+    const cur = prefs.money.currency === "USD" ? "$" : `${prefs.money.currency} `;
+    const over = m.budget !== undefined && m.projected > m.budget;
+    ml.push({ text: `${cur}${m.total.toFixed(2)} spent${m.budget ? ` of ${cur}${m.budget.toFixed(0)}` : ""}`, meta: m.byCategory.slice(0, 3).map((c) => `${c.category} ${cur}${c.total.toFixed(0)}`).join(" · ") || undefined, tone: over ? "warn" : "plain" });
+    if (m.budget) ml.push({ text: over ? `On pace for ${cur}${m.projected.toFixed(0)}: slow down a bit` : `On pace for ${cur}${m.projected.toFixed(0)}: within budget`, tone: over ? "warn" : "ok" });
+  }
+  add("money", ml, 'Log spending fast: jarvis c "$12 lunch"');
+
+  // Countdowns
+  add(
+    "countdowns",
+    countdownLines(input.countdowns ?? [], date)
+      .slice(0, 5)
+      .map((c) => ({ text: c.days === 0 ? `Today: ${c.title}` : `${c.days} day${c.days === 1 ? "" : "s"} until ${c.title}`, meta: c.day, ref: c.id })),
+    'Add one: jarvis countdown add "Graduation" --on 2027-12-12',
+  );
+
   // Yesterday
   const y: BriefingLine[] = input.yesterdayLog.slice(-5).map((l) => ({ text: l, tone: "muted" }));
+  if (input.focusYesterdayMin) y.unshift({ text: `Focused for ${fmtMinutes(Math.round(input.focusYesterdayMin))}.`, tone: "ok" });
   if (input.completedYesterday) y.unshift({ text: `Finished ${input.completedYesterday} task${input.completedYesterday === 1 ? "" : "s"}.`, tone: "ok" });
   add("yesterday", y, "Nothing logged yesterday.");
 
@@ -262,6 +321,21 @@ export function composeBriefing(input: BriefingInput): Briefing {
     sections: prefs.briefing.sections.map((id) => sections.get(id)).filter((s): s is BriefingSection => Boolean(s)),
     sources: input.sources,
   };
+}
+
+/** WMO weather codes (Open-Meteo) to words. */
+export function weatherWord(code: number): string {
+  if (code === 0) return "Clear";
+  if (code <= 2) return "Partly cloudy";
+  if (code === 3) return "Cloudy";
+  if (code === 45 || code === 48) return "Fog";
+  if (code >= 51 && code <= 57) return "Drizzle";
+  if (code >= 61 && code <= 67) return "Rain";
+  if (code >= 71 && code <= 77) return "Snow";
+  if (code >= 80 && code <= 82) return "Showers";
+  if (code === 85 || code === 86) return "Snow showers";
+  if (code >= 95) return "Thunderstorms";
+  return "Mixed";
 }
 
 export interface Styler {

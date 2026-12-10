@@ -37,6 +37,9 @@ if ($NoAutostart) {
   Write-Host "Jarvis will start quietly when you log in."
 }
 
+# Morning briefing + Sunday weekly review in Task Scheduler (safe to run again).
+& (Join-Path $PSScriptRoot "install-briefing-task.ps1")
+
 # Start it now and open the window.
 Start-Process -FilePath $ps -ArgumentList "-NoProfile -WindowStyle Hidden -Command `"& '$node' '$bin' app --port $Port`"" -WindowStyle Hidden
 Write-Host "Opening Jarvis... (http://127.0.0.1:$Port)"

@@ -1,0 +1,178 @@
+import type { Vault } from "../memory/vault";
+import type { MarketQuote, NewsItem, Preferences, Weather } from "../memory/schemas";
+import type { NewsSource, SourceStatus, WeatherSource } from "./types";
+
+/**
+ * Free, keyless live connectors: Open-Meteo (weather, geocoding) and Google News RSS (headlines per topic).
+ * Responses are cached in <vault>/.cache so the app stays fast and works offline with the last good data.
+ * Set JARVIS_OFFLINE=1 to never touch the network (tests, flights).
+ */
+const TIMEOUT_MS = 5000;
+
+async function getText(url: string): Promise<string> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "User-Agent": "Jarvis/1.0 (personal assistant)" } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
+}
+
+// ------------------------------------------------------------------ weather
+
+const US_STATES: Record<string, string> = {
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
+  FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky",
+  LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri",
+  MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York",
+  NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island",
+  SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington",
+  WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", DC: "District of Columbia",
+};
+
+interface GeoResult { name: string; latitude: number; longitude: number; admin1?: string; country?: string; country_code?: string }
+
+/** Pick the best geocoding match for "City, ST" / "City, Country" / "City". */
+export function pickPlace(results: GeoResult[], qualifier?: string): GeoResult | undefined {
+  if (!results.length) return undefined;
+  if (!qualifier) return results[0];
+  const q = qualifier.trim().toLowerCase();
+  const state = US_STATES[qualifier.trim().toUpperCase()]?.toLowerCase();
+  return (
+    results.find((r) => (state && r.admin1?.toLowerCase() === state) || r.admin1?.toLowerCase() === q || r.country?.toLowerCase() === q || r.country_code?.toLowerCase() === q) ??
+    results[0]
+  );
+}
+
+export async function geocode(place: string, env: NodeJS.ProcessEnv = process.env): Promise<{ name: string; lat: number; lon: number }> {
+  if (env.JARVIS_OFFLINE === "1") throw new Error("Offline mode (JARVIS_OFFLINE=1)");
+  const [city, ...rest] = place.split(",").map((x) => x.trim());
+  const json = JSON.parse(await getText(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=10&language=en&format=json`));
+  const hit = pickPlace(json.results ?? [], rest.join(", ") || undefined);
+  if (!hit) throw new Error(`Couldn't find "${place}"`);
+  const label = [hit.name, hit.admin1, hit.country_code === "US" ? undefined : hit.country].filter(Boolean).join(", ");
+  return { name: label, lat: hit.latitude, lon: hit.longitude };
+}
+
+export function parseForecast(json: Record<string, unknown>, place: string, unit: "F" | "C", asOf: string): Weather {
+  const cur = json.current as { temperature_2m: number; weather_code: number; wind_speed_10m?: number };
+  const d = json.daily as { time: string[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max?: (number | null)[]; weather_code: number[] };
+  return {
+    place,
+    unit,
+    asOf,
+    current: { temp: cur.temperature_2m, code: cur.weather_code, wind: cur.wind_speed_10m },
+    days: d.time.map((day, i) => ({
+      day,
+      max: d.temperature_2m_max[i],
+      min: d.temperature_2m_min[i],
+      rainPct: d.precipitation_probability_max?.[i] ?? undefined,
+      code: d.weather_code[i],
+    })),
+  };
+}
+
+export class OpenMeteoWeather implements WeatherSource {
+  private lastError?: string;
+  constructor(private vault: Vault, private prefs: Preferences, private env: NodeJS.ProcessEnv) {}
+  status(): SourceStatus {
+    if (!this.prefs.location) return { name: "Weather", provides: "weather", state: "not_configured", detail: 'Set your city: jarvis location "Hickory, NC"' };
+    if (this.lastError) return { name: `Weather (${this.prefs.location.name})`, provides: "weather", state: "error", detail: this.lastError };
+    return { name: `Weather (${this.prefs.location.name})`, provides: "weather", state: "connected" };
+  }
+  async forecast(): Promise<Weather | undefined> {
+    const loc = this.prefs.location;
+    if (!loc) return undefined;
+    const key = `weather-${loc.lat.toFixed(2)}_${loc.lon.toFixed(2)}`;
+    const fresh = this.vault.readCache<Weather>(key, 30 * 60 * 1000);
+    if (fresh) return fresh;
+    if (this.env.JARVIS_OFFLINE === "1") return this.vault.readCache<Weather>(key, 7 * 864e5);
+    const unit: "F" | "C" = /^America\/|^Pacific\/Honolulu/.test(this.prefs.timezone) ? "F" : "C";
+    const url =
+      `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
+      `&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
+      `&timezone=auto&forecast_days=3${unit === "F" ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : ""}`;
+    try {
+      const w = parseForecast(JSON.parse(await getText(url)), loc.name, unit, new Date().toISOString());
+      this.vault.writeCache(key, w);
+      return w;
+    } catch (e) {
+      this.lastError = `couldn't reach Open-Meteo (${(e as Error).message}); showing last known`;
+      return this.vault.readCache<Weather>(key, 7 * 864e5);
+    }
+  }
+}
+
+// ------------------------------------------------------------------ news
+
+const decode = (s: string) =>
+  s
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .trim();
+
+/** Parse an RSS 2.0 feed (Google News format) into headlines. */
+export function parseRss(xml: string, topic?: string): NewsItem[] {
+  const out: NewsItem[] = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const body = m[1];
+    const tag = (t: string) => body.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)<\\/${t}>`))?.[1];
+    const rawTitle = tag("title");
+    if (!rawTitle) continue;
+    const outlet = tag("source") ? decode(tag("source")!) : "";
+    let title = decode(rawTitle);
+    if (outlet && title.endsWith(` - ${outlet}`)) title = title.slice(0, -(outlet.length + 3));
+    const link = tag("link") ? decode(tag("link")!) : undefined;
+    const pub = tag("pubDate") ? new Date(decode(tag("pubDate")!)) : undefined;
+    out.push({
+      title,
+      outlet: outlet || "News",
+      url: link && /^https?:\/\//.test(link) ? link : undefined,
+      publishedAt: pub && !isNaN(pub.getTime()) ? pub.toISOString() : undefined,
+      topic,
+    });
+  }
+  return out;
+}
+
+export class GoogleNewsRss implements NewsSource {
+  private lastError?: string;
+  constructor(private vault: Vault, private prefs: Preferences, private env: NodeJS.ProcessEnv) {}
+  status(): SourceStatus {
+    const topics = this.prefs.watchlist.topics;
+    if (!topics.length) return { name: "News", provides: "news", state: "not_configured", detail: "Add topics: jarvis watch add topic:ai topic:markets" };
+    if (this.lastError) return { name: `News (${topics.join(", ")})`, provides: "news", state: "error", detail: this.lastError };
+    return { name: `News (${topics.join(", ")})`, provides: "news", state: "connected" };
+  }
+  async headlines(topics: string[]): Promise<NewsItem[]> {
+    if (!topics.length) return [];
+    const all: NewsItem[] = [];
+    await Promise.all(
+      topics.slice(0, 6).map(async (topic) => {
+        const key = `news-${topic.replace(/[^a-z0-9]+/gi, "_")}`;
+        let items = this.vault.readCache<NewsItem[]>(key, 60 * 60 * 1000);
+        if (!items && this.env.JARVIS_OFFLINE !== "1") {
+          try {
+            const xml = await getText(`https://news.google.com/rss/search?q=${encodeURIComponent(topic)}+when:1d&hl=en-US&gl=US&ceid=US:en`);
+            items = parseRss(xml, topic).slice(0, 6);
+            this.vault.writeCache(key, items);
+          } catch (e) {
+            this.lastError = `couldn't reach Google News (${(e as Error).message})`;
+          }
+        }
+        items ??= this.vault.readCache<NewsItem[]>(key, 7 * 864e5) ?? [];
+        all.push(...items.slice(0, 3));
+      }),
+    );
+    const seen = new Set<string>();
+    return all
+      .filter((n) => !seen.has(n.title) && seen.add(n.title))
+      .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""))
+      .slice(0, 8);
+  }
+  async quotes(): Promise<MarketQuote[]> {
+    return [];
+  }
+}

@@ -1,8 +1,9 @@
 import type { DateTime } from "luxon";
 import { parseDay, parseTime } from "./dates";
+import { guessCategory, nextOccurrence, parseExpense, parseRepeat } from "./life";
 import type { Priority } from "../memory/schemas";
 
-export type CaptureKind = "task" | "note" | "idea" | "commitment" | "log";
+export type CaptureKind = "task" | "note" | "idea" | "commitment" | "log" | "expense";
 
 export interface ParsedCapture {
   kind: CaptureKind;
@@ -17,6 +18,11 @@ export interface ParsedCapture {
   estimateMin?: number;
   /** For commitments: who you promised. */
   to?: string;
+  /** Recurrence rule for repeating tasks ("daily", "weekly:mon", "monthly:1", ...). */
+  repeat?: string;
+  /** For expenses. */
+  amount?: number;
+  category?: string;
   /** Why it was classified this way, for `--explain` and tests. */
   reason: string;
 }
@@ -27,6 +33,7 @@ const PREFIXES: [RegExp, CaptureKind][] = [
   [/^(?:i|idea)\s*:\s*/i, "idea"],
   [/^(?:c|commit|promise|owe)\s*:\s*/i, "commitment"],
   [/^(?:l|log|done)\s*:\s*/i, "log"],
+  [/^(?:\$|spent|expense)\s*:\s*/i, "expense"],
 ];
 
 /** Verbs that almost always start something to do. */
@@ -102,6 +109,29 @@ export function parseCapture(raw: string, now: DateTime, knownProjects: string[]
   }
   text = kept.join(" ");
 
+  // Money first: "$12.50 lunch #food" / "spent 30 on gas".
+  const money = forced === undefined || forced === "expense" ? parseExpense(forced === "expense" && /^\d/.test(text) ? `$${text}` : text) : null;
+  if (money) {
+    const note = money.note ? money.note[0].toUpperCase() + money.note.slice(1) : "Expense";
+    return { kind: "expense", text: note, tags, people, priority: "normal", amount: money.amount, category: guessCategory(money.note, tags), project, reason: "starts with an amount" };
+  }
+
+  // Repeats: "every monday", "daily", "every month on the 1st".
+  let repeat: string | undefined;
+  if (!forced || forced === "task") {
+    // "every …" anywhere; bare daily/weekly/monthly/weekdays only as the last word ("Draft weekly digest" is a name).
+    const rep =
+      text.match(/\b(every (?:day|weekday|workday|week|month(?: on the \d{1,2}(?:st|nd|rd|th)?)?|\d{1,2} ?(?:days?|weeks?|d|w)|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*(?:(?:, ?| and |, and | )(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)*))\b/i) ??
+      text.match(/\b(daily|weekdays|weekly|monthly)\s*$/i);
+    if (rep) {
+      const rule = parseRepeat(rep[1], now);
+      if (rule) {
+        repeat = rule;
+        text = text.replace(rep[0], "");
+      }
+    }
+  }
+
   if (/\b(asap|urgent)\b/i.test(text)) {
     priority = "urgent";
     text = text.replace(/\s*\b(asap|urgent)\b/gi, "");
@@ -152,6 +182,9 @@ export function parseCapture(raw: string, now: DateTime, knownProjects: string[]
     }
   }
 
+  // First occurrence: today if the rule allows it ("every 3 days" starts today), else the next matching day.
+  if (repeat && !due) due = repeat.startsWith("every:") ? (now.toISODate() as string) : (nextOccurrence(repeat, now.minus({ days: 1 }).toISODate() as string) ?? undefined);
+
   if (!project) {
     const hit = tags.find((t) => knownProjects.includes(t));
     if (hit) project = hit;
@@ -180,7 +213,7 @@ export function parseCapture(raw: string, now: DateTime, knownProjects: string[]
     to = promise[1];
     text = promise[2];
     reason = "promise phrasing";
-  } else if (due || dueTime || priority !== "normal" || estimateMin) {
+  } else if (repeat || due || dueTime || priority !== "normal" || estimateMin) {
     kind = "task";
     reason = "has a date, time, priority or estimate";
   } else if (TASK_VERBS.has(text.split(/\s+/)[0]?.toLowerCase() ?? "")) {
@@ -202,5 +235,5 @@ export function parseCapture(raw: string, now: DateTime, knownProjects: string[]
   if (text) text = text[0].toUpperCase() + text.slice(1);
   if (!text) text = raw.trim();
 
-  return { kind, text, project, tags, people, priority, due, dueTime, estimateMin, to, reason };
+  return { kind, text, project, tags, people, priority, due, dueTime, estimateMin, to, repeat, reason };
 }

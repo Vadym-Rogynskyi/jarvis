@@ -8,6 +8,12 @@ import {
   CalendarEventSchema,
   CaptureSchema,
   CommitmentSchema,
+  CountdownSchema,
+  ExpenseSchema,
+  FocusSessionSchema,
+  HabitSchema,
+  PHASE1_SECTIONS,
+  DEFAULT_SECTIONS,
   NoteSchema,
   PendingActionSchema,
   PreferencesSchema,
@@ -17,6 +23,7 @@ import {
   collectionSchema,
   type AuditEntry,
   type Capture,
+  type FocusSession,
   type Preferences,
 } from "./schemas";
 
@@ -64,6 +71,12 @@ export const FILES = {
   projects: "projects.json",
   calendar: "calendar.json",
   pending: "pending.json",
+  habits: "habits.json",
+  expenses: "expenses.json",
+  countdowns: "countdowns.json",
+  focus: "focus.jsonl",
+  cacheDir: ".cache",
+  reviewsDir: "reviews",
   captures: "captures.jsonl",
   audit: "audit.jsonl",
   projectsDir: "projects",
@@ -77,6 +90,9 @@ export const COLLECTIONS = {
   projects: ProjectSchema,
   calendar: CalendarEventSchema,
   pending: PendingActionSchema,
+  habits: HabitSchema,
+  expenses: ExpenseSchema,
+  countdowns: CountdownSchema,
 } as const;
 export type CollectionName = keyof typeof COLLECTIONS;
 export type CollectionItem<N extends CollectionName> = z.infer<(typeof COLLECTIONS)[N]>;
@@ -129,7 +145,8 @@ export class Vault {
     }
     make(FILES.captures, "");
     make(FILES.audit, "");
-    make(".gitignore", "*.tmp\n");
+    make(FILES.focus, "");
+    make(".gitignore", "*.tmp\n.cache/\n");
     return created;
   }
 
@@ -157,6 +174,9 @@ export class Vault {
     const raw = this.readJson(FILES.preferences) ?? {};
     const parsed = PreferencesSchema.safeParse(raw);
     if (!parsed.success) throw new VaultError(FILES.preferences, formatIssues(parsed.error));
+    // Vaults made before new briefing sections existed get the new default list.
+    const secs = parsed.data.briefing.sections;
+    if (secs.length === PHASE1_SECTIONS.length && secs.every((s, i) => s === PHASE1_SECTIONS[i])) parsed.data.briefing.sections = [...DEFAULT_SECTIONS];
     return parsed.data;
   }
 
@@ -233,6 +253,32 @@ export class Vault {
   captures(): Capture[] {
     return this.readJsonl(FILES.captures, CaptureSchema);
   }
+  appendFocus(f: FocusSession): void {
+    this.appendJsonl(FILES.focus, FocusSessionSchema.parse(f));
+  }
+  focusSessions(): FocusSession[] {
+    return this.readJsonl(FILES.focus, FocusSessionSchema);
+  }
+
+  /** Small JSON cache for connector responses (weather, news). Never the source of truth. */
+  readCache<T>(key: string, maxAgeMs: number): T | undefined {
+    const p = this.file(path.join(FILES.cacheDir, `${key}.json`));
+    try {
+      const st = fs.statSync(p);
+      if (Date.now() - st.mtimeMs > maxAgeMs) return undefined;
+      return JSON.parse(fs.readFileSync(p, "utf8")) as T;
+    } catch {
+      return undefined;
+    }
+  }
+  writeCache(key: string, value: unknown): void {
+    try {
+      atomicWrite(this.file(path.join(FILES.cacheDir, `${key}.json`)), JSON.stringify(value));
+    } catch {
+      /* cache is best-effort */
+    }
+  }
+
   appendAudit(e: AuditEntry): void {
     this.appendJsonl(FILES.audit, AuditEntrySchema.parse(e));
   }
