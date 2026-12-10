@@ -1,0 +1,113 @@
+# Jarvis CLI: architecture and roadmap
+
+A local-first personal assistant: daily briefings, quick capture, task and promise tracking, school and project deadlines, inbox and bill triage, news and markets, and safe automation, all built on plain files you own.
+
+## Install (Windows, macOS, Linux)
+
+Requires Node.js 22.13+.
+
+```powershell
+git clone https://github.com/Vadym-Rogynskyi/jarvis
+cd jarvis
+npm install
+npm link                      # makes the `jarvis` command available everywhere
+jarvis init --name Vadym      # creates C:\Users\<you>\Jarvis (or set JARVIS_VAULT)
+jarvis doctor
+```
+
+Without `npm link`, use `npm run jarvis -- <command>`.
+
+## Automation
+
+- **Morning briefing on your PC:** `npm run schedule:windows` (optionally `-- -Time 06:30`) registers a Windows scheduled task that runs `jarvis briefing --save` every day and writes it to `<vault>\daily\<date>.md`. If the PC was off, it runs when you next log in. `npm run unschedule:windows` removes it. The task only writes to your vault; anything external still waits in `jarvis pending`.
+- **Checks on GitHub:** `.github/workflows/jarvis-cli.yml` runs `npm run verify:cli` on Windows and Linux for every push and pull request.
+
+## Daily use
+
+```text
+jarvis briefing                         # morning overview
+jarvis briefing --save                  # also store it in daily/<date>.md
+jarvis c "Submit Project II +bus-511 by fri at 5pm !"
+jarvis c "I told Craig I'd send the slides tomorrow"
+jarvis c "idea: stock pitch night for the club"
+jarvis c "l: finished the case study draft"
+jarvis tasks                            # best first, with reasons
+jarvis done t_k3f                       # any unique id prefix works
+jarvis snooze t_k3f mon
+jarvis promises / kept c_x / dropped c_x
+jarvis project add "BUS 583" --area school --deadline "dec 18"
+jarvis event add "Team practice" --on today --at 3pm --for 2h --where "Tennis center"
+jarvis watch add SPY AAPL WMT topic:ai topic:markets
+jarvis shell                            # interactive; plain lines are captured
+```
+
+Capture markers: `t:` `n:` `i:` `c:` `l:` force task, note, idea, promise or log. `+project`, `#tag`, `@person`, `!` high, `!!` urgent, `!low`, `due:fri`, `by dec 15`, `tomorrow`, `at 3pm`, `~45m`. Use `--explain` to see how a line was read without saving it.
+
+Global flags: `--dry-run` (shows what would change and writes nothing), `--json`, `--fixtures` (sample calendar, mail and news data), `--now <ISO>`, `--vault <path>`, `--no-color`.
+
+## The vault (`~/Jarvis`)
+
+| File | What it holds |
+|---|---|
+| `profile.md` | Free-form notes about you (context for the Phase 4 AI layer) |
+| `preferences.json` | Name, timezone, workday, briefing sections/order, watchlist |
+| `tasks.json`, `commitments.json`, `notes.json` | Typed records with `id`, `createdAt`, `updatedAt`, `source` |
+| `projects.json` + `projects/<slug>.md` | Project metadata + long-form notes |
+| `calendar.json` | Your local events (Google Calendar joins in Phase 2) |
+| `daily/YYYY-MM-DD.md` | Captured, Done, Log and Briefing sections per day |
+| `captures.jsonl` | Every raw capture, append-only. Nothing typed is ever lost |
+| `audit.jsonl` | Every action: risk, mode, outcome, payload |
+| `pending.json` | External actions waiting for `jarvis approve` |
+| `.env` | Your API keys (outside the repo; never printed) |
+
+The vault is safe to back up or put in a private git repo. If you hand-edit a file and break it, `jarvis doctor` names the file and the field.
+
+## Architecture
+
+```
+src/jarvis/
+  core/          pure logic: dates, capture parser, priority scoring, briefing composer
+  memory/        zod schemas + vault (atomic JSON/JSONL/Markdown)
+  integrations/  source interfaces, live/disconnected/fixture implementations, env config
+  safety/        Action pipeline, risk policy, executor registry
+  app/           Assistant: the one API every interface uses (CLI now; chat, voice, web later)
+  cli/           argument parsing, rendering, commands, REPL
+bin/jarvis.mjs   cross-platform entry (npm link)
+```
+
+### Risk levels
+
+| Level | Examples | Behavior |
+|---|---|---|
+| L0 read | briefing, lists, search | Runs freely |
+| L1 local write | capture, done, project add, local events | Runs and is audited; simulated with `--dry-run` |
+| L2 external | send email/message, change Google Calendar, Notion writes, payments, deletes | Shows the exact payload, needs a typed `yes`; irreversible ones need it twice; queued when no one is at the keyboard; there is no `--yes` |
+
+The minimum risk per action kind is fixed in `safety/actions.ts` (`POLICY`); a connector can raise it but never lower it, and unknown kinds count as external.
+
+## Roadmap
+
+**Phase 1 (done):** core, vault, CLI, safety pipeline, fixtures, tests, smoke test, CI on Windows and Linux, and a scheduled daily briefing on Windows.
+
+**Phase 2: read-only connectors**
+- Google Calendar: today's and the week's events into Schedule and free blocks. Reuse the OAuth/token code in `src/server/providers/google.ts`.
+- Gmail (`gmail.readonly`): needs-reply detection and bill/deadline extraction. Port `src/features/bills.ts`.
+- Notion: pull tasks or projects from chosen databases, and search pages for `jarvis ask`.
+- Granola: recent meeting notes turned into action items and promises (review before saving).
+- News and markets: headlines for your topics and quotes for the watchlist.
+- Each connector gets a fixture twin and a `doctor` check.
+
+**Phase 3: approvals and writes**
+- Time blocks on Google Calendar with notifications off; done tasks yellow, open tasks red.
+- Gmail drafts, and sending only after a typed `yes`.
+- Notion page updates.
+- `jarvis inbox`: a triage session that goes through each item (reply draft, task, archive suggestion).
+
+**Phase 4: Claude layer**
+- `jarvis ask` with tool use over the vault and connectors, plus research with sources.
+- An MCP client so Claude can use your connected apps, with the same risk policy on every tool.
+
+**Phase 5: everywhere**
+- Scheduled morning brief by email to vadymclaude@gmail.com (Windows Task Scheduler or a worker).
+- A Telegram or SMS bridge and a voice loop.
+- The web app reads the same vault.

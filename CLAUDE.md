@@ -1,0 +1,28 @@
+# Jarvis — notes for Claude
+
+Two surfaces share this repo:
+- **Web app** (Next.js, `src/app`, `src/server`, `src/features`): SQLite, owner login, public demo on Vercel. See `CHECKPOINT.md`.
+- **Local CLI** (`src/jarvis/`): local-first assistant over a plain-file vault. Plan and phases: `docs/JARVIS_CLI.md`.
+
+## Commands
+- `npm run verify:cli` — typecheck + lint + Jarvis tests + CLI smoke test (must pass before any commit touching `src/jarvis`)
+- `npm run test:jarvis` — Jarvis unit + integration tests only (fast)
+- `npm run smoke:cli` — runs the real `jarvis` binary in a temp vault, prints PASS/FAIL
+- CI: `.github/workflows/jarvis-cli.yml` runs `verify:cli` on windows-latest + ubuntu-latest
+- `npm run schedule:windows` — daily `briefing --save` via Task Scheduler (`scripts/windows/`)
+- `npm run verify` — full web-app suite (includes build + Playwright)
+- `node bin/jarvis.mjs <cmd> --vault /tmp/v --now 2026-12-10T07:30` — try commands without touching the real vault
+
+## Decisions
+- Vault files are the source of truth (`~/Jarvis` or `JARVIS_VAULT`). Every file has a zod schema in `src/jarvis/memory/schemas.ts`; collections are `{schemaVersion, items}`. Writes are atomic (tmp + rename). SQLite may only ever be a rebuildable index.
+- `src/jarvis/core` is pure (no fs, no network, clock injected). I/O lives in `memory/`, `integrations/`, `app/assistant.ts`. `cli/` only parses args and prints.
+- Every state change is an `Action` run through `safety/actions.ts#runAction`. `POLICY` sets the minimum risk per kind; actions can't under-declare. Unknown kinds = external. Add new kinds to `POLICY` and to the built-in list in `tests/unit/jarvis/briefing-safety.test.ts`.
+- External (L2) actions: typed "yes", irreversible ones twice, queued to `pending.json` when non-interactive. There is no `--yes` flag on purpose.
+- Connectors implement read interfaces in `integrations/types.ts`; writes register an executor in `ExecutorRegistry`. Each needs a fixture twin so tests never hit the network.
+- Weekday names mean the next one after today ("thursday" on a Thursday = next week).
+- Windows is the main target: use `path.join`, read with `/\r?\n/`, strip BOM, no shell-specific npm scripts.
+
+## Gotchas
+- Imports inside `src/jarvis` are relative (the `bin/` entry runs through tsx, not Next). Tests may use `@/`.
+- `run()` takes an injectable IO (`out`, `err`, `confirm`, `env`, `interactive`); tests pass `env: {}` so the real `.env` never leaks in.
+- `.env` values are loaded into the IO env without overriding existing ones; never print values (doctor prints names only).

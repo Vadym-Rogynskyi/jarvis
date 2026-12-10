@@ -1,0 +1,605 @@
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline";
+import { DateTime } from "luxon";
+import { Assistant } from "../app/assistant";
+import { Vault, VaultError, resolveVaultRoot, type CollectionName } from "../memory/vault";
+import { parseDay, parseTime, relativeDay, isValidZone } from "../core/dates";
+import { rankTasks } from "../core/priority";
+import { renderBriefingMarkdown, renderBriefingText } from "../core/briefing";
+import { INTEGRATIONS, envConfigured, loadEnvFiles } from "../integrations/sources";
+import { makeStyler, parseArgv, splitArgs, str, UsageError, type ParsedArgs } from "./ui";
+import type { ActionResult } from "../safety/actions";
+
+export interface CliIO {
+  out(text: string): void;
+  err(text: string): void;
+  /** Ask a yes/no question; true only for an exact "yes". */
+  confirm(question: string): Promise<boolean>;
+  interactive: boolean;
+  color: boolean;
+  env: NodeJS.ProcessEnv;
+}
+
+export const HELP = `Jarvis — local-first personal assistant
+
+Usage: jarvis <command> [options]
+
+Daily
+  briefing [--date D] [--save] [--md]   Morning overview: schedule, priorities, deadlines, promises,
+                                         inbox, bills, projects, markets, news, yesterday   (alias: b)
+  capture "<text>" [--explain]          Quick capture; Jarvis files it as task/note/idea/promise/log (alias: c)
+                                         markers: t: n: i: c: l:  +project #tag @person ! !! !low
+                                         due:fri "by dec 15" tomorrow "at 3pm" ~30m
+  log ["text"]                          Add to today's log (no text: show today's page)
+  today                                 Show today's daily page
+
+Tasks & promises
+  tasks [--all] [--project P]           Open tasks, best first (alias: t)
+  done <id>...                          Complete tasks (id prefix is enough)
+  reopen <id>                           Undo a completion
+  snooze <id> <when>                    Hide until a day (tomorrow, mon, dec 20, 3d)
+  promises [--all]                      What you promised people
+  kept <id> | dropped <id>              Close a promise
+  notes [--project P] [--limit N]       Notes and ideas
+
+Projects, calendar, watchlist
+  project list | add "<name>" [--area A] [--deadline D] | show <slug> | pause|resume|finish <slug>
+  event add "<title>" --on <day> [--at 15:00] [--for 90m] [--where X]  |  event list [--date D]
+  watch [add|remove] AAPL WMT topic:ai  Tickers and news topics for the briefing
+
+Safety
+  pending                               External actions waiting for your approval
+  approve <id> | reject <id>            Run (after typed confirmation) or discard
+  outbox "<to>" "<subject>" ["body"]    Try the approval flow (needs --fixtures; writes outbox.jsonl only)
+  audit [--limit N]                     What Jarvis did, newest last
+
+Setup
+  init [--name N] [--timezone TZ] [--example]   Create the vault (default ~/Jarvis or JARVIS_VAULT)
+  doctor                                Check vault files, config and connectors (exit 1 on failure)
+  shell                                 Interactive mode; plain lines are captured
+
+Global options
+  --vault <path>   --dry-run (show changes, write nothing)   --json   --no-color
+  --fixtures (sample calendar/mail/news data)   --now <ISO> (pin the clock)
+`;
+
+const ALIASES: Record<string, string> = { b: "briefing", brief: "briefing", c: "capture", add: "capture", t: "tasks", ls: "tasks", promise: "promises" };
+
+interface Ctx {
+  args: ParsedArgs;
+  io: CliIO;
+  vault: Vault;
+  json: boolean;
+  st: ReturnType<typeof makeStyler>;
+}
+
+export async function run(argv: string[], ioOverride?: Partial<CliIO>): Promise<number> {
+  const io = defaultIO(ioOverride);
+  let args: ParsedArgs;
+  try {
+    args = parseArgv(argv);
+  } catch (e) {
+    io.err(`${(e as Error).message}\n`);
+    return 2;
+  }
+  const command = args.command ? (ALIASES[args.command] ?? args.command) : undefined;
+  const st = makeStyler(io.color && !args.flags["no-color"] && !io.env.NO_COLOR);
+  if (!command || command === "help" || (args.flags.help && !command)) {
+    io.out(HELP);
+    return 0;
+  }
+  const vault = new Vault(resolveVaultRoot(str(args.flags, "vault"), io.env));
+  loadEnvFiles(vault.root, io.env);
+  const ctx: Ctx = { args, io, vault, json: Boolean(args.flags.json), st };
+  try {
+    const handler = COMMANDS[command];
+    if (!handler) throw new UsageError(`Unknown command "${args.command}". Run \`jarvis help\`.`);
+    return await handler(ctx);
+  } catch (e) {
+    if (e instanceof UsageError) {
+      io.err(`${st.err("Usage:")} ${e.message}\n`);
+      return 2;
+    }
+    if (e instanceof VaultError) {
+      io.err(`${st.err("Vault:")} ${e.message}\n`);
+      return 1;
+    }
+    io.err(`${st.err("Error:")} ${(e as Error).message}\n`);
+    if (io.env.JARVIS_DEBUG) io.err(`${(e as Error).stack}\n`);
+    return 1;
+  }
+}
+
+function defaultIO(o: Partial<CliIO> = {}): CliIO {
+  const interactive = o.interactive ?? Boolean(process.stdin.isTTY && process.stdout.isTTY);
+  return {
+    out: o.out ?? ((t) => process.stdout.write(t)),
+    err: o.err ?? ((t) => process.stderr.write(t)),
+    interactive,
+    color: o.color ?? Boolean(process.stdout.isTTY),
+    env: o.env ?? process.env,
+    confirm:
+      o.confirm ??
+      ((q) =>
+        new Promise<boolean>((resolve) => {
+          const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+          rl.question(`${q}: `, (a) => {
+            rl.close();
+            resolve(a.trim().toLowerCase() === "yes");
+          });
+        })),
+  };
+}
+
+function assistant(ctx: Ctx): Assistant {
+  const f = ctx.args.flags;
+  return new Assistant({
+    vault: ctx.vault,
+    mode: f["dry-run"] ? "dry-run" : "live",
+    fixtures: Boolean(f.fixtures) || ctx.io.env.JARVIS_FIXTURES === "1",
+    now: str(f, "now") ?? ctx.io.env.JARVIS_NOW,
+    interactive: ctx.io.interactive,
+    confirm: ctx.io.confirm,
+    show: (t) => ctx.io.out(`${t}\n`),
+  });
+}
+
+function emit(ctx: Ctx, data: unknown, text: () => string): number {
+  ctx.io.out(ctx.json ? JSON.stringify(data, null, 2) + "\n" : text());
+  return 0;
+}
+
+function outcomeNote(ctx: Ctx, r: ActionResult): string {
+  switch (r.outcome) {
+    case "simulated":
+      return ctx.st.dim(" (dry run, nothing written)");
+    case "declined":
+      return ctx.st.warn(" (cancelled)");
+    case "queued":
+      return ctx.st.warn(` (waiting for approval: jarvis approve ${r.pendingId})`);
+    case "failed":
+      return ctx.st.err(` (failed: ${r.error})`);
+    default:
+      return "";
+  }
+}
+
+function needText(ctx: Ctx, what: string): string {
+  const text = ctx.args.positionals.join(" ").trim();
+  if (!text) throw new UsageError(`${what} needs text, e.g. jarvis ${ctx.args.command} "..."`);
+  return text;
+}
+
+function dayFlag(a: Assistant, value: string | undefined, label: string): string | undefined {
+  if (value === undefined) return undefined;
+  const d = parseDay(value, a.now());
+  if (!d) throw new UsageError(`Can't read ${label} "${value}". Try today, fri, dec 15, 2026-12-15, 3d.`);
+  return d;
+}
+
+type Handler = (ctx: Ctx) => Promise<number>;
+
+const COMMANDS: Record<string, Handler> = {
+  async init(ctx) {
+    const tz = str(ctx.args.flags, "timezone");
+    if (tz && !isValidZone(tz)) throw new UsageError(`Unknown timezone "${tz}" (example: America/New_York)`);
+    const created = ctx.vault.init({ name: str(ctx.args.flags, "name"), timezone: tz });
+    let seeded = 0;
+    if (ctx.args.flags.example) seeded = await seedExample(assistant(ctx));
+    return emit(ctx, { vault: ctx.vault.root, created, seeded }, () =>
+      [
+        `${ctx.st.ok("✓")} Vault ready at ${ctx.vault.root}`,
+        created.length ? `  created: ${created.join(", ")}` : "  (already existed, nothing overwritten)",
+        seeded ? `  added ${seeded} example items; remove them any time` : "",
+        `Next: jarvis capture "Call the bank tomorrow at 10am !"  then  jarvis briefing`,
+        "",
+      ].filter(Boolean).join("\n") + "\n",
+    );
+  },
+
+  async capture(ctx) {
+    const a = assistant(ctx);
+    const text = needText(ctx, "capture");
+    if (ctx.args.flags.explain) {
+      const parsed = a.parse(text);
+      return emit(ctx, parsed, () => JSON.stringify(parsed, null, 2) + "\n");
+    }
+    const r = await a.capture(text);
+    const p = r.parsed;
+    const bits = [
+      p.project ? `+${p.project}` : "",
+      p.due ? `due ${relativeDay(p.due, a.today())} (${p.due})${p.dueTime ? ` ${p.dueTime}` : ""}` : p.dueTime ? `at ${p.dueTime}` : "",
+      p.priority !== "normal" ? p.priority : "",
+      p.to ? `to ${p.to}` : "",
+      p.estimateMin ? `~${p.estimateMin}m` : "",
+      p.tags.length ? p.tags.map((t) => `#${t}`).join(" ") : "",
+      p.people.length ? p.people.map((x) => `@${x}`).join(" ") : "",
+    ].filter(Boolean);
+    return emit(ctx, { ...r }, () =>
+      `${ctx.st.ok("✓")} ${p.kind}: ${p.text}${r.id ? ctx.st.dim(`  ${r.id}`) : ""}${outcomeNote(ctx, r.result)}\n` +
+        (bits.length ? `  ${ctx.st.dim(bits.join(" · "))}\n` : "") +
+        (r.createdProject ? `  ${ctx.st.dim(`new project +${r.createdProject} created`)}\n` : ""),
+    );
+  },
+
+  async briefing(ctx) {
+    const a = assistant(ctx);
+    const date = dayFlag(a, str(ctx.args.flags, "date"), "--date") ?? a.today();
+    const b = await a.briefing(date);
+    let saved = "";
+    if (ctx.args.flags.save) {
+      const r = await a.saveBriefing(b);
+      saved = r.outcome === "applied" ? `\n${ctx.st.dim(`Saved to ${path.join("daily", `${date}.md`)}`)}\n` : outcomeNote(ctx, r);
+    }
+    if (ctx.args.flags.md) return emit(ctx, b, () => renderBriefingMarkdown(b) + "\n");
+    return emit(ctx, b, () => renderBriefingText(b, ctx.st) + saved);
+  },
+
+  async tasks(ctx) {
+    const a = assistant(ctx);
+    const today = a.today();
+    const project = str(ctx.args.flags, "project")?.replace(/^\+/, "");
+    let tasks = ctx.vault.list("tasks").filter((t) => !project || t.project === project);
+    if (ctx.args.flags.all) {
+      tasks = tasks.sort((x, y) => x.status.localeCompare(y.status) || x.createdAt.localeCompare(y.createdAt));
+      return emit(ctx, tasks, () => tasks.map((t) => `${t.status === "done" ? ctx.st.ok("✓") : "○"} ${t.title}${ctx.st.dim(`  ${t.id}`)}`).join("\n") + "\n");
+    }
+    const ranked = rankTasks(tasks, today, ctx.vault.list("projects"));
+    const hidden = tasks.filter((t) => t.status === "open" && t.snoozedUntil && t.snoozedUntil > today).length;
+    return emit(ctx, ranked.map((r) => ({ ...r.item, score: r.score, reasons: r.reasons })), () => {
+      if (!ranked.length) return `No open tasks${project ? ` in +${project}` : ""}.${hidden ? ` (${hidden} snoozed)` : ""}\n`;
+      const lines = ranked.map((r, i) => {
+        const t = r.item;
+        const due = t.due ? relativeDay(t.due, today) : "";
+        const paint = t.due && t.due < today ? ctx.st.warn : (s: string) => s;
+        const meta = [due, t.dueTime, t.project ? `+${t.project}` : "", t.priority !== "normal" ? t.priority : "", t.id].filter(Boolean).join(" · ");
+        return `${String(i + 1).padStart(2)}. ${paint(t.title)}  ${ctx.st.dim(meta)}`;
+      });
+      return lines.join("\n") + (hidden ? `\n${ctx.st.dim(`   + ${hidden} snoozed`)}` : "") + "\n";
+    });
+  },
+
+  async done(ctx) {
+    if (!ctx.args.positionals.length) throw new UsageError("done needs a task id, e.g. jarvis done t_k3f");
+    const a = assistant(ctx);
+    const out: string[] = [];
+    for (const ref of ctx.args.positionals) {
+      const { task, result } = await a.completeTask(ref);
+      out.push(`${ctx.st.ok("✓")} done: ${task.title}${outcomeNote(ctx, result)}`);
+    }
+    ctx.io.out(out.join("\n") + "\n");
+    return 0;
+  },
+
+  async reopen(ctx) {
+    const ref = ctx.args.positionals[0];
+    if (!ref) throw new UsageError("reopen needs a task id");
+    const r = await assistant(ctx).reopenTask(ref);
+    ctx.io.out(`↺ reopened${outcomeNote(ctx, r)}\n`);
+    return 0;
+  },
+
+  async snooze(ctx) {
+    const [ref, ...when] = ctx.args.positionals;
+    if (!ref || !when.length) throw new UsageError("snooze <id> <when>, e.g. jarvis snooze t_k3f mon");
+    const a = assistant(ctx);
+    const day = dayFlag(a, when.join(" "), "when")!;
+    const { task, result } = await a.snoozeTask(ref, day);
+    ctx.io.out(`💤 ${task.title} until ${day}${outcomeNote(ctx, result)}\n`);
+    return 0;
+  },
+
+  async promises(ctx) {
+    const a = assistant(ctx);
+    const list = ctx.vault.list("commitments").filter((c) => ctx.args.flags.all || c.status === "open");
+    return emit(ctx, list, () =>
+      list.length
+        ? list.map((c) => `${c.status === "open" ? "○" : c.status === "kept" ? ctx.st.ok("✓") : "✗"} ${c.to ? `To ${c.to}: ` : ""}${c.text}${ctx.st.dim(`  ${[c.due ? relativeDay(c.due, a.today()) : "", c.id].filter(Boolean).join(" · ")}`)}`).join("\n") + "\n"
+        : "No open promises.\n",
+    );
+  },
+
+  async kept(ctx) {
+    return closePromise(ctx, "kept");
+  },
+  async dropped(ctx) {
+    return closePromise(ctx, "dropped");
+  },
+
+  async notes(ctx) {
+    assistant(ctx);
+    const project = str(ctx.args.flags, "project")?.replace(/^\+/, "");
+    const limit = Number(str(ctx.args.flags, "limit") ?? 20);
+    const notes = ctx.vault
+      .list("notes")
+      .filter((n) => !project || n.project === project)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit);
+    return emit(ctx, notes, () =>
+      notes.length ? notes.map((n) => `${n.kind === "idea" ? "💡" : "•"} ${n.text}${ctx.st.dim(`  ${[n.project ? `+${n.project}` : "", n.createdAt.slice(0, 10), n.id].filter(Boolean).join(" · ")}`)}`).join("\n") + "\n" : "No notes yet.\n",
+    );
+  },
+
+  async log(ctx) {
+    const a = assistant(ctx);
+    const text = ctx.args.positionals.join(" ").trim();
+    if (!text) return COMMANDS.today(ctx);
+    const r = await a.log(text);
+    ctx.io.out(`${ctx.st.ok("✓")} logged${outcomeNote(ctx, r)}\n`);
+    return 0;
+  },
+
+  async today(ctx) {
+    const a = assistant(ctx);
+    const page = ctx.vault.readDaily(a.today());
+    ctx.io.out(page ?? `Nothing in today's page yet (${a.today()}).\n`);
+    return 0;
+  },
+
+  async project(ctx) {
+    const a = assistant(ctx);
+    const [sub = "list", ...rest] = ctx.args.positionals;
+    const f = ctx.args.flags;
+    if (sub === "list") {
+      const projects = ctx.vault.list("projects").filter((p) => f.all || p.status !== "done");
+      const tasks = ctx.vault.list("tasks");
+      return emit(ctx, projects, () =>
+        projects.length
+          ? projects.map((p) => {
+              const open = tasks.filter((t) => t.project === p.slug && t.status === "open").length;
+              return `${p.status === "active" ? "●" : p.status === "paused" ? "◌" : ctx.st.ok("✓")} ${p.name}${ctx.st.dim(`  +${p.slug} · ${open} open${p.deadline ? ` · deadline ${relativeDay(p.deadline, a.today())}` : ""}${p.area ? ` · ${p.area}` : ""}`)}`;
+            }).join("\n") + "\n"
+          : 'No projects yet. jarvis project add "BUS 583" --area school --deadline dec 18\n',
+      );
+    }
+    if (sub === "add") {
+      const name = rest.join(" ").trim();
+      if (!name) throw new UsageError('project add "<name>"');
+      const { project, result } = await a.addProject(name, {
+        area: str(f, "area"),
+        deadline: dayFlag(a, str(f, "deadline"), "--deadline"),
+      });
+      ctx.io.out(`${ctx.st.ok("✓")} project ${project.name} (+${project.slug})${outcomeNote(ctx, result)}\n`);
+      return 0;
+    }
+    if (sub === "show") {
+      const p = ctx.vault.find("projects", (rest[0] ?? "").replace(/^\+/, ""));
+      const tasks = rankTasks(ctx.vault.list("tasks").filter((t) => t.project === p.slug), a.today());
+      const notes = ctx.vault.list("notes").filter((n) => n.project === p.slug);
+      const file = ctx.vault.projectNotesPath(p.slug);
+      return emit(ctx, { project: p, tasks: tasks.map((r) => r.item), notes }, () =>
+        [
+          ctx.st.bold(`${p.name}  +${p.slug}`),
+          ctx.st.dim([p.status, p.area, p.deadline ? `deadline ${p.deadline}` : ""].filter(Boolean).join(" · ")),
+          "",
+          ctx.st.accent("Next tasks"),
+          ...(tasks.length ? tasks.map((r) => `  ○ ${r.item.title}${ctx.st.dim(`  ${r.item.id}`)}`) : ["  (none: add one with +" + p.slug + ")"]),
+          ctx.st.accent("Notes"),
+          ...(notes.length ? notes.map((n) => `  • ${n.text}`) : ["  (none)"]),
+          ctx.st.dim(`Long-form notes: ${file}`),
+          "",
+        ].join("\n"),
+      );
+    }
+    const statusMap: Record<string, "active" | "paused" | "done"> = { pause: "paused", resume: "active", finish: "done" };
+    if (statusMap[sub]) {
+      const r = await a.setProjectStatus((rest[0] ?? "").replace(/^\+/, ""), statusMap[sub]);
+      ctx.io.out(`${ctx.st.ok("✓")} ${statusMap[sub]}${outcomeNote(ctx, r)}\n`);
+      return 0;
+    }
+    throw new UsageError("project list | add | show | pause | resume | finish");
+  },
+
+  async event(ctx) {
+    const a = assistant(ctx);
+    const [sub = "list", ...rest] = ctx.args.positionals;
+    const f = ctx.args.flags;
+    if (sub === "add") {
+      const title = rest.join(" ").trim();
+      if (!title) throw new UsageError('event add "<title>" --on <day> [--at 15:00] [--for 90m]');
+      const day = dayFlag(a, str(f, "on") ?? "today", "--on")!;
+      const atRaw = str(f, "at");
+      const time = atRaw ? parseTime(atRaw) : undefined;
+      if (atRaw && !time) throw new UsageError(`Can't read time "${atRaw}". Try 15:00 or 3pm.`);
+      const forRaw = str(f, "for") ?? "60m";
+      const m = forRaw.match(/^(\d+)\s*(m|min|h|hr)?$/i);
+      if (!m) throw new UsageError(`Can't read duration "${forRaw}". Try 45m or 2h.`);
+      const minutes = Number(m[1]) * (m[2]?.toLowerCase().startsWith("h") ? 60 : 1);
+      const r = await a.addLocalEvent(title, day, time ?? undefined, minutes, str(f, "where"));
+      ctx.io.out(`${ctx.st.ok("✓")} ${title} · ${day}${time ? ` ${time}` : " all day"}${outcomeNote(ctx, r)}\n`);
+      return 0;
+    }
+    if (sub === "list") {
+      const date = dayFlag(a, str(f, "date"), "--date") ?? a.today();
+      const day = DateTime.fromISO(date, { zone: a.prefs.timezone });
+      const events = await a.sources.calendar.listEvents(day.toISO() as string, day.plus({ days: 1 }).toISO() as string);
+      return emit(ctx, events, () =>
+        events.length
+          ? events.map((e) => `${e.allDay ? "all day     " : `${DateTime.fromISO(e.start).setZone(a.prefs.timezone).toFormat("HH:mm")}–${DateTime.fromISO(e.end).setZone(a.prefs.timezone).toFormat("HH:mm")} `} ${e.title}${e.location ? ctx.st.dim(`  ${e.location}`) : ""}`).join("\n") + "\n"
+          : `No events on ${date}.\n`,
+      );
+    }
+    throw new UsageError("event add | list");
+  },
+
+  async watch(ctx) {
+    const a = assistant(ctx);
+    const [sub = "list", ...items] = ctx.args.positionals;
+    if (sub === "list") {
+      const w = a.prefs.watchlist;
+      return emit(ctx, w, () => `Tickers: ${w.tickers.join(", ") || "(none)"}\nTopics:  ${w.topics.join(", ") || "(none)"}\n`);
+    }
+    if (sub !== "add" && sub !== "remove") throw new UsageError("watch [list|add|remove] AAPL topic:ai");
+    if (!items.length) throw new UsageError("watch add AAPL WMT topic:ai");
+    const topics = items.filter((i) => i.startsWith("topic:")).map((i) => i.slice(6));
+    const tickers = items.filter((i) => !i.startsWith("topic:"));
+    const bad = tickers.find((t) => !/^[A-Za-z.^-]{1,10}$/.test(t));
+    if (bad) throw new UsageError(`"${bad}" doesn't look like a ticker. Use topic:${bad} for a news topic.`);
+    const r = await a.updateWatchlist({ tickers, topics }, sub === "remove");
+    ctx.io.out(`${ctx.st.ok("✓")} watchlist updated${outcomeNote(ctx, r)}\n`);
+    return 0;
+  },
+
+  async pending(ctx) {
+    assistant(ctx);
+    const list = ctx.vault.list("pending").filter((p) => ctx.args.flags.all || p.status === "pending");
+    return emit(ctx, list, () =>
+      list.length
+        ? list.map((p) => `${p.status === "pending" ? ctx.st.warn("⏳") : "•"} ${p.summary}${ctx.st.dim(`  ${p.kind} · ${p.status} · ${p.id}`)}${p.irreversible ? ctx.st.err("  irreversible") : ""}`).join("\n") + "\n"
+        : "Nothing waiting for approval.\n",
+    );
+  },
+
+  async approve(ctx) {
+    const ref = ctx.args.positionals[0];
+    if (!ref) throw new UsageError("approve <id>");
+    const { pending, result } = await assistant(ctx).approve(ref);
+    ctx.io.out(result.outcome === "applied" ? `${ctx.st.ok("✓")} done: ${pending.summary}\n` : `${pending.summary}${outcomeNote(ctx, result)}\n`);
+    return result.outcome === "failed" ? 1 : 0;
+  },
+
+  async reject(ctx) {
+    const ref = ctx.args.positionals[0];
+    if (!ref) throw new UsageError("reject <id>");
+    const p = await assistant(ctx).reject(ref);
+    ctx.io.out(`✗ rejected: ${p.summary}\n`);
+    return 0;
+  },
+
+  async outbox(ctx) {
+    const a = assistant(ctx);
+    const [to, subject, ...body] = ctx.args.positionals;
+    if (!to || !subject) throw new UsageError('outbox "<to>" "<subject>" ["body"]');
+    if (!a.executors.get("outbox.send")) throw new UsageError("outbox is a practice connector: add --fixtures. Real email sending arrives in Phase 3.");
+    const payload = { to, subject, body: body.join(" ") };
+    const preview = `  To:      ${to}\n  Subject: ${subject}\n  Body:    ${payload.body || "(empty)"}`;
+    const r = await a.propose("outbox.send", `send email to ${to}: "${subject}"`, payload, preview);
+    ctx.io.out(r.outcome === "applied" ? `${ctx.st.ok("✓")} sent (simulated → outbox.jsonl)\n` : `Not sent${outcomeNote(ctx, r)}\n`);
+    return 0;
+  },
+
+  async audit(ctx) {
+    assistant(ctx);
+    const limit = Number(str(ctx.args.flags, "limit") ?? 20);
+    const entries = ctx.vault.audit().slice(-limit);
+    return emit(ctx, entries, () =>
+      entries.length
+        ? entries.map((e) => `${e.at.slice(0, 16).replace("T", " ")}  ${e.outcome.padEnd(9)} ${e.risk.padEnd(11)} ${e.summary}`).join("\n") + "\n"
+        : "No actions recorded yet.\n",
+    );
+  },
+
+  async doctor(ctx) {
+    type Check = { check: string; status: "ok" | "warn" | "fail"; detail: string };
+    const checks: Check[] = [];
+    const add = (check: string, status: Check["status"], detail: string) => checks.push({ check, status, detail });
+    const [maj, min] = process.versions.node.split(".").map(Number);
+    add("Node.js", maj > 22 || (maj === 22 && min >= 13) ? "ok" : "fail", `v${process.versions.node} (need 22.13+)`);
+
+    const root = ctx.vault.root;
+    if (!ctx.vault.exists()) {
+      add("Vault", "fail", `${root} not set up. Run \`jarvis init\`.`);
+    } else {
+      try {
+        const probe = path.join(root, `.doctor-${process.pid}.tmp`);
+        fs.writeFileSync(probe, "ok");
+        fs.rmSync(probe);
+        add("Vault", "ok", root);
+      } catch (e) {
+        add("Vault", "fail", `${root} is not writable: ${(e as Error).message}`);
+      }
+      try {
+        const prefs = ctx.vault.preferences();
+        add("preferences.json", isValidZone(prefs.timezone) ? "ok" : "fail", `timezone ${prefs.timezone}, name ${prefs.name}`);
+      } catch (e) {
+        add("preferences.json", "fail", (e as Error).message);
+      }
+      for (const name of ["tasks", "notes", "commitments", "projects", "calendar", "pending"] as CollectionName[]) {
+        try {
+          add(`${name}.json`, "ok", `${ctx.vault.list(name).length} items`);
+        } catch (e) {
+          add(`${name}.json`, "fail", (e as Error).message);
+        }
+      }
+      for (const [label, read] of [["captures.jsonl", () => ctx.vault.captures()], ["audit.jsonl", () => ctx.vault.audit()]] as const) {
+        try {
+          add(label, "ok", `${read().length} lines`);
+        } catch (e) {
+          add(label, "fail", (e as Error).message);
+        }
+      }
+    }
+    for (const i of INTEGRATIONS) {
+      const ready = envConfigured(i.env, ctx.io.env);
+      add(`${i.label}`, ready ? "ok" : "warn", ready ? `keys set (${i.env.join(", ")}); connector arrives in Phase ${i.phase}` : `not configured: set ${i.env.join(", ")} in ${path.join(root, ".env")} (Phase ${i.phase})`);
+    }
+    const failed = checks.some((c) => c.status === "fail");
+    ctx.io.out(
+      ctx.json
+        ? JSON.stringify({ ok: !failed, checks }, null, 2) + "\n"
+        : checks.map((c) => `${c.status === "ok" ? ctx.st.ok("✓") : c.status === "warn" ? ctx.st.warn("!") : ctx.st.err("✗")} ${c.check.padEnd(24)} ${ctx.st.dim(c.detail)}`).join("\n") +
+            `\n\n${failed ? ctx.st.err("Some checks failed.") : ctx.st.ok("Jarvis is healthy.")}\n`,
+    );
+    return failed ? 1 : 0;
+  },
+
+  async shell(ctx) {
+    assistant(ctx); // fail fast if no vault
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: ctx.st.accent("jarvis› ") });
+    const ask = (q: string) => new Promise<boolean>((res) => rl.question(`${q}: `, (a) => res(a.trim().toLowerCase() === "yes")));
+    const passthrough = Object.entries(ctx.args.flags).flatMap(([k, v]) => (k === "json" ? [] : v === true ? [`--${k}`] : [`--${k}`, String(v)]));
+    ctx.io.out(`${ctx.st.dim("Type a command (briefing, tasks, done t_..), or just type to capture. help, exit.")}\n`);
+    rl.prompt();
+    for await (const line of rl) {
+      const trimmed = line.trim();
+      if (trimmed === "exit" || trimmed === "quit") break;
+      if (trimmed) {
+        const parts = splitArgs(trimmed);
+        const first = ALIASES[parts[0]] ?? parts[0];
+        const argv = COMMANDS[first] || first === "help" ? parts : ["capture", trimmed];
+        if (first === "shell") ctx.io.out("Already in the shell.\n");
+        else await run([...argv, ...passthrough], { ...ctx.io, confirm: ask });
+      }
+      rl.prompt();
+    }
+    rl.close();
+    return 0;
+  },
+};
+
+async function closePromise(ctx: Ctx, status: "kept" | "dropped"): Promise<number> {
+  const ref = ctx.args.positionals[0];
+  if (!ref) throw new UsageError(`${status} <id>`);
+  const { c, result } = await assistant(ctx).keepCommitment(ref, status);
+  ctx.io.out(`${status === "kept" ? ctx.st.ok("✓") : "✗"} ${c.text}${outcomeNote(ctx, result)}\n`);
+  return 0;
+}
+
+/** Example data so the first briefing isn't empty. Everything here is safe to delete. */
+async function seedExample(a: Assistant): Promise<number> {
+  let n = 0;
+  const deadline = a.now().plus({ days: 5 }).toISODate() as string;
+  if (!a.vault.list("projects").length) {
+    await a.addProject("BUS 583", { area: "school", deadline });
+    await a.addProject("Investment Club", { area: "club" });
+    await a.addProject("Jarvis", { area: "personal" });
+    n += 3;
+  }
+  for (const line of [
+    "Submit discussion post +bus-583 due tomorrow !",
+    "t: Draft weekly market digest +investment-club fri ~45m",
+    "Pay phone bill due:3d",
+    "I told Coach I'd send the practice plan by thursday",
+    "idea: Jarvis texts me the briefing at 7am +jarvis",
+    "Email professor about the project timeline +bus-583",
+    "note: Professor prefers questions before Wednesday",
+  ]) {
+    await a.capture(line, "example");
+    n++;
+  }
+  await a.addLocalEvent("Team practice", a.today(), "15:00", 120, "Tennis center");
+  await a.addLocalEvent("BUS 583 live session", a.today(), "18:30", 90);
+  await a.updateWatchlist({ tickers: ["SPY", "AAPL", "WMT"], topics: ["markets", "ai"] });
+  return n + 2;
+}

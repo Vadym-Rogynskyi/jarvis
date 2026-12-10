@@ -21,7 +21,13 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run test:e2e"
+    "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run test:e2e",
+    "jarvis": "node bin/jarvis.mjs",
+    "test:jarvis": "vitest run tests/unit/jarvis tests/integration/jarvis",
+    "smoke:cli": "node scripts/cli-smoke.mjs",
+    "verify:cli": "npm run typecheck && npm run lint && npm run test:jarvis && npm run smoke:cli",
+    "schedule:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows/install-briefing-task.ps1",
+    "unschedule:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows/uninstall-briefing-task.ps1"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",
@@ -44,5 +50,8 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.1"
+  },
+  "bin": {
+    "jarvis": "bin/jarvis.mjs"
   }
 }
