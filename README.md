@@ -14,6 +14,21 @@ It runs in two modes that are separated at the server **and** data layers:
 
 ---
 
+## Jarvis CLI (local-first, new)
+
+A terminal assistant over plain files you own (`~/Jarvis`): morning briefing, quick capture, tasks, promises, projects, local calendar, a watchlist, and an approval queue for anything that leaves your computer.
+
+```bash
+npm install && npm link
+jarvis init --name Vadym --example
+jarvis briefing
+jarvis c "Submit Project II +bus-511 by fri at 5pm !"
+```
+
+Full guide, vault layout, risk levels and roadmap: [docs/JARVIS_CLI.md](docs/JARVIS_CLI.md). Check everything with `npm run verify:cli`.
+
+---
+
 ## Quick start (fresh machine)
 
 Requirements: **Node.js 22.13+** (Jarvis uses the built-in `node:sqlite`; no database server or native builds) and npm.
