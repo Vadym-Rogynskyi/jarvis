@@ -40,6 +40,12 @@ if ($NoAutostart) {
 # Morning briefing + Sunday weekly review in Task Scheduler (safe to run again).
 & (Join-Path $PSScriptRoot "install-briefing-task.ps1")
 
+# Stop any Jarvis app that is still running from before this update.
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -match 'jarvis\.mjs"?\s+app' } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Milliseconds 500
+
 # Start it now and open the window.
 Start-Process -FilePath $ps -ArgumentList "-NoProfile -WindowStyle Hidden -Command `"& '$node' '$bin' app --port $Port`"" -WindowStyle Hidden
 Write-Host "Opening Jarvis... (http://127.0.0.1:$Port)"

@@ -11,7 +11,7 @@ import { countdownLines, describeRepeat, habitRate, habitStreak, isScheduled, re
 import { INTEGRATIONS, envConfigured, loadEnvFiles } from "../integrations/sources";
 import { makeStyler, parseArgv, splitArgs, str, UsageError, type ParsedArgs } from "./ui";
 import type { ActionResult } from "../safety/actions";
-import { createJarvisServer } from "../server/server";
+import { API_VERSION, createJarvisServer } from "../server/server";
 import { spawn } from "node:child_process";
 
 export interface CliIO {
@@ -566,27 +566,48 @@ const COMMANDS: Record<string, Handler> = {
     const port = Number(str(ctx.args.flags, "port") ?? ctx.io.env.JARVIS_PORT ?? 4777);
     const url = `http://127.0.0.1:${port}/`;
     const open = !ctx.args.flags["no-open"];
-    // Already running (e.g. started at login)? Just open the window.
-    try {
-      const r = await fetch(`${url}api/status`, { signal: AbortSignal.timeout(800) });
-      if (r.ok && (await r.json()).ok) {
-        if (open) openAppWindow(url);
-        ctx.io.out(`Jarvis is already running at ${url}\n`);
-        return 0;
+    // Already running (e.g. started at login)? Same version: just open the window. Older version: replace it.
+    const running = await fetch(`${url}api/status`, { signal: AbortSignal.timeout(800) })
+      .then((r) => (r.ok ? r.json() : undefined))
+      .catch(() => undefined);
+    if (running?.ok && running.apiVersion === API_VERSION) {
+      if (open) openAppWindow(url);
+      ctx.io.out(`Jarvis is already running at ${url}\n`);
+      return 0;
+    }
+    if (running?.ok) {
+      ctx.io.out(`Replacing an older Jarvis that is still running…\n`);
+      await fetch(`${url}api/shutdown`, { method: "POST", headers: { "X-Jarvis": "1" }, signal: AbortSignal.timeout(1500) }).catch(() => undefined);
+      if (running.pid && running.pid !== process.pid) {
+        try {
+          process.kill(running.pid);
+        } catch {
+          /* already gone */
+        }
       }
-    } catch {
-      /* not running yet */
+      for (let i = 0; i < 20; i++) {
+        const still = await fetch(`${url}api/status`, { signal: AbortSignal.timeout(300) }).then(() => true).catch(() => false);
+        if (!still) break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
     }
     ctx.vault.requireInit();
-    const server = createJarvisServer({ vaultRoot: ctx.vault.root, fixtures: Boolean(ctx.args.flags.fixtures), now: str(ctx.args.flags, "now"), env: ctx.io.env });
+    let stopServer = () => {};
+    const server = createJarvisServer({ vaultRoot: ctx.vault.root, fixtures: Boolean(ctx.args.flags.fixtures), now: str(ctx.args.flags, "now"), env: ctx.io.env, onShutdown: () => stopServer() });
     await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
+      server.once("error", (e: NodeJS.ErrnoException) =>
+        reject(e.code === "EADDRINUSE" ? new Error(`Port ${port} is busy (an older Jarvis may still be running). Run \`npm run app:windows\` in the jarvis folder to restart it.`) : e),
+      );
       server.listen(port, "127.0.0.1", () => resolve());
     });
     ctx.io.out(`${ctx.st.ok("●")} Jarvis app running at ${ctx.st.bold(url)}  ${ctx.st.dim("(Ctrl+C to stop)")}\n`);
     if (open) openAppWindow(url);
     await new Promise<void>((resolve) => {
-      const stop = () => server.close(() => resolve());
+      const stop = () => {
+        server.closeAllConnections?.();
+        server.close(() => resolve());
+      };
+      stopServer = stop;
       process.once("SIGINT", stop);
       process.once("SIGTERM", stop);
     });

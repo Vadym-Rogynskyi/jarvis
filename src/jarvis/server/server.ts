@@ -14,12 +14,17 @@ import type { ActionResult } from "../safety/actions";
  * header (browsers can't send it cross-site without a CORS preflight, which this
  * server never approves), so other websites can't change your data.
  */
+/** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
+export const API_VERSION = 3;
+
 export interface ServerOptions {
   vaultRoot: string;
   fixtures?: boolean;
   /** Fixed clock for tests. */
   now?: string;
   env?: NodeJS.ProcessEnv;
+  /** Called by POST /api/shutdown (used by `jarvis app` to replace an older running copy). */
+  onShutdown?: () => void;
 }
 
 const UI_URL = new URL("./ui.html", import.meta.url);
@@ -63,6 +68,7 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
     const habits = vault.list("habits").filter((h) => !h.archived);
     const events = await a.sources.calendar.listEvents(day.toISO() as string, day.plus({ days: 7 }).toISO() as string);
     return {
+      apiVersion: API_VERSION,
       now: a.nowIso(),
       today,
       prefs: { name: a.prefs.name, timezone: a.prefs.timezone, workday: a.prefs.workday, watchlist: a.prefs.watchlist },
@@ -112,7 +118,11 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
     const str = (k: string) => (typeof body[k] === "string" ? (body[k] as string).trim() : "");
     const route = `${method} /${parts.join("/")}`;
 
-    if (route === "GET /status") return { ok: true, vault: vault.root, ready: vault.exists() };
+    if (route === "GET /status") return { ok: true, vault: vault.root, ready: vault.exists(), apiVersion: API_VERSION, pid: process.pid };
+    if (route === "POST /shutdown") {
+      setTimeout(() => opts.onShutdown?.(), 50);
+      return { ok: true, message: "Shutting down" };
+    }
     if (!vault.exists()) throw new HttpError(409, `No Jarvis vault at ${vault.root}. Run \`jarvis init\` first.`);
     if (route === "GET /dashboard") return dashboard();
 

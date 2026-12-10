@@ -150,3 +150,20 @@ describe("jarvis app server: life features", () => {
     expect((await post("wrap", {})).json.wrap.focusMin).toBe(25);
   });
 });
+
+describe("jarvis app server: upgrades", () => {
+  it("reports its API version and shuts down on request", async () => {
+    await cli(["init"]);
+    let stopped = false;
+    server = createJarvisServer({ vaultRoot: dir, now: NOW, env: {} as NodeJS.ProcessEnv, onShutdown: () => (stopped = true) });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const st = await get("/api/status");
+    expect(st).toMatchObject({ ok: true, apiVersion: 3 });
+    expect((await get("/api/dashboard")).apiVersion).toBe(3);
+    expect((await post("shutdown", {}, {})).status).toBe(403);
+    await post("shutdown");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(stopped).toBe(true);
+  });
+});
