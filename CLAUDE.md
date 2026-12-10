@@ -10,6 +10,7 @@ Two surfaces share this repo:
 - `npm run smoke:cli` — runs the real `jarvis` binary in a temp vault, prints PASS/FAIL
 - CI: `.github/workflows/jarvis-cli.yml` runs `verify:cli` on windows-latest + ubuntu-latest
 - `npm run schedule:windows` — daily `briefing --save` via Task Scheduler (`scripts/windows/`)
+- `jarvis app` — dashboard server (`src/jarvis/server/server.ts` + `ui.html`); `npm run app:windows` installs icons + login autostart
 - `npm run verify` — full web-app suite (includes build + Playwright)
 - `node bin/jarvis.mjs <cmd> --vault /tmp/v --now 2026-12-10T07:30` — try commands without touching the real vault
 
@@ -23,6 +24,7 @@ Two surfaces share this repo:
 - Windows is the main target: use `path.join`, read with `/\r?\n/`, strip BOM, no shell-specific npm scripts.
 
 ## Gotchas
+- The app server binds 127.0.0.1 only; every POST needs `X-Jarvis: 1` and a localhost Origin (CSRF guard). The UI builds DOM with textContent only (no innerHTML).
 - Imports inside `src/jarvis` are relative (the `bin/` entry runs through tsx, not Next). Tests may use `@/`.
 - `run()` takes an injectable IO (`out`, `err`, `confirm`, `env`, `interactive`); tests pass `env: {}` so the real `.env` never leaks in.
 - `.env` values are loaded into the IO env without overriding existing ones; never print values (doctor prints names only).
