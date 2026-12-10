@@ -1,6 +1,6 @@
 // End-to-end smoke test of the real `jarvis` command in a throwaway vault.
 // Prints PASS/FAIL per step and exits 1 on any failure. Works on Windows, macOS, Linux.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -54,6 +54,31 @@ step("external action queues when non-interactive", ["outbox", "a@b.c", "Hello",
 step("pending shows it", ["pending", "--json"], (r) => JSON.parse(r.out).length === 1);
 step("audit recorded", ["audit"], (r) => r.code === 0 && r.out.includes("queued"));
 step("unknown command exits 2", ["nope"], (r) => r.code === 2);
+
+// The dashboard app: start the server, read the dashboard over HTTP, stop it.
+{
+  const port = 4700 + Math.floor(Math.random() * 200);
+  const child = spawn(process.execPath, [bin, "app", "--no-open", "--port", String(port)], { env, cwd: os.tmpdir(), stdio: "ignore" });
+  let ok = false;
+  let why = "";
+  for (let i = 0; i < 40 && !ok; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    try {
+      const d = await (await fetch(`http://127.0.0.1:${port}/api/dashboard`)).json();
+      const page = await (await fetch(`http://127.0.0.1:${port}/`)).text();
+      ok = d.prefs?.name === "Smoke" && Array.isArray(d.tasks) && page.includes("<title>Jarvis</title>");
+      why = ok ? "" : JSON.stringify(d).slice(0, 200);
+    } catch (e) {
+      why = e.message;
+    }
+  }
+  child.kill();
+  if (ok) console.log("PASS  app server serves dashboard");
+  else {
+    failures++;
+    console.log(`FAIL  app server serves dashboard  ${why}`);
+  }
+}
 
 fs.rmSync(vault, { recursive: true, force: true });
 console.log(failures ? `\nSMOKE FAILED: ${failures} step(s)` : "\nSMOKE PASSED");

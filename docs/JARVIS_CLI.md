@@ -17,6 +17,18 @@ jarvis doctor
 
 Without `npm link`, use `npm run jarvis -- <command>`.
 
+## The Jarvis app (dashboard)
+
+`jarvis app` starts a small local server (127.0.0.1:4777, your PC only) and opens the dashboard in its own window:
+an animated, clickable view of the same vault with a capture bar (live preview of how Jarvis reads your line), today's
+timeline with focus blocks and a live "now" line, top priorities, tasks (tick to complete, with Undo; snooze to
+tomorrow, Monday or next week), promises, projects with progress bars, deadlines, inbox/bills/markets/news, today's log,
+notes and ideas, connections, and an approvals queue where external actions need a typed "yes". Click the orb to hear
+your briefing read aloud. It refreshes every minute and whenever you switch back to it.
+
+On Windows, `npm run app:windows` adds a **Jarvis** icon to the Desktop and Start menu and starts Jarvis quietly at
+login so the window opens instantly (`-- -NoAutostart` to skip that; `npm run unapp:windows` removes the icons).
+
 ## Automation
 
 - **Morning briefing on your PC:** `npm run schedule:windows` (optionally `-- -Time 06:30`) registers a Windows scheduled task that runs `jarvis briefing --save` every day and writes it to `<vault>\daily\<date>.md`. If the PC was off, it runs when you next log in. `npm run unschedule:windows` removes it. The task only writes to your vault; anything external still waits in `jarvis pending`.

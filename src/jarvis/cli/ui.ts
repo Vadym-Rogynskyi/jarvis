@@ -47,7 +47,7 @@ export interface ParsedArgs {
 
 const VALUE_FLAGS = new Set([
   "vault", "now", "date", "name", "timezone", "project", "area", "deadline", "on", "at", "for", "where",
-  "limit", "to", "subject", "body", "status",
+  "limit", "to", "subject", "body", "status", "port",
 ]);
 
 /** Tiny argv parser: `--flag`, `--flag value`, `--flag=value`, `--` ends flags. */

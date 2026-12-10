@@ -1,0 +1,127 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { AddressInfo } from "node:net";
+import type http from "node:http";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createJarvisServer } from "@/jarvis/server/server";
+import { run } from "@/jarvis/cli/main";
+import { Vault } from "@/jarvis/memory/vault";
+
+const NOW = "2026-12-10T07:30";
+let dir: string;
+let server: http.Server;
+let base: string;
+
+async function start(fixtures = true) {
+  server = createJarvisServer({ vaultRoot: dir, fixtures, now: NOW, env: {} as NodeJS.ProcessEnv });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+const cli = (args: string[], interactive = false) =>
+  run([...args, "--vault", dir, "--now", NOW, "--no-color"], { out: () => {}, err: () => {}, interactive, color: false, env: {} as NodeJS.ProcessEnv, confirm: async () => false });
+const get = async (p: string) => (await fetch(base + p)).json();
+const post = async (p: string, body: unknown = {}, headers: Record<string, string> = { "X-Jarvis": "1" }) => {
+  const r = await fetch(base + "/api/" + p, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+  return { status: r.status, json: await r.json() };
+};
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-srv-"));
+});
+afterEach(async () => {
+  await new Promise((r) => server?.close(r));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+describe("jarvis app server", () => {
+  it("serves the dashboard page and explains a missing vault", async () => {
+    await start();
+    const page = await fetch(base + "/");
+    expect(page.headers.get("content-type")).toContain("text/html");
+    expect(await page.text()).toContain("<title>Jarvis</title>");
+    const r = await fetch(base + "/api/dashboard");
+    expect(r.status).toBe(409);
+    expect((await r.json()).error).toContain("jarvis init");
+  });
+
+  it("returns a full dashboard", async () => {
+    await cli(["init", "--name", "Vadym", "--example"]);
+    await start();
+    const d = await get("/api/dashboard");
+    expect(d.prefs.name).toBe("Vadym");
+    expect(d.briefing.sections.length).toBe(10);
+    expect(d.tasks[0]).toMatchObject({ title: "Submit discussion post" });
+    expect(d.tasks[0].reasons).toContain("due tomorrow");
+    expect(d.commitments).toHaveLength(1);
+    expect(d.projects.find((p: { slug: string }) => p.slug === "bus-583")).toMatchObject({ open: 2, done: 0 });
+    expect(d.events.map((e: { title: string }) => e.title)).toContain("Investment Club research meeting");
+    expect(d.stats).toMatchObject({ open: 4, promises: 1 });
+  });
+
+  it("refuses writes without the X-Jarvis header or from another site", async () => {
+    await cli(["init"]);
+    await start();
+    expect((await post("capture", { text: "x" }, {})).status).toBe(403);
+    expect((await post("capture", { text: "x" }, { "X-Jarvis": "1", Origin: "https://evil.example" })).status).toBe(403);
+    expect(new Vault(dir).list("notes")).toHaveLength(0);
+  });
+
+  it("captures, completes, snoozes and reopens tasks", async () => {
+    await cli(["init"]);
+    await start();
+    const parsed = (await post("parse", { text: "Pay rent by fri !" })).json;
+    expect(parsed).toMatchObject({ kind: "task", due: "2026-12-11", priority: "high" });
+    expect(new Vault(dir).list("tasks")).toHaveLength(0); // parse never writes
+
+    const cap = await post("capture", { text: "Pay rent by fri !" });
+    expect(cap.json).toMatchObject({ ok: true, message: "Saved task: Pay rent" });
+    const id = cap.json.id;
+
+    expect((await post(`tasks/${id}/snooze`, { when: "mon" })).json.message).toContain("2026-12-14");
+    expect((await get("/api/dashboard")).tasks).toHaveLength(0);
+    expect((await post(`tasks/${id}/done`)).json.message).toBe("Done: Pay rent");
+    expect((await get("/api/dashboard")).stats.doneToday).toBe(1);
+    await post(`tasks/${id}/reopen`);
+    expect(new Vault(dir).find("tasks", id).status).toBe("open");
+    expect((await post("capture", { text: "  " })).status).toBe(400);
+    expect((await post("tasks/t_nope/done")).status).toBe(400);
+  });
+
+  it("handles promises, projects, events and the log", async () => {
+    await cli(["init"]);
+    await start(false);
+    await post("capture", { text: "I told Craig I'd send the slides tomorrow" });
+    const c = (await get("/api/dashboard")).commitments[0];
+    await post(`commitments/${c.id}/kept`);
+    expect((await get("/api/dashboard")).commitments).toHaveLength(0);
+
+    expect((await post("projects", { name: "BUS 583", area: "school", deadline: "dec 18" })).json.ok).toBe(true);
+    expect(new Vault(dir).find("projects", "bus-583")).toMatchObject({ area: "school", deadline: "2026-12-18" });
+    await post("projects/bus-583/pause");
+    expect(new Vault(dir).find("projects", "bus-583").status).toBe("paused");
+
+    await post("events", { title: "Dentist", on: "today", at: "09:00", minutes: 45 });
+    expect((await get("/api/dashboard")).events[0].title).toBe("Dentist");
+
+    await post("log", { text: "Finished slides" });
+    expect((await get("/api/dashboard")).log.log[0]).toBe("07:30 Finished slides");
+  });
+
+  it("approves external actions only with typed confirmation", async () => {
+    await cli(["init"]);
+    await cli(["outbox", "a@b.c", "Hello", "--fixtures"]); // non-interactive → queued
+    await start(true);
+    const [p] = (await get("/api/dashboard")).pending;
+    expect(p.summary).toContain("a@b.c");
+
+    const no = await post(`pending/approve/${p.id}`, { confirm: ["nope"] });
+    expect(no.json.outcome).toBe("declined");
+    expect(fs.existsSync(path.join(dir, "outbox.jsonl"))).toBe(false);
+
+    const yes = await post(`pending/approve/${p.id}`, { confirm: ["yes"] });
+    expect(yes.json).toMatchObject({ ok: true, outcome: "applied" });
+    expect(fs.readFileSync(path.join(dir, "outbox.jsonl"), "utf8")).toContain("Hello");
+    expect((await get("/api/dashboard")).pending).toHaveLength(0);
+  });
+});

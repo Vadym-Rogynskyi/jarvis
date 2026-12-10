@@ -10,6 +10,8 @@ import { renderBriefingMarkdown, renderBriefingText } from "../core/briefing";
 import { INTEGRATIONS, envConfigured, loadEnvFiles } from "../integrations/sources";
 import { makeStyler, parseArgv, splitArgs, str, UsageError, type ParsedArgs } from "./ui";
 import type { ActionResult } from "../safety/actions";
+import { createJarvisServer } from "../server/server";
+import { spawn } from "node:child_process";
 
 export interface CliIO {
   out(text: string): void;
@@ -53,6 +55,9 @@ Safety
   approve <id> | reject <id>            Run (after typed confirmation) or discard
   outbox "<to>" "<subject>" ["body"]    Try the approval flow (needs --fixtures; writes outbox.jsonl only)
   audit [--limit N]                     What Jarvis did, newest last
+
+App
+  app [--port 4777] [--no-open]         Open the Jarvis dashboard app (animated, clickable) in its own window
 
 Setup
   init [--name N] [--timezone TZ] [--example]   Create the vault (default ~/Jarvis or JARVIS_VAULT)
@@ -544,6 +549,37 @@ const COMMANDS: Record<string, Handler> = {
     return failed ? 1 : 0;
   },
 
+  async app(ctx) {
+    const port = Number(str(ctx.args.flags, "port") ?? ctx.io.env.JARVIS_PORT ?? 4777);
+    const url = `http://127.0.0.1:${port}/`;
+    const open = !ctx.args.flags["no-open"];
+    // Already running (e.g. started at login)? Just open the window.
+    try {
+      const r = await fetch(`${url}api/status`, { signal: AbortSignal.timeout(800) });
+      if (r.ok && (await r.json()).ok) {
+        if (open) openAppWindow(url);
+        ctx.io.out(`Jarvis is already running at ${url}\n`);
+        return 0;
+      }
+    } catch {
+      /* not running yet */
+    }
+    ctx.vault.requireInit();
+    const server = createJarvisServer({ vaultRoot: ctx.vault.root, fixtures: Boolean(ctx.args.flags.fixtures), now: str(ctx.args.flags, "now"), env: ctx.io.env });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", () => resolve());
+    });
+    ctx.io.out(`${ctx.st.ok("●")} Jarvis app running at ${ctx.st.bold(url)}  ${ctx.st.dim("(Ctrl+C to stop)")}\n`);
+    if (open) openAppWindow(url);
+    await new Promise<void>((resolve) => {
+      const stop = () => server.close(() => resolve());
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+    });
+    return 0;
+  },
+
   async shell(ctx) {
     assistant(ctx); // fail fast if no vault
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: ctx.st.accent("jarvis› ") });
@@ -567,6 +603,18 @@ const COMMANDS: Record<string, Handler> = {
     return 0;
   },
 };
+
+/** Open the dashboard in an app-style window (Edge/Chrome --app), else the default browser. */
+function openAppWindow(url: string): void {
+  const run = (cmd: string, args: string[]) => {
+    const child = spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: true });
+    child.on("error", () => {});
+    child.unref();
+  };
+  if (process.platform === "win32") run("cmd", ["/c", "start", "", "msedge", `--app=${url}`]);
+  else if (process.platform === "darwin") run("open", [url]);
+  else run("xdg-open", [url]);
+}
 
 async function closePromise(ctx: Ctx, status: "kept" | "dropped"): Promise<number> {
   const ref = ctx.args.positionals[0];
