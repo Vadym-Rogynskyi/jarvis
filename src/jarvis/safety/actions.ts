@@ -57,7 +57,7 @@ const LEVEL: Record<Risk, number> = { read: 0, local_write: 1, external: 2 };
  * still treated as external. Unknown kinds default to external.
  */
 export const POLICY: { pattern: RegExp; risk: Risk; irreversible?: boolean }[] = [
-  { pattern: /^(task|note|idea|commitment|project|log|capture|calendar\.local|prefs|watch|briefing|habit|expense|focus|countdown|review|coach|player|stock|application|memory|digest|undo|backup|school)\./, risk: "local_write" },
+  { pattern: /^(task|note|idea|commitment|project|log|capture|calendar\.local|prefs|watch|briefing|habit|expense|focus|countdown|review|coach|player|stock|application|memory|digest|undo|backup|school|goal|journal|training|reading)\./, risk: "local_write" },
   { pattern: /^(read|search|summarize|list)\./, risk: "read" },
   { pattern: /\.(delete|purge|trash)$|^(file|fs)\.delete/, risk: "external", irreversible: true },
   { pattern: /^(payment|purchase|money|transfer)\./, risk: "external", irreversible: true },

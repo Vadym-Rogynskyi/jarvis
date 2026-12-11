@@ -27,16 +27,17 @@ const ALL = [
   "search_notes", "habits_status", "check_habit", "productivity_score", "weekly_review", "money_summary", "log_expense", "set_budget",
   "get_news", "add_countdown", "log_focus", "remember", "suggestions", "school_deadlines", "coaching_status", "log_coaching",
   "stock_notes", "save_stock_note", "applications", "track_application", "update_application",
+  "goals_status", "set_goal", "update_goal", "journal_entry", "log_training", "training_status", "read_later", "week_view", "insights", "search_everything", "move_task", "task_details", "update_task", "stock_detail", "money_depth", "recent_activity",
 ];
 
 export const AGENTS: AgentDef[] = [
   { id: "chief", name: "Chief of Staff", emoji: "🧭", tagline: "Runs your whole day", brief: "You coordinate everything: tasks, calendar, inbox, habits, money and news. Give a crisp answer and the single best next action.", tools: ALL, webSearch: true, starters: ["What should I focus on right now?", "Give me my day in 5 lines", "What did I promise people?"] },
-  { id: "planner", name: "Planner", emoji: "🗓️", tagline: "Time-blocks your day", brief: "You turn tasks into a realistic schedule around calendar events. Protect focus time, put hard work early, keep buffers. Offer to add blocks to the calendar.", tools: ["get_overview", "list_tasks", "list_events", "plan_day", "apply_plan", "add_item", "snooze_task", "complete_task", "productivity_score"], starters: ["Plan my day", "What can I fit in this afternoon?", "Move my overdue tasks to tomorrow"] },
+  { id: "planner", name: "Planner", emoji: "🗓️", tagline: "Time-blocks your day", brief: "You turn tasks into a realistic schedule around calendar events. Protect focus time, put hard work early, keep buffers. Offer to add blocks to the calendar.", tools: ["get_overview", "list_tasks", "list_events", "plan_day", "apply_plan", "add_item", "snooze_task", "complete_task", "productivity_score", "week_view", "move_task", "goals_status", "task_details", "update_task"], starters: ["Plan my day", "What can I fit in this afternoon?", "Move my overdue tasks to tomorrow"] },
   { id: "inbox", name: "Inbox", emoji: "✉️", tagline: "Email triage & replies", brief: "You triage Gmail (read-only). Say what needs a reply first and why, draft short replies in Vadym's voice as text he can copy, and turn emails into tasks or promises. You cannot send email.", tools: ["get_inbox", "add_item", "list_tasks", "get_overview"], starters: ["What emails need a reply?", "Draft a reply to the most important email", "Any bills coming up?"] },
-  { id: "research", name: "Researcher", emoji: "🔎", tagline: "Research & Investment Club", brief: "You research questions on the web and in Vadym's notes, and support his Investment Club research role (stock notes with thesis and target). Cite sources with links, separate facts from opinion, never give personal buy/sell advice, and offer to save key findings as a note or stock note.", tools: ["search_notes", "add_item", "get_news", "stock_notes", "save_stock_note", "remember"], webSearch: true, starters: ["What happened in AI this week?", "Summarize today's tech news", "Research internship deadlines for analytics roles"] },
-  { id: "coach", name: "Coach", emoji: "🏆", tagline: "Habits, focus & tennis coaching", brief: "You are an honest, upbeat performance coach (Vadym is a former All-American tennis player and a volunteer assistant tennis coach). Use habits, focus, the productivity score and his coaching log (players, sessions). Name one concrete improvement; no fluff. You can plan practices and log coaching sessions.", tools: ["habits_status", "check_habit", "productivity_score", "weekly_review", "log_focus", "list_tasks", "add_item", "coaching_status", "log_coaching", "remember"], starters: ["How was my week?", "Plan a 90-minute practice for my players", "Log today's practice: 90 min serve and return"] },
+  { id: "research", name: "Researcher", emoji: "🔎", tagline: "Research & Investment Club", brief: "You research questions on the web and in Vadym's notes, and support his Investment Club research role (stock notes with thesis and target). Cite sources with links, separate facts from opinion, never give personal buy/sell advice, and offer to save key findings as a note or stock note.", tools: ["search_notes", "add_item", "get_news", "stock_notes", "save_stock_note", "remember", "read_later", "search_everything", "stock_detail"], webSearch: true, starters: ["What happened in AI this week?", "Summarize today's tech news", "Research internship deadlines for analytics roles"] },
+  { id: "coach", name: "Coach", emoji: "🏆", tagline: "Habits, focus & tennis coaching", brief: "You are an honest, upbeat performance coach (Vadym is a former All-American tennis player and a volunteer assistant tennis coach). Use habits, focus, the productivity score and his coaching log (players, sessions). Name one concrete improvement; no fluff. You can plan practices and log coaching sessions.", tools: ["habits_status", "check_habit", "productivity_score", "weekly_review", "log_focus", "list_tasks", "add_item", "coaching_status", "log_coaching", "remember", "goals_status", "set_goal", "update_goal", "journal_entry", "log_training", "training_status", "insights"], starters: ["How was my week?", "Plan a 90-minute practice for my players", "Log today's practice: 90 min serve and return"] },
   { id: "career", name: "Career", emoji: "💼", tagline: "Internships, jobs & school", brief: "You help Vadym (MBA in Business Analytics & IT at Lenoir-Rhyne) land internships and jobs and stay on top of school. Use his application tracker and Canvas deadlines. Be specific: next step, deadline, what to tailor. Track new applications he mentions.", tools: ["applications", "track_application", "update_application", "school_deadlines", "list_tasks", "add_item", "remember"], webSearch: true, starters: ["What applications are due soon?", "What's due on Canvas this week?", "Track: Deloitte analytics intern, deadline Jan 15"] },
-  { id: "money", name: "Money", emoji: "💵", tagline: "Spending, budget, bills", brief: "You track spending against the monthly budget and upcoming bills. Be specific with numbers. You never move money; you only log and advise.", tools: ["money_summary", "log_expense", "set_budget", "get_inbox", "add_item"], starters: ["How much have I spent this month?", "Am I on track with my budget?", "Log $14 lunch"] },
+  { id: "money", name: "Money", emoji: "💵", tagline: "Spending, budget, bills", brief: "You track spending against the monthly budget and upcoming bills. Be specific with numbers. You never move money; you only log and advise.", tools: ["money_summary", "money_depth", "log_expense", "set_budget", "get_inbox", "add_item"], starters: ["How much have I spent this month?", "Am I on track with my budget?", "Log $14 lunch"] },
 ];
 
 export const agentById = (id?: string) => AGENTS.find((a) => a.id === id) ?? AGENTS[0];
@@ -235,6 +236,121 @@ export const TOOLS: ToolDef[] = [
     run: async (a, i) => ({ outcome: (await a.logFocus(Number(i.minutes), undefined, s(i.label))).outcome, today: a.focusToday() }),
   },
   {
+    name: "task_details",
+    description: "Everything about one task: fields, notes, steps (subtasks), focus time spent, project, related goals, history.",
+    input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    run: async (a, i) => a.itemDetail("task", s(i.id)),
+  },
+  {
+    name: "update_task",
+    description: "Edit a task: add steps (subtasks) to break it down, set notes, priority (low|normal|high|urgent), estimate minutes, tags.",
+    input_schema: { type: "object", properties: { id: { type: "string" }, add_steps: { type: "array", items: { type: "string" } }, notes: { type: "string" }, priority: { type: "string" }, estimate_min: { type: "number" }, tags: { type: "array", items: { type: "string" } } }, required: ["id"] },
+    run: async (a, i) => {
+      const id = s(i.id);
+      const pr = ["low", "normal", "high", "urgent"].includes(s(i.priority)) ? (s(i.priority) as "high") : undefined;
+      let r = await a.updateTask(id, { notes: i.notes === undefined ? undefined : s(i.notes), priority: pr, estimateMin: i.estimate_min ? Number(i.estimate_min) : undefined, tags: Array.isArray(i.tags) ? i.tags.map(s) : undefined });
+      for (const step of Array.isArray(i.add_steps) ? i.add_steps.map(s) : []) r = await a.updateTask(id, { addSubtask: step });
+      return { outcome: r.outcome };
+    },
+  },
+  {
+    name: "stock_detail",
+    description: "Deep look at one ticker: price, day range, 52-week range and position in it, volume, 1-month/3-month return and volatility, the club's thesis, recent headlines.",
+    input_schema: { type: "object", properties: { symbol: { type: "string" }, range: { type: "string", enum: ["1mo", "3mo", "6mo", "1y"] } }, required: ["symbol"] },
+    run: async (a, i) => {
+      const d = await a.stockDetail(s(i.symbol), (["1mo", "3mo", "6mo", "1y"].includes(s(i.range)) ? s(i.range) : "1mo") as "1mo");
+      return { ...d, history: undefined, points: d.history?.points.length };
+    },
+  },
+  {
+    name: "money_depth",
+    description: "Spending detail: last 6 months, daily average, money left per day vs budget, change vs last month, biggest expenses, spend by weekday, top repeat expenses.",
+    input_schema: { type: "object", properties: {} },
+    run: async (a) => a.moneyDepth(),
+  },
+  {
+    name: "recent_activity",
+    description: "What Jarvis recorded recently (the audit trail), optionally filtered by group (Tasks, Money, Goals…) or words.",
+    input_schema: { type: "object", properties: { group: { type: "string" }, q: { type: "string" } } },
+    run: async (a, i) => a.activity({ group: s(i.group) || undefined, q: s(i.q) || undefined, limit: 30 }).items,
+  },
+  {
+    name: "goals_status",
+    description: "Vadym's goals with progress %, milestones, target date and whether each is on track.",
+    input_schema: { type: "object", properties: {} },
+    run: async (a) => a.goals().map((g) => ({ id: g.id, title: g.title, area: g.area, status: g.status, target: g.targetDay, progress: g.progress, milestones: g.milestones })),
+  },
+  {
+    name: "set_goal",
+    description: "Create a goal. Give milestones (short steps) and/or a metric (target number + unit). target is a date phrase.",
+    input_schema: { type: "object", properties: { title: { type: "string" }, why: { type: "string" }, area: { type: "string" }, target: { type: "string" }, milestones: { type: "array", items: { type: "string" } }, metric_target: { type: "number" }, metric_unit: { type: "string" }, project: { type: "string" } }, required: ["title"] },
+    run: async (a, i) => {
+      const r = await a.addGoal({ title: s(i.title), why: s(i.why), area: s(i.area), target: s(i.target) || undefined, milestones: Array.isArray(i.milestones) ? i.milestones.map(s) : [], metric: Number(i.metric_target) > 0 ? { target: Number(i.metric_target), unit: s(i.metric_unit) } : undefined, project: s(i.project) || undefined });
+      return { outcome: r.result.outcome, id: r.goal.id };
+    },
+  },
+  {
+    name: "update_goal",
+    description: "Update a goal: mark a milestone done (milestone_text matches a milestone), add a milestone, set current metric value, or set status done/dropped. ref = goal title or id.",
+    input_schema: { type: "object", properties: { ref: { type: "string" }, milestone_text: { type: "string" }, add_milestone: { type: "string" }, current: { type: "number" }, status: { type: "string", enum: ["active", "done", "dropped"] } }, required: ["ref"] },
+    run: async (a, i) => {
+      const g = a.goals().find((x) => x.id === s(i.ref) || x.title.toLowerCase().includes(s(i.ref).toLowerCase()));
+      const m = g && i.milestone_text ? g.milestones.find((x) => x.text.toLowerCase().includes(s(i.milestone_text).toLowerCase())) : undefined;
+      return { outcome: (await a.updateGoal(g?.id ?? s(i.ref), { toggleMilestone: m?.id, addMilestone: s(i.add_milestone) || undefined, current: i.current !== undefined ? Number(i.current) : undefined, status: (s(i.status) || undefined) as "done" | undefined })).outcome };
+    },
+  },
+  {
+    name: "journal_entry",
+    description: "Save today's journal: mood 1-5, optional energy 1-5, a win, gratitude, note. Only when Vadym shares these.",
+    input_schema: { type: "object", properties: { mood: { type: "number" }, energy: { type: "number" }, win: { type: "string" }, gratitude: { type: "string" }, note: { type: "string" } }, required: ["mood"] },
+    run: async (a, i) => ({ outcome: (await a.journal({ mood: Number(i.mood), energy: i.energy ? Number(i.energy) : undefined, win: i.win === undefined ? undefined : s(i.win), gratitude: i.gratitude === undefined ? undefined : s(i.gratitude), note: i.note === undefined ? undefined : s(i.note) })).result.outcome }),
+  },
+  {
+    name: "log_training",
+    description: "Log Vadym's own training: kind tennis|gym|run|mobility|match|other, minutes, RPE 1-10 (how hard).",
+    input_schema: { type: "object", properties: { kind: { type: "string" }, minutes: { type: "number" }, rpe: { type: "number" }, note: { type: "string" } }, required: ["minutes"] },
+    run: async (a, i) => ({ outcome: (await a.logTraining({ kind: (["tennis", "gym", "run", "mobility", "match", "other"].includes(s(i.kind)) ? s(i.kind) : "tennis") as "gym", minutes: Number(i.minutes), rpe: i.rpe ? Number(i.rpe) : undefined, note: s(i.note) })).result.outcome }),
+  },
+  {
+    name: "training_status",
+    description: "Training load: minutes and load per week (8 weeks), acute:chronic ratio and status, recent sessions.",
+    input_schema: { type: "object", properties: {} },
+    run: async (a) => a.training(),
+  },
+  {
+    name: "read_later",
+    description: "Save an article, video, book, paper, podcast or course to the read-later list.",
+    input_schema: { type: "object", properties: { title: { type: "string" }, url: { type: "string" }, kind: { type: "string" } }, required: ["title"] },
+    run: async (a, i) => ({ outcome: (await a.addReading({ title: s(i.title), url: s(i.url) || undefined, kind: (["article", "video", "book", "paper", "podcast", "course"].includes(s(i.kind)) ? s(i.kind) : undefined) as "book" | undefined })).result.outcome }),
+  },
+  {
+    name: "week_view",
+    description: "The next 7 days: events and tasks per day, and busy minutes per day.",
+    input_schema: { type: "object", properties: {} },
+    run: async (a) => (await a.week(7)).map((d) => ({ day: d.day, busyMin: d.busyMin, events: d.events.map((e) => `${fmtTime(a, e.start)} ${e.title}`), tasks: d.tasks.map((t) => `${t.title}${t.overdue ? " (overdue)" : ""} [${t.id}]`) })),
+  },
+  {
+    name: "move_task",
+    description: "Move a task to another day (sets its due day). day: 'tomorrow', 'fri', 'dec 18' or YYYY-MM-DD.",
+    input_schema: { type: "object", properties: { ref: { type: "string" }, day: { type: "string" } }, required: ["ref", "day"] },
+    run: async (a, i) => ({ outcome: (await a.moveTask(s(i.ref), s(i.day))).outcome }),
+  },
+  {
+    name: "insights",
+    description: "Trends: 12-week score heatmap, focus and tasks per day, habit consistency, best hour, training load, mood — with highlights.",
+    input_schema: { type: "object", properties: {} },
+    run: async (a) => {
+      const x = a.insights();
+      return { totals: x.totals, highlights: x.highlights, bestHour: x.bestHour, focusByDay: x.focusByDay, habits: x.habitGrid.map((h) => ({ name: h.name, rate: h.rate, streak: h.streak })) };
+    },
+  },
+  {
+    name: "search_everything",
+    description: "Search tasks, notes, projects, goals, applications, stocks, reading list, players and promises.",
+    input_schema: { type: "object", properties: { q: { type: "string" } }, required: ["q"] },
+    run: async (a, i) => a.search(s(i.q)),
+  },
+  {
     name: "remember",
     description: "Save a lasting fact about Vadym to his About me file (preferences, people, goals). Only when he asks you to remember something or states a durable fact.",
     input_schema: { type: "object", properties: { fact: { type: "string" } }, required: ["fact"] },
@@ -423,7 +539,7 @@ export async function runAgent(opts: {
         let out: unknown;
         try {
           out = tool ? await tool.run(a, (b.input ?? {}) as Record<string, unknown>) : { error: `unknown tool ${String(b.name)}` };
-          if (tool && !tool.name.startsWith("get_") && !["list_tasks", "list_events", "plan_day", "search_notes", "habits_status", "productivity_score", "weekly_review", "money_summary", "suggestions", "school_deadlines", "coaching_status", "stock_notes", "applications"].includes(tool.name)) {
+          if (tool && !tool.name.startsWith("get_") && !["list_tasks", "list_events", "plan_day", "search_notes", "habits_status", "productivity_score", "weekly_review", "money_summary", "suggestions", "school_deadlines", "coaching_status", "stock_notes", "applications", "goals_status", "training_status", "week_view", "insights", "search_everything", "task_details", "stock_detail", "money_depth", "recent_activity"].includes(tool.name)) {
             actions.push({ tool: tool.name, summary: JSON.stringify(b.input).slice(0, 160) });
           }
         } catch (e) {

@@ -147,8 +147,25 @@ export function fixtureSources(now: DateTime): Sources {
     place: "Hickory, North Carolina (sample)",
     unit: "F",
     asOf,
-    current: { temp: 47, code: 2, wind: 6 },
-    days: [0, 1, 2].map((i) => ({ day: day.plus({ days: i }).toISODate() as string, max: [54, 49, 58][i], min: [36, 33, 40][i], rainPct: [10, 60, 20][i], code: [2, 61, 1][i] })),
+    current: { temp: 47, code: 2, wind: 6, feels: 43, humidity: 58, gusts: 14 },
+    days: [0, 1, 2, 3, 4, 5, 6].map((i) => ({
+      day: day.plus({ days: i }).toISODate() as string, max: [54, 49, 58, 61, 55, 50, 52][i], min: [36, 33, 40, 44, 38, 31, 34][i], rainPct: [10, 60, 20, 5, 40, 70, 15][i], code: [2, 61, 1, 0, 3, 63, 2][i],
+      sunrise: `${day.plus({ days: i }).toISODate()}T07:2${i}`, sunset: `${day.plus({ days: i }).toISODate()}T17:1${i}`, uv: [3, 1, 4, 4, 2, 1, 3][i], rainIn: [0, 0.31, 0.02, 0, 0.12, 0.54, 0][i], windMax: [9, 14, 7, 6, 11, 16, 8][i],
+    })),
+    hours: Array.from({ length: 24 }, (_, k) => {
+      const t = now.startOf("hour").plus({ hours: k });
+      const hr = t.hour;
+      return { time: t.toFormat("yyyy-LL-dd'T'HH:mm"), temp: Math.round(40 + 12 * Math.sin(((hr - 9) / 24) * 2 * Math.PI)), code: hr >= 18 || hr < 3 ? 61 : hr < 12 ? 1 : 2, rainPct: hr >= 18 || hr < 3 ? 55 : 10, wind: 5 + (hr % 5) };
+    }),
+  };
+  /** Deterministic sample price path ending at today's sample price. */
+  const fakeHistory = (sym: string, n: number) => {
+    const end = quotes[sym]?.[0] ?? 100;
+    let seed = [...sym].reduce((a, c) => a + c.charCodeAt(0), 0);
+    const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280) - 0.5;
+    const pts: number[] = [end];
+    for (let i = 1; i < n; i++) pts.unshift(Math.round(pts[0] * (1 - rnd() * 0.035) * 100) / 100);
+    return pts.map((close, i) => ({ day: day.minus({ days: n - 1 - i }).toISODate() as string, close }));
   };
   return {
     weather: { status: () => fx("Weather", "weather"), forecast: async () => weather },
@@ -171,7 +188,12 @@ export function fixtureSources(now: DateTime): Sources {
       quotes: async (symbols) =>
         (symbols.length ? symbols : Object.keys(quotes))
           .filter((s) => quotes[s.toUpperCase()])
-          .map((s) => ({ symbol: s.toUpperCase(), price: quotes[s.toUpperCase()][0], changePct: quotes[s.toUpperCase()][1], asOf })),
+          .map((s) => {
+            const [price, changePct] = quotes[s.toUpperCase()];
+            const prevClose = Math.round((price / (1 + changePct / 100)) * 100) / 100;
+            return { symbol: s.toUpperCase(), price, changePct, asOf, name: `${s.toUpperCase()} (sample)`, currency: "USD", prevClose, dayHigh: Math.round(price * 1.008 * 100) / 100, dayLow: Math.round(price * 0.991 * 100) / 100, high52: Math.round(price * 1.21 * 100) / 100, low52: Math.round(price * 0.74 * 100) / 100, volume: 41_200_000, exchange: "Sample" };
+          }),
+      history: async (symbol: string, range: "1mo" | "3mo" | "6mo" | "1y") => ({ symbol: symbol.toUpperCase(), range, points: fakeHistory(symbol.toUpperCase(), { "1mo": 22, "3mo": 64, "6mo": 126, "1y": 252 }[range]), asOf }),
     },
   };
 }

@@ -1,5 +1,5 @@
 import type { Vault } from "../memory/vault";
-import type { MarketQuote, NewsItem, Preferences, Weather } from "../memory/schemas";
+import type { MarketQuote, NewsItem, Preferences, PriceHistory, Weather } from "../memory/schemas";
 import type { NewsSource, SourceStatus, TechSource, WeatherSource } from "./types";
 
 /**
@@ -52,20 +52,32 @@ export async function geocode(place: string, env: NodeJS.ProcessEnv = process.en
 }
 
 export function parseForecast(json: Record<string, unknown>, place: string, unit: "F" | "C", asOf: string): Weather {
-  const cur = json.current as { temperature_2m: number; weather_code: number; wind_speed_10m?: number };
-  const d = json.daily as { time: string[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max?: (number | null)[]; weather_code: number[] };
+  type N = (number | null)[] | undefined;
+  const cur = json.current as { time?: string; temperature_2m: number; weather_code: number; wind_speed_10m?: number; apparent_temperature?: number; relative_humidity_2m?: number; wind_gusts_10m?: number };
+  const d = json.daily as { time: string[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max?: N; weather_code: number[]; sunrise?: string[]; sunset?: string[]; uv_index_max?: N; precipitation_sum?: N; wind_speed_10m_max?: N };
+  const hr = json.hourly as { time: string[]; temperature_2m: number[]; weather_code: number[]; precipitation_probability?: N; wind_speed_10m?: N } | undefined;
+  const v = (a: N, i: number) => (a && a[i] !== null && a[i] !== undefined ? (a[i] as number) : undefined);
+  // Hourly times are local wall-clock ("2026-12-10T14:00"); keep the next 24 from the current hour.
+  const nowKey = (cur.time ?? "").slice(0, 13);
+  const start = hr ? Math.max(0, hr.time.findIndex((t) => t.slice(0, 13) >= nowKey)) : 0;
   return {
     place,
     unit,
     asOf,
-    current: { temp: cur.temperature_2m, code: cur.weather_code, wind: cur.wind_speed_10m },
+    current: { temp: cur.temperature_2m, code: cur.weather_code, wind: cur.wind_speed_10m, feels: cur.apparent_temperature, humidity: cur.relative_humidity_2m, gusts: cur.wind_gusts_10m },
     days: d.time.map((day, i) => ({
       day,
       max: d.temperature_2m_max[i],
       min: d.temperature_2m_min[i],
-      rainPct: d.precipitation_probability_max?.[i] ?? undefined,
+      rainPct: v(d.precipitation_probability_max, i),
       code: d.weather_code[i],
+      sunrise: d.sunrise?.[i],
+      sunset: d.sunset?.[i],
+      uv: v(d.uv_index_max, i),
+      rainIn: v(d.precipitation_sum, i),
+      windMax: v(d.wind_speed_10m_max, i),
     })),
+    hours: hr ? hr.time.slice(start, start + 24).map((time, k) => ({ time, temp: hr.temperature_2m[start + k], code: hr.weather_code[start + k], rainPct: v(hr.precipitation_probability, start + k), wind: v(hr.wind_speed_10m, start + k) })) : [],
   };
 }
 
@@ -80,15 +92,17 @@ export class OpenMeteoWeather implements WeatherSource {
   async forecast(): Promise<Weather | undefined> {
     const loc = this.prefs.location;
     if (!loc) return undefined;
-    const key = `weather-${loc.lat.toFixed(2)}_${loc.lon.toFixed(2)}`;
+    const key = `weather2-${loc.lat.toFixed(2)}_${loc.lon.toFixed(2)}`;
     const fresh = this.vault.readCache<Weather>(key, 30 * 60 * 1000);
     if (fresh) return fresh;
     if (this.env.JARVIS_OFFLINE === "1") return this.vault.readCache<Weather>(key, 7 * 864e5);
     const unit: "F" | "C" = /^America\/|^Pacific\/Honolulu/.test(this.prefs.timezone) ? "F" : "C";
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
-      `&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
-      `&timezone=auto&forecast_days=3${unit === "F" ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : ""}`;
+      `&current=temperature_2m,weather_code,wind_speed_10m,apparent_temperature,relative_humidity_2m,wind_gusts_10m` +
+      `&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max,precipitation_sum,wind_speed_10m_max` +
+      `&timezone=auto&forecast_days=7${unit === "F" ? "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch" : ""}`;
     try {
       const w = parseForecast(JSON.parse(await getText(url)), loc.name, unit, new Date().toISOString());
       this.vault.writeCache(key, w);
@@ -175,6 +189,9 @@ export class GoogleNewsRss implements NewsSource {
   async quotes(symbols: string[]): Promise<MarketQuote[]> {
     return yahooQuotes(this.vault, symbols, this.env);
   }
+  async history(symbol: string, range: "1mo" | "3mo" | "6mo" | "1y"): Promise<PriceHistory | undefined> {
+    return yahooHistory(this.vault, symbol, range, this.env);
+  }
 }
 
 // ------------------------------------------------------------------ markets (Yahoo Finance chart endpoint, keyless)
@@ -186,7 +203,39 @@ export function parseYahooChart(json: Record<string, unknown>): MarketQuote | un
   const prev = (meta.chartPreviousClose ?? meta.previousClose) as number | undefined;
   const pct = typeof meta.regularMarketChangePercent === "number" ? (meta.regularMarketChangePercent as number) : prev ? ((price - prev) / prev) * 100 : 0;
   const t = typeof meta.regularMarketTime === "number" ? new Date((meta.regularMarketTime as number) * 1000).toISOString() : new Date().toISOString();
-  return { symbol: String(meta.symbol), price: Math.round(price * 100) / 100, changePct: Math.round(pct * 100) / 100, asOf: t };
+  const num = (k: string) => (typeof meta[k] === "number" ? Math.round((meta[k] as number) * 100) / 100 : undefined);
+  const str = (k: string) => (typeof meta[k] === "string" ? (meta[k] as string) : undefined);
+  return {
+    symbol: String(meta.symbol), price: Math.round(price * 100) / 100, changePct: Math.round(pct * 100) / 100, asOf: t,
+    name: str("shortName") ?? str("longName"), currency: str("currency"), exchange: str("fullExchangeName") ?? str("exchangeName"),
+    dayHigh: num("regularMarketDayHigh"), dayLow: num("regularMarketDayLow"), high52: num("fiftyTwoWeekHigh"), low52: num("fiftyTwoWeekLow"),
+    volume: typeof meta.regularMarketVolume === "number" ? (meta.regularMarketVolume as number) : undefined, prevClose: prev !== undefined ? Math.round(prev * 100) / 100 : undefined,
+  };
+}
+
+/** Daily closes from the same chart endpoint (range=1mo|3mo|6mo|1y). */
+export function parseYahooHistory(json: Record<string, unknown>, range: string): PriceHistory | undefined {
+  const r = (json as { chart?: { result?: { meta?: { symbol?: string; exchangeTimezoneName?: string }; timestamp?: number[]; indicators?: { quote?: { close?: (number | null)[] }[] } }[] } }).chart?.result?.[0];
+  const ts = r?.timestamp ?? [];
+  const closes = r?.indicators?.quote?.[0]?.close ?? [];
+  if (!r?.meta?.symbol || !ts.length) return undefined;
+  const points = ts.map((t, i) => ({ day: new Date(t * 1000).toISOString().slice(0, 10), close: closes[i] })).filter((p): p is { day: string; close: number } => typeof p.close === "number").map((p) => ({ day: p.day, close: Math.round(p.close * 100) / 100 }));
+  return { symbol: r.meta.symbol, range, points, asOf: new Date().toISOString() };
+}
+
+export async function yahooHistory(vault: Vault, symbol: string, range: "1mo" | "3mo" | "6mo" | "1y", env: NodeJS.ProcessEnv): Promise<PriceHistory | undefined> {
+  const sym = symbol.toUpperCase();
+  const key = `hist-${range}-${sym.replace(/[^A-Z0-9]/g, "_")}`;
+  let h = vault.readCache<PriceHistory>(key, 6 * 3600 * 1000);
+  if (!h && env.JARVIS_OFFLINE !== "1") {
+    try {
+      h = parseYahooHistory(JSON.parse(await getText(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=1d`)), range);
+      if (h) vault.writeCache(key, h);
+    } catch {
+      /* last known below */
+    }
+  }
+  return h ?? vault.readCache<PriceHistory>(key, 30 * 864e5);
 }
 
 export async function yahooQuotes(vault: Vault, symbols: string[], env: NodeJS.ProcessEnv): Promise<MarketQuote[]> {
@@ -194,7 +243,7 @@ export async function yahooQuotes(vault: Vault, symbols: string[], env: NodeJS.P
   await Promise.all(
     symbols.slice(0, 12).map(async (raw) => {
       const sym = raw.toUpperCase();
-      const key = `quote-${sym.replace(/[^A-Z0-9]/g, "_")}`;
+      const key = `quote2-${sym.replace(/[^A-Z0-9]/g, "_")}`;
       let q = vault.readCache<MarketQuote>(key, 15 * 60 * 1000);
       if (!q && env.JARVIS_OFFLINE !== "1") {
         try {

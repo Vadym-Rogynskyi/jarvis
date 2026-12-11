@@ -24,7 +24,7 @@ import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveT
  * server never approves), so other websites can't change your data.
  */
 /** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
-export const API_VERSION = 6;
+export const API_VERSION = 8;
 
 export interface ServerOptions {
   vaultRoot: string;
@@ -129,6 +129,14 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
       digest: a.latestDigest()?.day,
       applications: vault.list("applications").sort((x, y) => (x.deadline ?? "9999").localeCompare(y.deadline ?? "9999")),
       undo: vault.lastUndoLabel(),
+      goals: a.goals(),
+      moneyDepth: a.moneyDepth(),
+      taskStats: a.taskStats(),
+      time: a.timeProgress(),
+      journal: a.journalSummary(),
+      training: a.training(),
+      reading: a.reading(),
+      week: await a.week(7).catch(() => []),
       backup: { last: a.lastBackup(), dir: a.backupDir() },
       notify: { ...a.prefs.notify, canEmail: notifier.canEmail() },
       phone: { enabled: a.prefs.phone.enabled, port: a.prefs.phone.port, running: Boolean(phone) },
@@ -377,6 +385,66 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
       return reply(await a.updateApplication(parts[1], { status, notes: typeof body.notes === "string" ? str("notes") : undefined, deadline: str("deadline") || undefined }), status ? `Moved to ${status}` : "Updated");
     }
     if (method === "POST" && parts[0] === "applications" && parts[1] && parts[2] === "remove") return reply(await a.removeApplication(parts[1]), "Removed");
+
+    // ----- v8 details
+    if (method === "GET" && parts[0] === "item" && parts[1] && parts[2]) return a.itemDetail(parts[1], decodeURIComponent(parts[2]));
+    if (method === "GET" && parts[0] === "stock" && parts[1]) {
+      const range = ["1mo", "3mo", "6mo", "1y"].includes(str("range")) ? (str("range") as "1mo") : "1mo";
+      return a.stockDetail(decodeURIComponent(parts[1]), range);
+    }
+    if (route === "GET /activity") return a.activity({ group: str("group") || undefined, q: str("q") || undefined, limit: Number(body.limit) || 200 });
+    if (route === "GET /month") {
+      const m = str("m");
+      if (m && !/^\d{4}-\d{2}$/.test(m)) throw new HttpError(400, "month is yyyy-mm");
+      return a.month(m || undefined);
+    }
+    if (method === "POST" && parts[0] === "tasks" && parts[1] && parts[2] === "update") {
+      const pr = ["low", "normal", "high", "urgent"].includes(str("priority")) ? (str("priority") as "high") : undefined;
+      return reply(await a.updateTask(parts[1], {
+        title: str("title") || undefined, notes: typeof body.notes === "string" ? body.notes : undefined, priority: pr,
+        estimateMin: body.estimateMin === null || body.estimateMin === "" ? null : body.estimateMin !== undefined ? Number(body.estimateMin) : undefined,
+        tags: Array.isArray(body.tags) ? (body.tags as unknown[]).map(String) : undefined,
+        addSubtask: str("addSubtask") || undefined, toggleSubtask: str("toggleSubtask") || undefined, removeSubtask: str("removeSubtask") || undefined,
+        dueTime: body.dueTime === null ? null : str("dueTime") || undefined,
+      }), "Saved");
+    }
+
+    // ----- goals, journal, training, reading, week, insights, search
+    if (route === "GET /insights") return a.insights();
+    if (route === "GET /search") return a.search(str("q"));
+    if (route === "POST /search") return a.search(str("q"));
+    if (route === "POST /goals") {
+      if (!str("title")) throw new HttpError(400, "A goal needs a title.");
+      const milestones = Array.isArray(body.milestones) ? (body.milestones as unknown[]).map(String) : str("milestones").split(/\n|;/);
+      const target = Number(body.metricTarget);
+      const { goal, result } = await a.addGoal({ title: str("title"), why: str("why"), area: str("area"), target: str("target") || undefined, milestones, metric: target > 0 ? { target, current: Number(body.metricCurrent) || 0, unit: str("unit") } : undefined, project: str("project") || undefined, habit: str("habit") || undefined });
+      return reply(result, `Goal set: ${goal.title} 🎯`);
+    }
+    if (method === "POST" && parts[0] === "goals" && parts[1] && parts[2] === "update") {
+      const status = ["active", "done", "dropped"].includes(str("status")) ? (str("status") as "done") : undefined;
+      return reply(await a.updateGoal(parts[1], { toggleMilestone: str("toggle") || undefined, addMilestone: str("milestone") || undefined, current: body.current !== undefined && body.current !== "" ? Number(body.current) : undefined, status }), status === "done" ? "Goal achieved! 🎉" : "Goal updated");
+    }
+    if (method === "POST" && parts[0] === "goals" && parts[1] && parts[2] === "remove") return reply(await a.removeGoal(parts[1]), "Goal removed");
+    if (route === "POST /journal") {
+      if (![1, 2, 3, 4, 5].includes(Number(body.mood))) throw new HttpError(400, "Mood is 1 to 5.");
+      const { entry, result } = await a.journal({ mood: Number(body.mood), energy: body.energy ? Number(body.energy) : undefined, win: typeof body.win === "string" ? body.win : undefined, gratitude: typeof body.gratitude === "string" ? body.gratitude : undefined, note: typeof body.note === "string" ? body.note : undefined });
+      return reply(result, `Journal saved · mood ${entry.mood}/5 📓`);
+    }
+    if (route === "POST /training") {
+      if (!(Number(body.minutes) > 0)) throw new HttpError(400, "How many minutes?");
+      const kinds = ["tennis", "gym", "run", "mobility", "match", "other"];
+      const { session, result } = await a.logTraining({ kind: kinds.includes(str("kind")) ? (str("kind") as "gym") : "tennis", minutes: Number(body.minutes), rpe: body.rpe ? Number(body.rpe) : undefined, note: str("note") });
+      return reply(result, `Logged ${session.kind} ${session.minutes} min 💪`);
+    }
+    if (method === "POST" && parts[0] === "training" && parts[1] && parts[2] === "remove") return reply(await a.removeTraining(parts[1]), "Removed");
+    if (route === "POST /reading") {
+      const kinds = ["article", "video", "book", "paper", "podcast", "course"];
+      const { item, result } = await a.addReading({ title: str("title"), url: str("url") || undefined, kind: kinds.includes(str("kind")) ? (str("kind") as "book") : undefined });
+      return reply(result, `Saved for later: ${item.title}`);
+    }
+    if (method === "POST" && parts[0] === "reading" && parts[1] && parts[2] === "done") return reply(await a.markRead(parts[1], body.done !== false), body.done === false ? "Back in the queue" : "Finished 📚");
+    if (method === "POST" && parts[0] === "reading" && parts[1] && parts[2] === "remove") return reply(await a.removeReading(parts[1]), "Removed");
+    if (method === "POST" && parts[0] === "tasks" && parts[1] && parts[2] === "move") return reply(await a.moveTask(parts[1], str("day")), `Moved to ${str("day")}`);
 
     // ----- school
     if (route === "GET /school") return { configured: a.canvasConfigured(), items: await a.school(Number(body.days) || 14) };

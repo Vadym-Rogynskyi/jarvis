@@ -19,7 +19,9 @@ export interface Suggestion {
     | { type: "ask"; agent: string; prompt: string }
     | { type: "capture"; text: string }
     | { type: "review" }
-    | { type: "wrap" };
+    | { type: "wrap" }
+    | { type: "journal" }
+    | { type: "tab"; tab: string };
 }
 
 export interface SuggestInput {
@@ -36,6 +38,9 @@ export interface SuggestInput {
   applications: Application[];
   school: CalendarEvent[];
   existingTaskTitles: string[];
+  journaledToday?: boolean;
+  trainingStatus?: string;
+  goalsBehind?: { title: string; pct: number }[];
 }
 
 const fmtDur = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}` : `${min}m`);
@@ -125,6 +130,11 @@ export function suggest(i: SuggestInput, max = 4): Suggestion[] {
   if (now.weekday === 7 && now.hour >= 17) out.push({ id: "review", icon: "📊", title: "Review your week", detail: "wins, slips and next week in 2 minutes", priority: 65, action: { type: "review" } });
   const [wh] = i.prefs.notify.wrapTime.split(":").map(Number);
   if (now.hour >= wh) out.push({ id: "wrap", icon: "🌙", title: "Wrap up your day", detail: "see what you did and move leftovers to tomorrow", priority: 72, action: { type: "wrap" } });
+
+  // 11. Evening journal, training load, goals falling behind.
+  if (i.journaledToday === false && now.hour >= 19) out.push({ id: "journal", icon: "📓", title: "How was today? 30-second journal", detail: "mood, one win, one thing you're grateful for", priority: 58, action: { type: "journal" } });
+  if (i.trainingStatus === "high") out.push({ id: "load", icon: "🧊", title: "Training load is spiking — make today lighter", detail: "this week is >1.5× your 4-week average", priority: 62 });
+  for (const g of (i.goalsBehind ?? []).slice(0, 1)) out.push({ id: `goal-${g.title}`, icon: "🎯", title: `"${g.title}" is behind schedule (${g.pct}%)`, detail: "pick one milestone to move forward today", priority: 52, action: { type: "tab", tab: "life" } });
 
   return out.sort((a, b) => b.priority - a.priority).slice(0, max);
 }

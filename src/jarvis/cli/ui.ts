@@ -49,6 +49,7 @@ const VALUE_FLAGS = new Set([
   "vault", "now", "date", "name", "timezone", "project", "area", "deadline", "on", "at", "for", "where",
   "limit", "to", "subject", "body", "status", "port", "days", "budget", "agent", "apply",
   "minutes", "players", "focus", "target", "stance", "thesis", "role", "link", "level", "goals", "notes",
+  "mood", "energy", "win", "gratitude", "rpe", "kind", "why", "area", "milestones", "url", "unit", "current",
 ]);
 
 const GREEDY = new Set(["on", "deadline", "date", "days"]);
