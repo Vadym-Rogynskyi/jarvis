@@ -120,7 +120,20 @@ export const PreferencesSchema = z.object({
   watchlist: z
     .object({ tickers: z.array(z.string()).default([]), topics: z.array(z.string()).default([]) })
     .default({ tickers: [], topics: [] }),
-  notify: z.object({ email: z.string().email().optional() }).default({}),
+  notify: z
+    .object({
+      email: z.string().email().optional(),
+      /** Send the morning briefing to `email` at 7:00. */
+      morningEmail: z.boolean().default(false),
+      /** Windows notifications from the background Jarvis. */
+      toasts: z.boolean().default(true),
+      morningTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("07:00"),
+      wrapTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("21:00"),
+    })
+    .default({ morningEmail: false, toasts: true, morningTime: "07:00", wrapTime: "21:00" }),
+  /** Phone access over Wi-Fi, protected by a secret key. */
+  phone: z.object({ enabled: z.boolean().default(false), key: z.string().optional(), port: z.number().int().default(4778) }).default({ enabled: false, port: 4778 }),
+  theme: z.enum(["auto", "dark", "light"]).default("auto"),
   /** Where you are, for weather. Set with `jarvis location "Hickory, NC"`. */
   location: z.object({ name: z.string(), lat: z.number(), lon: z.number() }).optional(),
   money: z
@@ -186,6 +199,50 @@ export const WeatherSchema = z.object({
   asOf: ts,
 });
 export type Weather = z.infer<typeof WeatherSchema>;
+
+/** Tennis coaching: a player you coach. */
+export const PlayerSchema = z.object({
+  ...base,
+  name: z.string().min(1),
+  level: z.string().default(""),
+  goals: z.string().default(""),
+  notes: z.string().default(""),
+  archived: z.boolean().default(false),
+});
+export type Player = z.infer<typeof PlayerSchema>;
+
+/** Tennis coaching: one practice / lesson you ran. */
+export const CoachSessionSchema = z.object({
+  ...base,
+  day,
+  minutes: z.number().int().positive().max(600).default(90),
+  focus: z.string().default(""),
+  players: z.array(z.string()).default([]),
+  notes: z.string().default(""),
+});
+export type CoachSession = z.infer<typeof CoachSessionSchema>;
+
+/** Investment Club: a stock you follow, with your thesis. */
+export const StockNoteSchema = z.object({
+  ...base,
+  symbol: z.string().min(1),
+  thesis: z.string().default(""),
+  stance: z.enum(["watch", "bull", "bear", "hold"]).default("watch"),
+  target: z.number().positive().optional(),
+});
+export type StockNote = z.infer<typeof StockNoteSchema>;
+
+/** Career: a job / internship application. */
+export const ApplicationSchema = z.object({
+  ...base,
+  company: z.string().min(1),
+  role: z.string().default(""),
+  status: z.enum(["idea", "applied", "interview", "offer", "rejected"]).default("idea"),
+  deadline: day.optional(),
+  link: z.string().optional(),
+  notes: z.string().default(""),
+});
+export type Application = z.infer<typeof ApplicationSchema>;
 
 export const CalendarEventSchema = z.object({
   id: z.string(),

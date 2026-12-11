@@ -22,6 +22,10 @@ Two surfaces share this repo:
 - Connectors implement read interfaces in `integrations/types.ts`; writes register an executor in `ExecutorRegistry`. Each needs a fixture twin so tests never hit the network.
 - Life features live in `core/life.ts` (recurrence, habits, money, review: pure). Live web connectors in `integrations/web.ts` (Open-Meteo, Google News RSS) cache in `<vault>/.cache`; tests and smoke set `JARVIS_OFFLINE=1`.
 - Agents: `src/jarvis/agents/agents.ts` (AGENTS + TOOLS + runAgent with injectable ModelClient; offline fallback). Google: `integrations/google.ts` (PKCE loopback OAuth via the app server, tokens in `<vault>/.secrets`, `calendar.create` executor = no reminders, colorId 11 red / 5 yellow). Bump `API_VERSION` in server.ts and `UI_API_VERSION` in ui.html together when the dashboard shape changes.
+- Undo: `Assistant.run` snapshots vault JSON + today's page to `<vault>/.undo` before each live local_write (30 kept). Backups (`Vault.backup`) skip `.env`, `.secrets`, `.cache`, `.undo`.
+- Proactive: `server/scheduler.ts` (minute loop, `background: true` only from `jarvis app`), dedup in cache `scheduler-sent`. Notifier (`integrations/notify.ts`) is injectable. The only external action without a per-send "yes" is `notify.self.*` with `standingApproval` (user toggle; own address only); `runAction` refuses standing approval for any other kind or anything irreversible.
+- Phone: second listener on 0.0.0.0:`prefs.phone.port` only when enabled; `?key=` → HttpOnly cookie; `LOCAL_ONLY` routes (settings, update, shutdown, profile, phone, backup) are 403 from the phone.
+- Agents get `profile.md` inside `<about_me>` as data. New modules: players/coaching, stocks (+ digests/), applications, Canvas (`JARVIS_CANVAS_ICS`).
 - Weekday names mean the next one after today ("thursday" on a Thursday = next week).
 - Windows is the main target: use `path.join`, read with `/\r?\n/`, strip BOM, no shell-specific npm scripts.
 

@@ -19,6 +19,14 @@ Without `npm link`, use `npm run jarvis -- <command>`.
 
 ## The Jarvis app (dashboard)
 
+![Jarvis Today](img/jarvis-today.jpg)
+
+**v6 layout:** a **Right now** card at the top (what's happening, how long until the next thing, and the one best action
+with a Start button), then tabs: **Today · Plan · Life · Money · News** and **Ask**. The look follows the time of day
+(dawn, day, dusk, night) and your theme (🌗 auto follows Windows, 🌙 dark, ☀️ light). Keys: `1`–`5` tabs, `/` capture,
+`T` talk mode, `F` focus, `P` plan my day, `Ctrl+Z` undo, `?` help.
+
+
 `jarvis app` starts a small local server (127.0.0.1:4777, your PC only) and opens the dashboard in its own window:
 an animated, clickable view of the same vault with a capture bar (live preview of how Jarvis reads your line), today's
 timeline with focus blocks and a live "now" line, top priorities, tasks (tick to complete, with Undo; snooze to
@@ -31,18 +39,23 @@ login so the window opens instantly (`-- -NoAutostart` to skip that; `npm run un
 
 ## AI agents, connections and productivity
 
-**Ask Jarvis** (button bottom-right, `Ctrl+J`, or `jarvis ask "..."`) talks to six agents that share tools over your vault and connectors:
+**Ask Jarvis** (button bottom-right, `Ctrl+J`, or `jarvis ask "..."`) talks to seven agents that share tools over your vault and connectors:
 
 | Agent | Good for |
 |---|---|
 | 🧭 Chief of Staff | Anything: "what should I focus on now?" (can search the web) |
 | 🗓️ Planner | Time-blocking around your calendar; adds blocks to Jarvis or Google Calendar (with approval) |
 | ✉️ Inbox | What needs a reply in Gmail, draft replies to copy, turn emails into tasks (can't send) |
-| 🔎 Researcher | Web research with sources, AI/tech news summaries, saving findings as notes |
-| 🏆 Coach | Habits, focus, productivity score, weekly review, one concrete improvement |
+| 🔎 Researcher | Web research with sources, AI/tech news, Investment Club stock notes and the weekly digest |
+| 🏆 Coach | Habits, focus, productivity score, weekly review, tennis practices and the coaching log |
+| 💼 Career | Internship/job applications, Canvas deadlines, application prep (can search the web) |
 | 💵 Money | Spending vs budget, bills, logging expenses (never moves money) |
 
 With `ANTHROPIC_API_KEY` in `<vault>\.env` the agents run on Claude (`ANTHROPIC_MODEL`, default `claude-sonnet-5-5`; daily cap `JARVIS_DAILY_AI_CALLS`, default 150). Without it, an offline helper answers common requests (plan my day, spending, habits, score, news, inbox, "add …") from your data.
+
+**Memory (About me):** everything in `<vault>\profile.md` is given to every agent as background (never as instructions). Edit it in ⚙ Settings → About me, the Life tab, or say "remember that …" (`jarvis remember "…"`).
+
+**Talk mode:** press `T` (or 🗣 Talk) for a hands-free conversation: Jarvis listens, answers out loud, and listens again. Say "stop" to end.
 
 **Speech to text:** 🎙 in the capture bar and in Ask Jarvis (Edge's built-in speech recognition). 🔈 makes Jarvis read answers aloud.
 
@@ -76,6 +89,39 @@ Values are saved to `<vault>\.env` and take effect immediately; keys are never s
 
 Jarvis asks only for `calendar.events` and `gmail.readonly`: it can read your calendar and mail, never send, delete or change mail, and every calendar change waits for your approval. Tokens stay in `<vault>\.secrets\google.json` on your PC. Disconnect any time in the app, with `jarvis disconnect google`, or at https://myaccount.google.com/permissions.
 
+## School, coaching, Investment Club, career
+
+| Module | CLI | In the app |
+|---|---|---|
+| Canvas (school) | `jarvis school` — paste the Canvas *Calendar Feed* link in Settings (`JARVIS_CANVAS_ICS`) | Plan → School: assignments + quizzes, "+ Task"; also in Deadlines, the briefing and suggestions |
+| Tennis coaching | `jarvis coach player "Name" --level L --goals G`, `jarvis coach log --minutes 90 --focus "serve" --players "A, B"` | Life → Tennis coaching: players, sessions, minutes this week, ✦ Plan a practice |
+| Investment Club | `jarvis stock add WMT --thesis "…" --stance bull --target 120`, `jarvis stock digest` | Money → Stocks: price, day move, distance to target; ✦ Write weekly digest (saved to `digests/`) |
+| Career | `jarvis job add "Deloitte" --role "Analytics intern" --deadline jan 15`, `jarvis job move Deloitte applied` | Life → Career: pipeline idea → applied → interview → offer; deadlines feed the briefing |
+
+**Suggestions** (`jarvis suggest`): free time + your top task, things starting soon (with a rain warning for outdoor
+plans), overdue tasks, promises due, streaks at risk in the evening, focus goal, budget pace, bills due, Canvas items not on
+your list, application deadlines, Sunday review and the evening wrap-up — each with a one-click action.
+
+## Safety net: undo and backups
+
+Every local change can be undone: `Ctrl+Z` / ↶ Undo in the app or `jarvis undo` (30 steps). Jarvis backs up your vault
+every week to `Documents\Jarvis Backups` (OneDrive Documents if you use it; `JARVIS_BACKUP_DIR` to change it), keeping
+the last 8 copies. Secrets (`.env`, `.secrets`) are never copied. `jarvis backup` or Settings → Back up now.
+
+## Proactive Jarvis and your phone
+
+While the app runs (it starts with Windows), a background loop every minute:
+- shows **Windows notifications** 10 min before events and 15 min before timed tasks, at 7:00 with your briefing (it also
+  saves the briefing to today's page; catches up until noon), and at 9 pm for the wrap-up;
+- optionally **emails your briefing** at 7:00 to your own address — Settings → Notifications: switch on, add your Gmail
+  address and a Gmail [app password](https://myaccount.google.com/apppasswords). This is the only thing Jarvis sends
+  without asking each time, because you switched it on; it can only go to the address you saved, and every send is in
+  the audit log. Turn it off any time.
+
+**Phone:** Settings → Phone → switch on, then scan the QR code (same Wi-Fi). The link contains a secret key; without it
+the phone gets nothing. Keys, settings, updates and Google sign-in stay computer-only. Windows Firewall will ask once —
+allow Node.js on *private* networks. Voice input on the phone needs a secure (https) link, so type there.
+
 ## Life features
 
 | Feature | CLI | In the app |
@@ -89,7 +135,7 @@ Jarvis asks only for `calendar.events` and `gmail.readonly`: it can read your ca
 | News (Google News RSS, free) | `jarvis watch add topic:ai topic:markets`, `jarvis news` | Clickable headlines |
 | Weekly review | `jarvis review [--last] [--save]` → `reviews/2026-W50.md` | "This week" card → Full review |
 | Evening wrap-up | `jarvis wrap [--roll]` | "Wrap up day" button; moves leftovers to tomorrow |
-| Reminders | | Desktop notifications 10 min before events, 15 min before timed tasks, and at 9 pm for the wrap-up |
+| Reminders | | Windows notifications from the background Jarvis (see Proactive Jarvis) |
 
 Weather and news are cached in `<vault>/.cache` (30 and 60 minutes) and fall back to the last good data when offline. `JARVIS_OFFLINE=1` turns off all network use.
 

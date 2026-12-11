@@ -41,6 +41,8 @@ export interface BriefingInput {
   countdowns?: Countdown[];
   focusYesterdayMin?: number;
   tech?: NewsItem[];
+  /** Extra dated items: Canvas assignments, application deadlines. */
+  extraDeadlines?: { day: string; text: string; meta?: string }[];
 }
 
 export type Tone = "warn" | "ok" | "muted" | "plain";
@@ -180,6 +182,11 @@ export function composeBriefing(input: BriefingInput): Briefing {
     if (p.status === "active" && p.deadline && within(p.deadline)) {
       dated.push({ day: p.deadline, line: { text: `${relativeDay(p.deadline, date)}  ${p.name} (project deadline)`, tone: p.deadline < date ? "warn" : "plain", ref: p.slug } });
     }
+  }
+  const titles = dated.map((d) => d.line.text.toLowerCase());
+  for (const x of input.extraDeadlines ?? []) {
+    if (!within(x.day) || titles.some((t) => t.includes(x.text.toLowerCase().slice(0, 18)))) continue;
+    dated.push({ day: x.day, line: { text: `${relativeDay(x.day, date)}  ${x.text}`, meta: x.meta, tone: x.day < date ? "warn" : "plain" } });
   }
   dated.sort((a, b) => a.day.localeCompare(b.day));
   add("deadlines", dated.map((d) => d.line), "Nothing due soon.");

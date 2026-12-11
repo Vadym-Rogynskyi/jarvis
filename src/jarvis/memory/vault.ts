@@ -12,6 +12,10 @@ import {
   ExpenseSchema,
   FocusSessionSchema,
   HabitSchema,
+  PlayerSchema,
+  CoachSessionSchema,
+  StockNoteSchema,
+  ApplicationSchema,
   PHASE1_SECTIONS,
   PHASE2_SECTIONS,
   DEFAULT_SECTIONS,
@@ -75,6 +79,10 @@ export const FILES = {
   habits: "habits.json",
   expenses: "expenses.json",
   countdowns: "countdowns.json",
+  players: "players.json",
+  sessions: "coaching.json",
+  stocks: "stocks.json",
+  applications: "applications.json",
   focus: "focus.jsonl",
   cacheDir: ".cache",
   reviewsDir: "reviews",
@@ -94,6 +102,10 @@ export const COLLECTIONS = {
   habits: HabitSchema,
   expenses: ExpenseSchema,
   countdowns: CountdownSchema,
+  players: PlayerSchema,
+  sessions: CoachSessionSchema,
+  stocks: StockNoteSchema,
+  applications: ApplicationSchema,
 } as const;
 export type CollectionName = keyof typeof COLLECTIONS;
 export type CollectionItem<N extends CollectionName> = z.infer<(typeof COLLECTIONS)[N]>;
@@ -147,7 +159,7 @@ export class Vault {
     make(FILES.captures, "");
     make(FILES.audit, "");
     make(FILES.focus, "");
-    make(".gitignore", "*.tmp\n.cache/\n.secrets/\n.env\n");
+    make(".gitignore", "*.tmp\n.cache/\n.secrets/\n.undo/\n.env\n");
     return created;
   }
 
@@ -256,6 +268,75 @@ export class Vault {
   captures(): Capture[] {
     return this.readJsonl(FILES.captures, CaptureSchema);
   }
+  // ---------- undo (snapshots of small vault files before each local change) ----------
+
+  private undoFiles(): string[] {
+    const files = [FILES.preferences, ...Object.keys(COLLECTIONS).map((n) => FILES[n as CollectionName])];
+    return files;
+  }
+
+  /** Copy the editable JSON files (and today's page) so the next change can be undone. */
+  snapshot(label: string, dailyFile?: string): string {
+    const id = `${Date.now()}`;
+    const dir = this.file(path.join(".undo", id));
+    fs.mkdirSync(dir, { recursive: true });
+    const files = [...this.undoFiles(), ...(dailyFile ? [dailyFile] : [])];
+    const manifest: Record<string, boolean> = {};
+    for (const rel of files) {
+      const src = this.file(rel);
+      const exists = fs.existsSync(src);
+      manifest[rel] = exists;
+      if (exists) {
+        fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+        fs.copyFileSync(src, path.join(dir, rel));
+      }
+    }
+    fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ label, files: manifest }));
+    // Keep the last 30 snapshots.
+    const all = fs.readdirSync(this.file(".undo")).sort();
+    for (const old of all.slice(0, Math.max(0, all.length - 30))) fs.rmSync(this.file(path.join(".undo", old)), { recursive: true, force: true });
+    return id;
+  }
+
+  /** Restore the most recent snapshot. Returns its label, or undefined when there is nothing to undo. */
+  undoLast(): string | undefined {
+    const root = this.file(".undo");
+    if (!fs.existsSync(root)) return undefined;
+    const last = fs.readdirSync(root).sort().pop();
+    if (!last) return undefined;
+    const dir = path.join(root, last);
+    const m = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")) as { label: string; files: Record<string, boolean> };
+    for (const [rel, existed] of Object.entries(m.files)) {
+      if (existed) atomicWrite(this.file(rel), fs.readFileSync(path.join(dir, rel), "utf8"));
+      else fs.rmSync(this.file(rel), { force: true });
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+    return m.label;
+  }
+
+  lastUndoLabel(): string | undefined {
+    const root = this.file(".undo");
+    if (!fs.existsSync(root)) return undefined;
+    const last = fs.readdirSync(root).sort().pop();
+    if (!last) return undefined;
+    try {
+      return (JSON.parse(fs.readFileSync(path.join(root, last, "manifest.json"), "utf8")) as { label: string }).label;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Copy the vault (minus caches, secrets and undo history) to a dated backup folder; keep the newest `keep`. */
+  backup(destRoot: string, stamp: string, keep = 8): string {
+    const dest = path.join(destRoot, `Jarvis-${stamp}`);
+    const skip = new Set([".cache", ".secrets", ".undo", ".env"]);
+    fs.mkdirSync(destRoot, { recursive: true });
+    fs.cpSync(this.root, dest, { recursive: true, filter: (src) => !skip.has(path.relative(this.root, src).split(path.sep)[0]) || path.relative(this.root, src) === "" });
+    const all = fs.readdirSync(destRoot).filter((n) => n.startsWith("Jarvis-")).sort();
+    for (const old of all.slice(0, Math.max(0, all.length - keep))) fs.rmSync(path.join(destRoot, old), { recursive: true, force: true });
+    return dest;
+  }
+
   appendFocus(f: FocusSession): void {
     this.appendJsonl(FILES.focus, FocusSessionSchema.parse(f));
   }

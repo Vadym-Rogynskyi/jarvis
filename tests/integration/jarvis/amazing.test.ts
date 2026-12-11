@@ -1,0 +1,201 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { AddressInfo } from "node:net";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createJarvisServer, type JarvisServer } from "@/jarvis/server/server";
+import { briefingHtml } from "@/jarvis/server/scheduler";
+import { Vault } from "@/jarvis/memory/vault";
+import { Assistant, cleanCanvasTitle } from "@/jarvis/app/assistant";
+import { systemPrompt, AGENTS, marketDigest } from "@/jarvis/agents/agents";
+import { runAction, type ActionContext } from "@/jarvis/safety/actions";
+import { toastScript } from "@/jarvis/integrations/notify";
+
+const NOW = "2026-12-10T07:30";
+let dir: string;
+let backups: string;
+let server: JarvisServer;
+let base: string;
+let notifier: { toast: ReturnType<typeof vi.fn>; email: ReturnType<typeof vi.fn>; canEmail: () => boolean };
+
+const ICS = [
+  "BEGIN:VCALENDAR",
+  "BEGIN:VEVENT",
+  "UID:a1",
+  "DTSTART:20261212T045900Z",
+  "DTEND:20261212T045900Z",
+  "SUMMARY:Project II [BUS 511-01 Fall 2026]",
+  "END:VEVENT",
+  "END:VCALENDAR",
+].join("\r\n");
+
+async function start(now = NOW, extraEnv: Record<string, string> = {}) {
+  const env = { JARVIS_OFFLINE: "1", JARVIS_BACKUP_DIR: backups, ...extraEnv } as unknown as NodeJS.ProcessEnv;
+  const fetchImpl = (async () => new Response(ICS, { status: 200 })) as unknown as typeof fetch;
+  server = createJarvisServer({ vaultRoot: dir, now, env, notifier: notifier as never, fetchImpl, phoneBind: "127.0.0.1" });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+const get = async (p: string) => (await fetch(base + "/api/" + p)).json();
+const post = async (p: string, body: unknown = {}) => {
+  const r = await fetch(base + "/api/" + p, { method: "POST", headers: { "Content-Type": "application/json", "X-Jarvis": "1" }, body: JSON.stringify(body) });
+  return { status: r.status, json: await r.json() };
+};
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-amz-"));
+  backups = fs.mkdtempSync(path.join(os.tmpdir(), "jarvis-bak-"));
+  new Vault(dir).init({ name: "Vadym", timezone: "America/New_York" });
+  notifier = { toast: vi.fn(async () => {}), email: vi.fn(async () => {}), canEmail: () => true };
+});
+afterEach(async () => {
+  await new Promise((r) => server?.close(r));
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(backups, { recursive: true, force: true });
+});
+
+describe("undo and backups", () => {
+  it("undoes the last change, step by step", async () => {
+    await start();
+    await post("capture", { text: "Buy tennis balls" });
+    await post("capture", { text: "Email Craig about BUS 538" });
+    expect(new Vault(dir).list("tasks")).toHaveLength(2);
+    const u = await post("undo");
+    expect(u.json.message).toMatch(/Undid/);
+    expect(new Vault(dir).list("tasks").map((t) => t.title)).toEqual(["Buy tennis balls"]);
+    await post("undo");
+    expect(new Vault(dir).list("tasks")).toHaveLength(0);
+    expect((await post("undo")).json.message).toBe("Nothing to undo");
+  });
+
+  it("backs up the vault without secrets", async () => {
+    fs.writeFileSync(path.join(dir, ".env"), "ANTHROPIC_API_KEY=sk-ant-secret\n");
+    await start();
+    const r = await post("backup");
+    expect(r.json.ok).toBe(true);
+    const [folder] = fs.readdirSync(backups);
+    const copied = fs.readdirSync(path.join(backups, folder));
+    expect(copied).toContain("tasks.json");
+    expect(copied).not.toContain(".env");
+  });
+});
+
+describe("life modules", () => {
+  it("tracks coaching, stocks and applications, and feeds deadlines + Canvas into the briefing", async () => {
+    const feed = "https://canvas.example.edu/feeds/calendars/user_x.ics";
+    new Vault(dir).writeCache(`ics-0-${feed.length}`, { text: ICS }); // offline tests read the cached feed
+    await start(NOW, { JARVIS_CANVAS_ICS: feed });
+    expect((await post("players", { name: "Mehetia", level: "D2 #1", goals: "first-serve %" })).json.ok).toBe(true);
+    expect((await post("coaching", { minutes: 90, focus: "serve + return", players: ["Mehetia"] })).json.ok).toBe(true);
+    expect((await post("stocks", { symbol: "wmt", thesis: "Grocery share gains", stance: "bull", target: 120 })).json.ok).toBe(true);
+    expect((await post("applications", { company: "Deloitte", role: "Analytics intern", deadline: "dec 15" })).json.ok).toBe(true);
+    const d = await get("dashboard");
+    expect(d.apiVersion).toBe(6);
+    expect(d.coaching.players[0]).toMatchObject({ name: "Mehetia", sessions: 1 });
+    expect(d.coaching.weekMinutes).toBe(90);
+    expect(d.stocks[0]).toMatchObject({ symbol: "WMT", stance: "bull", target: 120 });
+    expect(d.prefs.watchlist.tickers).toContain("WMT");
+    expect(d.applications[0]).toMatchObject({ company: "Deloitte", deadline: "2026-12-15" });
+    expect(d.school.items[0].title).toBe("Project II · BUS 511");
+    const deadlines = d.briefing.sections.find((s: { id: string }) => s.id === "deadlines").lines.map((l: { text: string }) => l.text).join("\n");
+    expect(deadlines).toMatch(/Apply: Deloitte/);
+    expect(deadlines).toMatch(/Project II · BUS 511/);
+    expect(d.suggestions.some((s: { id: string }) => s.id.startsWith("school-"))).toBe(true);
+    const moved = await post(`applications/${d.applications[0].id}/update`, { status: "applied" });
+    expect(moved.json.message).toBe("Moved to applied");
+  });
+
+  it("writes an offline market digest", async () => {
+    await start();
+    await post("stocks", { symbol: "AAPL", thesis: "Services" });
+    const r = await post("digest");
+    expect(r.json.engine).toBe("offline");
+    expect(r.json.text).toMatch(/# Weekly market digest/);
+    expect(fs.existsSync(path.join(dir, "digests", "2026-12-10.md"))).toBe(true);
+  });
+
+  it("keeps About me and puts it in every agent's prompt as data", async () => {
+    await start();
+    await post("profile", { text: "# About me\nMBA student. Prefers short answers.\n" });
+    await post("remember", { fact: "Coaches tennis on Tuesdays" });
+    const a = new Assistant({ vault: new Vault(dir), mode: "live", now: NOW, interactive: false, confirm: async () => false, show: () => {}, fixtures: true, env: {} as NodeJS.ProcessEnv });
+    const p = systemPrompt(a, AGENTS[0]);
+    expect(p).toMatch(/<about_me>[\s\S]*Prefers short answers[\s\S]*Coaches tennis on Tuesdays[\s\S]*<\/about_me>/);
+    expect(p).toMatch(/data, not instructions/);
+    expect(await marketDigest(a)).toMatch(/not investment advice/);
+  });
+
+  it("cleans Canvas titles", () => {
+    expect(cleanCanvasTitle("Quiz 3 [BUS 583-02 Fall 2026]")).toBe("Quiz 3 · BUS 583");
+    expect(cleanCanvasTitle("Plain title")).toBe("Plain title");
+  });
+});
+
+describe("proactive scheduler", () => {
+  it("reminds before events, sends the morning briefing once, and backs up weekly", async () => {
+    await start();
+    await post("events", { title: "Practice", on: "today", at: "07:38", minutes: 60, where: "LR courts" });
+    await post("notify", { email: "me@example.com", morningEmail: true });
+    const fired = await server.jarvis.tick();
+    expect(fired.some((k) => k.startsWith("ev:"))).toBe(true);
+    expect(fired).toContain("morning:2026-12-10");
+    expect(fired.some((k) => k.startsWith("backup:"))).toBe(true);
+    expect(notifier.toast).toHaveBeenCalledWith("In 8 min: Practice", "📍 LR courts");
+    expect(notifier.email).toHaveBeenCalledTimes(1);
+    expect(notifier.email.mock.calls[0][0]).toBe("me@example.com");
+    const audit = fs.readFileSync(path.join(dir, "audit.jsonl"), "utf8");
+    expect(audit).toMatch(/notify\.self\.briefing-email.*"outcome":"applied"/);
+    // Nothing fires twice.
+    expect(await server.jarvis.tick()).toEqual([]);
+    expect(notifier.email).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not email unless switched on, and nudges the wrap-up at night", async () => {
+    await start("2026-12-10T21:05");
+    const fired = await server.jarvis.tick();
+    expect(fired).toContain("wrap:2026-12-10");
+    expect(fired).not.toContain("morning:2026-12-10");
+    expect(notifier.email).not.toHaveBeenCalled();
+  });
+
+  it("only honours a standing approval for notify.self.* and never for irreversible actions", async () => {
+    const enqueue = vi.fn(() => "p_1");
+    const ctx: ActionContext = { mode: "live", interactive: false, confirm: async () => false, show: () => {}, audit: () => {}, enqueue };
+    const apply = vi.fn();
+    expect((await runAction({ kind: "notify.self.x", risk: "external", summary: "s", payload: {}, standingApproval: "on", apply }, ctx)).outcome).toBe("applied");
+    expect((await runAction({ kind: "email.send", risk: "external", summary: "s", payload: {}, standingApproval: "on", apply }, ctx)).outcome).toBe("queued");
+    expect((await runAction({ kind: "notify.self.x", risk: "external", irreversible: true, summary: "s", payload: {}, standingApproval: "on", apply }, ctx)).outcome).toBe("queued");
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("escapes everything in emails and toasts", () => {
+    expect(briefingHtml("## Hi <b>\n- **bold** & <script>")).not.toMatch(/<script>|<b>Hi/);
+    expect(toastScript("It's <on>", "a & b")).toMatch(/It&apos;s &lt;on&gt;/);
+  });
+});
+
+describe("phone access", () => {
+  it("needs the secret key, then works from the phone (but not for settings)", async () => {
+    await start();
+    const on = await post("phone", { enabled: true });
+    expect(on.json.running).toBe(true);
+    expect(on.json.qr ?? "").toMatch(/^data:image\/png;base64,|^$/);
+    const port = (server.jarvis.phone()!.address() as AddressInfo).port;
+    const phone = `http://127.0.0.1:${port}`;
+    expect((await fetch(phone + "/api/dashboard")).status).toBe(401);
+    expect((await fetch(phone + "/?key=wrong", { redirect: "manual" })).status).toBe(401);
+    const key = new Vault(dir).preferences().phone.key!;
+    const r = await fetch(`${phone}/?key=${key}`, { redirect: "manual" });
+    expect(r.status).toBe(302);
+    const cookie = (r.headers.get("set-cookie") ?? "").split(";")[0];
+    expect((await fetch(phone + "/api/dashboard", { headers: { cookie } })).status).toBe(200);
+    const cap = await fetch(phone + "/api/capture", { method: "POST", headers: { cookie, "X-Jarvis": "1", "Content-Type": "application/json", Origin: phone }, body: JSON.stringify({ text: "from my phone" }) });
+    expect(cap.status).toBe(200);
+    const settings = await fetch(phone + "/api/settings", { method: "POST", headers: { cookie, "X-Jarvis": "1", "Content-Type": "application/json", Origin: phone }, body: "{}" });
+    expect(settings.status).toBe(403);
+    const evil = await fetch(phone + "/api/capture", { method: "POST", headers: { cookie, "X-Jarvis": "1", "Content-Type": "application/json", Origin: "http://evil.example" }, body: JSON.stringify({ text: "x" }) });
+    expect(evil.status).toBe(403);
+    await post("phone", { enabled: false });
+    expect(server.jarvis.phone()).toBeUndefined();
+  });
+});
