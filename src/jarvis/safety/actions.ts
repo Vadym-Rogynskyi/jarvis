@@ -21,6 +21,12 @@ export interface Action<R = unknown> {
   /** Human-readable version of the payload for the confirmation prompt. */
   preview?: string;
   apply(): Promise<R> | R;
+  /**
+   * A standing approval the user switched on themselves (e.g. "email me my briefing every morning").
+   * Only honoured for `notify.self.*` kinds, which may only reach the user's own address, and never
+   * for irreversible actions. Everything else still needs a typed "yes".
+   */
+  standingApproval?: string;
 }
 
 export type Outcome = "applied" | "simulated" | "declined" | "queued" | "failed";
@@ -51,11 +57,11 @@ const LEVEL: Record<Risk, number> = { read: 0, local_write: 1, external: 2 };
  * still treated as external. Unknown kinds default to external.
  */
 export const POLICY: { pattern: RegExp; risk: Risk; irreversible?: boolean }[] = [
-  { pattern: /^(task|note|idea|commitment|project|log|capture|calendar\.local|prefs|watch|briefing|habit|expense|focus|countdown|review)\./, risk: "local_write" },
+  { pattern: /^(task|note|idea|commitment|project|log|capture|calendar\.local|prefs|watch|briefing|habit|expense|focus|countdown|review|coach|player|stock|application|memory|digest|undo|backup|school)\./, risk: "local_write" },
   { pattern: /^(read|search|summarize|list)\./, risk: "read" },
   { pattern: /\.(delete|purge|trash)$|^(file|fs)\.delete/, risk: "external", irreversible: true },
   { pattern: /^(payment|purchase|money|transfer)\./, risk: "external", irreversible: true },
-  { pattern: /^(email|message|sms|post|notion|drive|outbox)\.|^calendar\.(?!local\.)/, risk: "external" },
+  { pattern: /^(email|message|sms|post|notion|drive|outbox|notify)\.|^calendar\.(?!local\.)/, risk: "external" },
 ];
 
 export function policyFor(kind: string): { risk: Risk; irreversible: boolean } {
@@ -90,7 +96,8 @@ export async function runAction<R>(action: Action<R>, ctx: ActionContext): Promi
     return { outcome: "simulated", risk };
   }
 
-  if (risk === "external") {
+  const standing = risk === "external" && !irreversible && Boolean(action.standingApproval) && /^notify\.self\./.test(action.kind);
+  if (risk === "external" && !standing) {
     if (!ctx.interactive) {
       const pendingId = ctx.enqueue({ ...action, risk, irreversible });
       record("queued");

@@ -23,7 +23,28 @@
     --red: #fb7185;
     --radius: 18px;
     --ease: cubic-bezier(.2, .8, .2, 1);
+    --track: rgba(148, 163, 184, .15);
+    --field: rgba(15, 23, 42, .82);
+    --a1: #0e7490; --a2: #5b21b6; --a3: #1e3a8a;
   }
+  /* Time of day tints the aurora */
+  body.t-dawn  { --a1: #9a3412; --a2: #7c3aed; --a3: #0e7490; }
+  body.t-day   { --a1: #0e7490; --a2: #2563eb; --a3: #0f766e; }
+  body.t-dusk  { --a1: #be185d; --a2: #6d28d9; --a3: #b45309; }
+  body.t-night { --a1: #1e3a8a; --a2: #4c1d95; --a3: #0f172a; }
+  /* Light theme */
+  body.light { --bg: #eef3fb; --panel: rgba(255,255,255,.72); --panel-2: rgba(226,232,240,.75); --line: rgba(15,23,42,.10); --text: #0f172a; --muted: #475569; --dim: #94a3b8; --track: rgba(15,23,42,.10); --field: rgba(255,255,255,.95); }
+  body.light .aurora { opacity: .32; }
+  body.light .grain { opacity: 0; }
+  body.light .card, body.light .stat, body.light .wx, body.light .hero { box-shadow: 0 10px 30px rgba(15,23,42,.08); }
+  body.light .dialog, body.light .drawer { background: rgba(248,250,252,.98); }
+  body.light .toast { background: rgba(255,255,255,.97); }
+  body.light .rank { color: #0e7490; }
+  body.light .tag.proj { color: #6d28d9; background: rgba(139,92,246,.12); } body.light .tag.warn, body.light .chip.hi { color: #b45309; } body.light .tag.bad, body.light .chip.ur { color: #be123c; } body.light .tag.ok { color: #047857; }
+  body.light .nextup .in, body.light .cd .num { background-image: linear-gradient(135deg, #0891b2, #7c3aed); }
+  body.light .free { color: #047857; } body.light .hero .eyebrow, body.light .linkbtn, body.light .sect { color: #0e7490; }
+  body.light .flame { color: #d97706; } body.light .stat.warn .n { color: #d97706; }
+  body.light .event { background: linear-gradient(135deg, rgba(34,211,238,.18), rgba(139,92,246,.14)); }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
@@ -36,9 +57,9 @@
   /* Animated aurora background */
   .aurora { position: fixed; inset: -20%; z-index: 0; pointer-events: none; filter: blur(70px); opacity: .55; }
   .aurora span { position: absolute; border-radius: 50%; mix-blend-mode: screen; animation: drift 26s var(--ease) infinite alternate; }
-  .aurora span:nth-child(1) { width: 46vw; height: 46vw; left: 2%; top: 4%; background: radial-gradient(circle, #0e7490 0%, transparent 65%); }
-  .aurora span:nth-child(2) { width: 40vw; height: 40vw; right: 4%; top: 10%; background: radial-gradient(circle, #5b21b6 0%, transparent 65%); animation-duration: 32s; }
-  .aurora span:nth-child(3) { width: 50vw; height: 50vw; left: 30%; bottom: -6%; background: radial-gradient(circle, #1e3a8a 0%, transparent 65%); animation-duration: 38s; }
+  .aurora span:nth-child(1) { width: 46vw; height: 46vw; left: 2%; top: 4%; background: radial-gradient(circle, var(--a1) 0%, transparent 65%); transition: background 3s; }
+  .aurora span:nth-child(2) { width: 40vw; height: 40vw; right: 4%; top: 10%; background: radial-gradient(circle, var(--a2) 0%, transparent 65%); animation-duration: 32s; }
+  .aurora span:nth-child(3) { width: 50vw; height: 50vw; left: 30%; bottom: -6%; background: radial-gradient(circle, var(--a3) 0%, transparent 65%); animation-duration: 38s; }
   @keyframes drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(6vw, 4vh) scale(1.12); } 100% { transform: translate(-4vw, -3vh) scale(.95); } }
   .grain { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .05; background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 3px 3px; }
 
@@ -75,7 +96,7 @@
   .capture { margin-bottom: 18px; }
   .capbox { position: relative; }
   .capture input { width: 100%; padding: 17px 150px 17px 50px; font: inherit; font-size: 16px; color: var(--text);
-    background: rgba(15, 23, 42, .78); border: 1px solid rgba(34, 211, 238, .25); border-radius: 16px; outline: none;
+    background: var(--field); border: 1px solid rgba(34, 211, 238, .25); border-radius: 16px; outline: none;
     box-shadow: 0 10px 40px rgba(0,0,0,.35); transition: border-color .2s, box-shadow .2s; }
   .capture input:focus { border-color: rgba(34, 211, 238, .7); box-shadow: 0 0 0 4px rgba(34, 211, 238, .12), 0 10px 40px rgba(0,0,0,.35); }
   .capture .icon { position: absolute; left: 18px; top: 17px; color: var(--cyan); font-size: 18px; }
@@ -145,7 +166,7 @@
   /* Forms */
   .inline { display: none; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
   .inline.open { display: flex; animation: pop .25s var(--ease); }
-  .inline input { flex: 1 1 120px; min-width: 0; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: rgba(15,23,42,.8); color: var(--text); font: inherit; font-size: 13px; outline: none; }
+  .inline input { flex: 1 1 120px; min-width: 0; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--field); color: var(--text); font: inherit; font-size: 13px; outline: none; }
   .inline input:focus { border-color: rgba(34,211,238,.6); }
   .btn { border: 0; border-radius: 9px; padding: 8px 14px; font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; color: #04121a; background: linear-gradient(135deg, #67e8f9, #a78bfa); }
   .btn.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
@@ -167,17 +188,17 @@
 
   /* Toasts + modal */
   .toasts { position: fixed; right: 22px; bottom: 22px; display: grid; gap: 10px; z-index: 50; }
-  .toast { background: rgba(15, 23, 42, .95); border: 1px solid var(--line); border-left: 3px solid var(--cyan); padding: 11px 14px; border-radius: 12px; min-width: 260px; max-width: 380px;
+  .toast { background: rgba(15, 23, 42, .96); color: var(--text); border: 1px solid var(--line); border-left: 3px solid var(--cyan); padding: 11px 14px; border-radius: 12px; min-width: 260px; max-width: 380px;
     box-shadow: 0 14px 40px rgba(0,0,0,.5); display: flex; gap: 12px; align-items: center; animation: slidein .35s var(--ease); }
   .toast.err { border-left-color: var(--red); } .toast.ok { border-left-color: var(--green); }
   .toast .tx { flex: 1; font-size: 13.5px; }
   @keyframes slidein { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
   .modal { position: fixed; inset: 0; background: rgba(2, 6, 15, .7); backdrop-filter: blur(6px); display: none; place-items: center; z-index: 60; }
   .modal.open { display: grid; animation: pop .2s var(--ease); }
-  .dialog { width: min(520px, 92vw); background: #0d1424; border: 1px solid var(--line); border-radius: 18px; padding: 20px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+  .dialog { width: min(520px, 92vw); background: rgba(13,20,36,.98); border: 1px solid var(--line); border-radius: 18px; padding: 20px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
   .dialog h3 { margin: 0 0 6px; } .dialog pre { white-space: pre-wrap; background: rgba(148,163,184,.08); padding: 12px; border-radius: 10px; font-size: 12.5px; color: var(--muted); max-height: 220px; overflow: auto; }
   .dialog .warnline { color: var(--red); font-weight: 600; margin: 8px 0; }
-  .dialog input { width: 100%; margin: 6px 0 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(15,23,42,.9); color: var(--text); font: inherit; outline: none; }
+  .dialog input { width: 100%; margin: 6px 0 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--text); font: inherit; outline: none; }
   .dialog .btns { display: flex; justify-content: flex-end; gap: 8px; }
 
   .spark { position: fixed; width: 7px; height: 7px; border-radius: 50%; pointer-events: none; z-index: 70; }
@@ -212,7 +233,7 @@
   .seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
   .seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; padding: 5px 10px; border-radius: 7px; cursor: pointer; }
   .seg button.on { background: rgba(34,211,238,.18); color: var(--text); }
-  select { width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: rgba(15,23,42,.85); color: var(--text); font: inherit; font-size: 13px; margin: 10px 0; outline: none; }
+  select { width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--field); color: var(--text); font: inherit; font-size: 13px; margin: 10px 0; outline: none; }
 
   /* Money */
   .big { font-size: 30px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -282,7 +303,7 @@
   @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
   .starters { display: flex; flex-wrap: wrap; gap: 6px; }
   .df { padding: 12px 14px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: flex-end; }
-  .df textarea { flex: 1; resize: none; min-height: 44px; max-height: 140px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(15,23,42,.9); color: var(--text); font: inherit; outline: none; }
+  .df textarea { flex: 1; resize: none; min-height: 44px; max-height: 140px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); color: var(--text); font: inherit; outline: none; }
   .df textarea:focus { border-color: rgba(34,211,238,.6); }
   .df .mic { position: static; }
   .engine { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
@@ -292,13 +313,17 @@
   .gear:hover { color: var(--text); transform: rotate(30deg); }
   .banner { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 14px; border-radius: 14px; border: 1px solid rgba(34,211,238,.35); background: linear-gradient(135deg, rgba(34,211,238,.12), rgba(139,92,246,.12)); animation: pop .35s var(--ease); }
   .banner .tx { flex: 1; }
-  .setupcard .stp { display: flex; align-items: center; gap: 12px; padding: 9px 6px; border-radius: 11px; }
+  .setupcard .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+  .setupcard .stp { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 13px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .2s, transform .2s var(--ease); }
+  .setupcard .stp:not(.ok):hover { border-color: rgba(103,232,249,.55); transform: translateY(-1px); }
+  .setupcard .stp .title { flex: 1; font-size: 13.5px; } .setupcard .stp .go { color: var(--cyan); font-weight: 700; }
+  .setupcard .stp.ok { cursor: default; opacity: .6; }
   .setupcard .stp .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--panel-2); border: 1px solid var(--line); flex: 0 0 auto; }
   .setupcard .stp.ok .n { background: var(--green); color: #04121a; border-color: transparent; }
   .setupcard .stp.ok .title { color: var(--muted); text-decoration: line-through; }
   .sgrid { display: grid; gap: 14px; margin-top: 10px; }
   .field label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; font-weight: 600; letter-spacing: .02em; }
-  .field input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(15,23,42,.9); color: var(--text); font: inherit; outline: none; }
+  .field input, .field textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--text); font: inherit; outline: none; }
   .field input:focus { border-color: rgba(34,211,238,.6); }
   .field .help { font-size: 12px; color: var(--dim); margin-top: 5px; line-height: 1.45; }
   .field .help a, .dialog a { color: var(--cyan); }
@@ -308,8 +333,127 @@
   .setup { max-width: 560px; margin: 12vh auto; text-align: center; }
   .setup code { background: var(--panel-2); padding: 3px 8px; border-radius: 6px; }
 
-  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr 1fr; } .grid .col:nth-child(3) { grid-column: span 2; grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 760px) { .grid, .grid .col:nth-child(3) { grid-template-columns: 1fr; } .grid .col:nth-child(3) { grid-column: auto; } .stats { grid-template-columns: repeat(3, 1fr); } header { grid-template-columns: auto 1fr; } .right { grid-column: span 2; justify-content: space-between; } }
+
+  /* ---------- tabs + views ---------- */
+  .tabs { position: sticky; top: 10px; z-index: 30; display: flex; gap: 4px; padding: 5px; margin: 0 auto 16px; width: max-content; max-width: 100%; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(20px) saturate(1.3); box-shadow: 0 12px 40px rgba(0,0,0,.22); }
+  .tabs button { position: relative; z-index: 1; display: flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; font-size: 13.5px; padding: 9px 16px; border-radius: 12px; cursor: pointer; transition: color .25s; }
+  .tabs button i { font-style: normal; font-size: 15px; }
+  .tabs button.on { color: #04121a; }
+  .tabs button:not(.on):hover { color: var(--text); }
+  .tabs .ind { position: absolute; z-index: 0; top: 5px; bottom: 5px; left: 0; width: 0; border-radius: 12px; background: linear-gradient(135deg, #67e8f9, #a78bfa); box-shadow: 0 6px 20px rgba(103,232,249,.35); transition: transform .45s var(--ease), width .45s var(--ease); }
+  .tabs .badge { position: absolute; top: 3px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--red); color: #fff; font-size: 10px; display: grid; place-items: center; }
+  .view { display: none; }
+  .view.on { display: block; animation: viewin .5s var(--ease) both; }
+  @keyframes viewin { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+  .view.on .card { animation: rise .55s var(--ease) both; }
+  .view.on .col .card:nth-child(2) { animation-delay: .06s; } .view.on .col .card:nth-child(3) { animation-delay: .12s; }
+  .view.on .col:nth-child(2) .card { animation-delay: .05s; } .view.on .col:nth-child(3) .card { animation-delay: .1s; }
+  .grid.two { grid-template-columns: 1fr 1fr; }
+  .card.glow { border-color: rgba(244,114,182,.28); background: linear-gradient(160deg, rgba(244,114,182,.08), transparent 45%), var(--panel); }
+
+  /* ---------- hero: right now ---------- */
+  .hero { position: relative; display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; padding: 22px 24px; margin-bottom: 16px; border-radius: 24px; overflow: hidden;
+    background: linear-gradient(135deg, rgba(34,211,238,.16), rgba(139,92,246,.16) 55%, rgba(244,114,182,.12)), var(--panel); border: 1px solid rgba(103,232,249,.28); backdrop-filter: blur(20px); box-shadow: 0 20px 60px rgba(0,0,0,.3); animation: rise .6s var(--ease) both; }
+  .hero::before { content: ""; position: absolute; inset: -40%; background: conic-gradient(from 0deg, transparent, rgba(103,232,249,.10), transparent 30%, rgba(167,139,250,.10), transparent 60%); animation: spin 18s linear infinite; pointer-events: none; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  .hero > * { position: relative; }
+  .hero .eyebrow { font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .hero .eyebrow .live { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(52,211,153,.7); animation: pulseg 2s infinite; }
+  @keyframes pulseg { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.6); } 70% { box-shadow: 0 0 0 10px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+  .hero h3 { margin: 10px 0 6px; font-size: clamp(20px, 2.4vw, 30px); line-height: 1.18; letter-spacing: -.02em; font-weight: 700; }
+  .hero .hd { color: var(--muted); font-size: 14px; }
+  .hero .ha { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .hero .side { display: grid; gap: 8px; align-content: start; }
+  .nextup { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line); }
+  .nextup .in { min-width: 64px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 18px; background: linear-gradient(135deg, #67e8f9, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .nextup .in small { display: block; font-size: 9.5px; letter-spacing: .1em; -webkit-text-fill-color: var(--muted); }
+  .chiprow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .chiprow .chip { cursor: pointer; } .chiprow .chip:hover { color: var(--text); border-color: rgba(103,232,249,.5); }
+
+  /* ---------- suggestions ---------- */
+  .sug { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 13px; transition: background .2s, transform .2s var(--ease); }
+  .sug:hover { background: rgba(148,163,184,.08); transform: translateX(2px); }
+  .sug .si { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; flex: 0 0 auto; background: linear-gradient(135deg, rgba(244,114,182,.18), rgba(103,232,249,.18)); }
+
+  /* ---------- career pipeline ---------- */
+  .pipe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+  .pipe div { text-align: center; padding: 8px 4px; border-radius: 11px; background: var(--panel-2); border: 1px solid var(--line); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .pipe b { display: block; font-size: 20px; color: var(--text); letter-spacing: 0; }
+  .pipe div.hot { border-color: rgba(251,191,36,.45); } .pipe div.win { border-color: rgba(52,211,153,.5); }
+  .st-idea { color: var(--muted); } .st-applied { color: var(--cyan); } .st-interview { color: var(--amber); } .st-offer { color: var(--green); } .st-rejected { color: var(--dim); text-decoration: line-through; }
+
+  /* ---------- stocks ---------- */
+  .stk { display: grid; grid-template-columns: 70px 1fr auto; gap: 12px; align-items: center; padding: 10px 6px; border-radius: 12px; }
+  .stk:hover { background: rgba(148,163,184,.07); }
+  .stk .sym { font-weight: 800; letter-spacing: .02em; }
+  .stk .px { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
+  .stk .px small { display: block; font-weight: 600; font-size: 12px; }
+  .up { color: var(--green); } .down { color: var(--red); }
+  .stance { font-size: 10.5px; padding: 1px 7px; border-radius: 99px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+  .stance.bull { background: rgba(52,211,153,.15); color: var(--green); } .stance.bear { background: rgba(251,113,133,.15); color: var(--red); }
+  .stance.hold { background: rgba(96,165,250,.15); color: #60a5fa; } .stance.watch { background: var(--panel-2); color: var(--muted); }
+  .tgt { height: 4px; border-radius: 99px; background: var(--track); margin-top: 6px; position: relative; overflow: hidden; }
+  .tgt i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, #34d399, #22d3ee); transition: width 1s var(--ease); }
+
+  /* ---------- coaching ---------- */
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
+  .player { padding: 10px 12px; border-radius: 13px; background: var(--panel-2); border: 1px solid var(--line); position: relative; }
+  .player .av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #04121a; background: linear-gradient(135deg, #a3e635, #22d3ee); margin-bottom: 6px; }
+  .player .actions { position: absolute; top: 6px; right: 6px; }
+  .player:hover .actions { opacity: 1; }
+
+  .about { white-space: pre-wrap; color: var(--muted); font-size: 13px; max-height: 220px; overflow: auto; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .undo { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 13px; cursor: pointer; transition: all .2s; animation: pop .3s var(--ease); }
+  .undo:hover { color: var(--text); border-color: rgba(103,232,249,.5); }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
+  .switch .t { font-weight: 600; } .switch .help { font-size: 12px; color: var(--dim); }
+  .tog { width: 44px; height: 26px; border-radius: 99px; border: 0; background: var(--track); position: relative; cursor: pointer; flex: 0 0 auto; transition: background .25s; }
+  .tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .25s var(--ease); box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  .tog.on { background: linear-gradient(135deg, #34d399, #22d3ee); } .tog.on::after { transform: translateX(18px); }
+  .qr { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: center; margin-top: 10px; }
+  .qr img { width: 150px; height: 150px; border-radius: 12px; background: #fff; padding: 6px; }
+  .sect { margin-top: 18px; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--cyan); font-weight: 700; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; }
+
+  /* ---------- talk mode ---------- */
+  .talk { position: fixed; inset: 0; z-index: 80; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 30px; text-align: center;
+    background: radial-gradient(ellipse at center, rgba(14,116,144,.35), rgba(2,6,15,.96) 65%); backdrop-filter: blur(14px); }
+  .talk.open { display: flex; animation: pop .3s var(--ease); }
+  .talkx { position: absolute; top: 18px; right: 18px; }
+  .bigorb { width: 200px; height: 200px; border-radius: 50%; position: relative; cursor: pointer; background: radial-gradient(circle at 35% 30%, #e0fdff 0%, #22d3ee 35%, #6d28d9 80%, #1e1b4b 100%); box-shadow: 0 0 80px rgba(34,211,238,.55), inset 0 0 40px rgba(255,255,255,.35); animation: breathe 4s ease-in-out infinite; }
+  .bigorb span { position: absolute; inset: -14px; border-radius: 50%; border: 2px solid rgba(103,232,249,.35); animation: ripple 3s ease-out infinite; }
+  .bigorb span:nth-child(2) { animation-delay: 1s; } .bigorb span:nth-child(3) { animation-delay: 2s; }
+  .talk.listening .bigorb { animation-duration: .8s; box-shadow: 0 0 120px rgba(251,113,133,.6), inset 0 0 40px rgba(255,255,255,.35); }
+  .talk.thinking .bigorb { animation: breathe 1.4s ease-in-out infinite, hue 3s linear infinite; }
+  .talk.speaking .bigorb { animation-duration: .5s; }
+  @keyframes hue { to { filter: hue-rotate(360deg); } }
+  .tstate { color: #cbd5e1; font-size: 15px; letter-spacing: .04em; }
+  .theard { color: #94a3b8; font-size: 16px; min-height: 22px; max-width: 680px; }
+  .treply { color: #f1f5f9; font-size: 19px; line-height: 1.5; max-width: 720px; white-space: pre-wrap; }
+
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr 1fr; } .grid .col:nth-child(3) { grid-column: span 2; grid-template-columns: 1fr 1fr; } .grid.two .col:nth-child(3) { grid-column: auto; } }
+  @media (max-width: 760px) {
+    .shell { padding: 14px 12px 110px; }
+    .grid, .grid.two, .grid .col:nth-child(3) { grid-template-columns: 1fr; } .grid .col:nth-child(3) { grid-column: auto; }
+    .stats { grid-template-columns: repeat(3, 1fr); gap: 8px; } .stat { padding: 9px 10px; } .stat .n { font-size: 20px; }
+    header { grid-template-columns: auto 1fr; gap: 12px; } .right { grid-column: span 2; justify-content: space-between; gap: 8px; } .ring { display: none; }
+    .orb { width: 46px; height: 46px; } .hello h1 { font-size: 21px; }
+    .clock .t { font-size: 20px; } .clock .d, #themeBtn { display: none; } .wx .sm:last-child { display: none; }
+    .undo { padding: 8px 10px; font-size: 0; } .undo::before { content: "↶"; font-size: 17px; }
+    .gear { width: 40px; height: 40px; } .wx { padding: 6px 10px; }
+    .setupcard .steps { grid-template-columns: 1fr; }
+    .hero { grid-template-columns: 1fr; padding: 18px; }
+    .tabs { position: fixed; top: auto; bottom: 10px; left: 10px; right: 10px; width: auto; margin: 0; justify-content: space-between; padding: 6px; border-radius: 20px; z-index: 45; }
+    .tabs button { flex-direction: column; gap: 2px; padding: 7px 6px; font-size: 10.5px; flex: 1; }
+    .tabs button i { font-size: 18px; }
+    .fab { display: none; }
+    .capture input { font-size: 15px; padding-left: 42px; }
+    .capture .go { padding: 0 12px; } .capbox input { padding-right: 140px !important; } .mic { right: 96px; }
+    .focus { grid-template-columns: 1fr; justify-items: center; }
+    .footer { display: none; }
+    .toasts { left: 12px; right: 12px; bottom: 92px; } .toast { min-width: 0; max-width: none; }
+    .qr { grid-template-columns: 1fr; justify-items: center; }
+  }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .card { opacity: 1; transform: none; } }
 </style>
 </head>
@@ -319,18 +463,20 @@
 
 <div class="shell" id="app">
   <header>
-    <div class="orb" id="orb" title="Read my briefing aloud"></div>
+    <div class="orb" id="orb" title="Read my briefing aloud (or press T to talk)"></div>
     <div class="hello">
       <h1 id="greet">Hello</h1>
       <div class="sub" id="headline">Getting your day ready…</div>
     </div>
     <div class="right">
+      <button class="undo" id="undoBtn" title="Undo (Ctrl+Z)" style="display:none">↶ Undo</button>
       <div class="wx" id="wx" title="Weather"></div>
       <div class="clock"><div class="t" id="clock">--:--</div><div class="d" id="date"></div></div>
+      <button class="gear" id="themeBtn" title="Theme: auto / dark / light">🌗</button>
       <button class="gear" id="gearBtn" title="Settings">⚙</button>
       <div class="ring" title="How much of your workday has passed">
         <svg width="58" height="58" viewBox="0 0 58 58">
-          <circle cx="29" cy="29" r="24" fill="none" stroke="rgba(148,163,184,.15)" stroke-width="5" />
+          <circle cx="29" cy="29" r="24" fill="none" style="stroke:var(--track)" stroke-width="5" />
           <circle id="ringArc" cx="29" cy="29" r="24" fill="none" stroke="url(#rg)" stroke-width="5" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8" style="transition: stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)" />
           <defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="#22d3ee" /><stop offset="1" stop-color="#8b5cf6" /></linearGradient></defs>
         </svg>
@@ -339,9 +485,17 @@
     </div>
   </header>
 
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <span class="ind" id="tabInd"></span>
+    <button data-tab="today" class="on"><i>☀</i><span>Today</span></button>
+    <button data-tab="plan"><i>🗓</i><span>Plan</span></button>
+    <button data-tab="life"><i>🎾</i><span>Life</span></button>
+    <button data-tab="money"><i>📈</i><span>Money</span></button>
+    <button data-tab="news"><i>📰</i><span>News</span></button>
+    <button data-tab="ask" class="asktab"><i>✦</i><span>Ask</span></button>
+  </nav>
+
   <div id="updBanner"></div>
-  <section class="card setupcard" id="setupCard" style="display:none;margin-bottom:16px;animation-delay:0s"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Finish setting up Jarvis<span class="grow"></span><span class="count" id="setupCount"></span></h2><div id="setupSteps"></div></section>
-  <div class="stats" id="stats"></div>
 
   <div class="capture">
     <div class="capbox">
@@ -353,100 +507,174 @@
     <div class="preview" id="preview"></div>
   </div>
 
-  <div class="grid">
-    <div class="col">
-      <section class="card" style="animation-delay:.05s"><h2><span class="dot"></span>Today<span class="grow"></span><button class="linkbtn" data-toggle="evForm">+ Event</button></h2>
-        <div id="timeline"></div>
-        <div class="inline" id="evForm">
-          <input id="evTitle" placeholder="Title" />
-          <input id="evOn" placeholder="Day (today, fri)" value="today" />
-          <input id="evAt" placeholder="Time 15:00" />
-          <input id="evMin" placeholder="Minutes" value="60" />
-          <button class="btn" id="evAdd">Add</button>
-        </div>
-      </section>
-      <section class="card" style="animation-delay:.1s"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Habits<span class="grow"></span><span class="count" id="habCount">0/0</span><button class="linkbtn" data-toggle="hbForm" style="margin-left:8px">+ Habit</button></h2>
-        <div id="habits"></div>
-        <div class="inline" id="hbForm"><input id="hbName" placeholder="Habit (Gym, Read 20 pages…)" /><input id="hbDays" placeholder="daily · weekdays · mon wed fri" /><button class="btn" id="hbAdd">Add</button></div>
-      </section>
-      <section class="card" style="animation-delay:.15s"><h2><span class="dot" style="background:var(--violet);box-shadow:0 0 10px var(--violet)"></span>You promised<span class="grow"></span><span class="count" id="promCount">0</span></h2><div id="promises"></div></section>
-      <section class="card" style="animation-delay:.2s"><h2><span class="dot" style="background:#67e8f9;box-shadow:0 0 10px #67e8f9"></span>Countdowns<span class="grow"></span><button class="linkbtn" data-toggle="cdForm">+ Add</button></h2>
-        <div id="countdowns"></div>
-        <div class="inline" id="cdForm"><input id="cdTitle" placeholder="Winter break, Graduation…" /><input id="cdOn" placeholder="dec 19 · 2027-12-12" /><button class="btn" id="cdAdd">Add</button></div>
-      </section>
-      <section class="card" style="animation-delay:.25s"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Needs approval<span class="grow"></span><span class="count" id="pendCount">0</span></h2><div id="pending"></div></section>
-    </div>
-
-    <div class="col">
-      <section class="card" style="animation-delay:.03s"><h2><span class="dot" style="background:#f472b6;box-shadow:0 0 10px #f472b6"></span>Productivity<span class="grow"></span><button class="linkbtn" id="planBtn">✦ Plan my day</button></h2>
-        <div class="prod">
-          <div class="sring"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(148,163,184,.14)" stroke-width="10"/><circle id="sarc" cx="60" cy="60" r="50" fill="none" stroke="url(#sg)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.2" stroke-dashoffset="314.2" style="transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)"/><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#f472b6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs></svg><div class="v"><div><b id="sval">0</b><span id="slbl">today</span></div></div></div>
-          <div class="parts" id="sparts"></div>
-        </div>
-        <div class="trend" id="spark" title="Last 7 days"></div>
-        <div class="planlist" id="plan"></div>
-      </section>
-      <section class="card" style="animation-delay:.05s"><h2><span class="dot"></span>Focus<span class="grow"></span><span class="count" id="focusToday">0m</span></h2>
-        <div class="focus">
-          <div class="fring" id="fring">
-            <svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(148,163,184,.14)" stroke-width="9"/><circle id="farc" cx="75" cy="75" r="64" fill="none" stroke="url(#fg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="402.1" stroke-dashoffset="0"/><defs><linearGradient id="fg" x1="0" x2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs></svg>
-            <div class="tm"><div><b id="ftime">25:00</b><span id="fstate">ready</span></div></div>
+  <!-- TODAY -->
+  <main class="view on" data-view="today">
+    <section class="card setupcard" id="setupCard" style="display:none;margin-bottom:16px"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Finish setting up Jarvis<span class="grow"></span><span class="count" id="setupCount"></span></h2><div id="setupSteps"></div></section>
+    <section class="hero" id="hero"></section>
+    <div class="stats" id="stats"></div>
+    <div class="grid">
+      <div class="col">
+        <section class="card"><h2><span class="dot"></span>Today<span class="grow"></span><button class="linkbtn" data-toggle="evForm">+ Event</button></h2>
+          <div id="timeline"></div>
+          <div class="inline" id="evForm">
+            <input id="evTitle" placeholder="Title" />
+            <input id="evOn" placeholder="Day (today, fri)" value="today" />
+            <input id="evAt" placeholder="Time 15:00" />
+            <input id="evMin" placeholder="Minutes" value="60" />
+            <button class="btn" id="evAdd">Add</button>
           </div>
-          <div>
-            <div class="seg" id="fpresets"><button data-m="15">15</button><button data-m="25">25</button><button data-m="50">50</button><button data-m="90">90</button></div>
-            <select id="ftask"><option value="">What are you working on?</option></select>
-            <div style="display:flex;gap:8px"><button class="btn" id="fstart">Start</button><button class="btn ghost" id="freset">Reset</button></div>
-            <div class="meta" style="margin-top:10px" id="fgoal"></div>
-            <div class="bar"><i id="fgoalbar"></i></div>
+        </section>
+        <section class="card"><h2><span class="dot" style="background:var(--violet);box-shadow:0 0 10px var(--violet)"></span>You promised<span class="grow"></span><span class="count" id="promCount">0</span></h2><div id="promises"></div></section>
+        <section class="card"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Needs approval<span class="grow"></span><span class="count" id="pendCount">0</span></h2><div id="pending"></div></section>
+      </div>
+      <div class="col">
+        <section class="card glow"><h2><span class="dot" style="background:#f472b6;box-shadow:0 0 10px #f472b6"></span>Jarvis suggests<span class="grow"></span><span class="count" id="sugCount">0</span></h2><div id="suggest"></div></section>
+        <section class="card"><h2><span class="dot" style="background:var(--green);box-shadow:0 0 10px var(--green)"></span>Top priorities</h2><div id="top"></div></section>
+        <section class="card" id="focusCard"><h2><span class="dot"></span>Focus<span class="grow"></span><span class="count" id="focusToday">0m</span></h2>
+          <div class="focus">
+            <div class="fring" id="fring">
+              <svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" style="stroke:var(--track)" stroke-width="9"/><circle id="farc" cx="75" cy="75" r="64" fill="none" stroke="url(#fg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="402.1" stroke-dashoffset="0"/><defs><linearGradient id="fg" x1="0" x2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs></svg>
+              <div class="tm"><div><b id="ftime">25:00</b><span id="fstate">ready</span></div></div>
+            </div>
+            <div>
+              <div class="seg" id="fpresets"><button data-m="15">15</button><button data-m="25">25</button><button data-m="50">50</button><button data-m="90">90</button></div>
+              <select id="ftask"><option value="">What are you working on?</option></select>
+              <div style="display:flex;gap:8px"><button class="btn" id="fstart">Start</button><button class="btn ghost" id="freset">Reset</button></div>
+              <div class="meta" style="margin-top:10px" id="fgoal"></div>
+              <div class="bar"><i id="fgoalbar"></i></div>
+            </div>
           </div>
-        </div>
-      </section>
-      <section class="card" style="animation-delay:.1s"><h2><span class="dot" style="background:var(--green);box-shadow:0 0 10px var(--green)"></span>Top priorities</h2><div id="top"></div></section>
-      <section class="card" style="animation-delay:.2s"><h2><span class="dot"></span>All tasks<span class="grow"></span><span class="count" id="taskCount">0</span></h2><div id="tasks"></div><div id="doneToday"></div></section>
-      <section class="card" style="animation-delay:.3s"><h2><span class="dot" style="background:var(--violet);box-shadow:0 0 10px var(--violet)"></span>Projects<span class="grow"></span><button class="linkbtn" data-toggle="pjForm">+ Project</button></h2>
-        <div id="projects"></div>
-        <div class="inline" id="pjForm">
-          <input id="pjName" placeholder="Project name" />
-          <input id="pjArea" placeholder="Area (school, club…)" />
-          <input id="pjDeadline" placeholder="Deadline (dec 18)" />
-          <button class="btn" id="pjAdd">Create</button>
-        </div>
-      </section>
-      <section class="card" style="animation-delay:.36s"><h2><span class="dot" style="background:#f0abfc;box-shadow:0 0 10px #f0abfc"></span>This week<span class="grow"></span><button class="linkbtn" id="rvOpen">Full review →</button></h2><div id="week"></div></section>
+        </section>
+      </div>
+      <div class="col">
+        <section class="card"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Habits<span class="grow"></span><span class="count" id="habCount">0/0</span><button class="linkbtn" data-toggle="hbForm" style="margin-left:8px">+ Habit</button></h2>
+          <div id="habits"></div>
+          <div class="inline" id="hbForm"><input id="hbName" placeholder="Habit (Gym, Read 20 pages…)" /><input id="hbDays" placeholder="daily · weekdays · mon wed fri" /><button class="btn" id="hbAdd">Add</button></div>
+        </section>
+        <section class="card"><h2><span class="dot" style="background:var(--green);box-shadow:0 0 10px var(--green)"></span>Today's log</h2>
+          <div class="inline open" style="margin:0 0 8px"><input id="logText" placeholder="What did you just do?" /><button class="btn ghost" id="logAdd">Log</button><button class="btn" id="wrapBtn" title="End-of-day wrap-up">Wrap up day</button></div>
+          <div class="feed" id="feed"></div></section>
+      </div>
     </div>
+  </main>
 
-    <div class="col">
-      <section class="card" style="animation-delay:.12s"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Deadlines</h2><div id="deadlines"></div></section>
-      <section class="card" style="animation-delay:.15s"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>AI & Tech<span class="grow"></span><button class="linkbtn" id="techAsk">Ask the Researcher →</button></h2><div id="tech"></div></section>
-      <section class="card" style="animation-delay:.17s"><h2><span class="dot" style="background:var(--green);box-shadow:0 0 10px var(--green)"></span>Money<span class="grow"></span><button class="linkbtn" id="budgetBtn">Budget</button></h2>
-        <div id="money"></div>
-        <div class="inline open" style="margin-top:10px"><input id="mAmt" placeholder="$ amount" style="flex:0 1 90px" inputmode="decimal" /><input id="mNote" placeholder="What for? (lunch, gas…)" /><button class="btn ghost" id="mAdd">Add</button></div>
-      </section>
-      <section class="card" style="animation-delay:.22s"><h2><span class="dot"></span>Inbox · Bills · Markets · News</h2><div id="world"></div></section>
-      <section class="card" style="animation-delay:.32s"><h2><span class="dot" style="background:var(--green);box-shadow:0 0 10px var(--green)"></span>Today's log</h2>
-        <div class="inline open" style="margin:0 0 8px"><input id="logText" placeholder="What did you just do?" /><button class="btn ghost" id="logAdd">Log</button><button class="btn" id="wrapBtn" title="End-of-day wrap-up">Wrap up day</button></div>
-        <div class="feed" id="feed"></div></section>
-      <section class="card" style="animation-delay:.42s"><h2><span class="dot" style="background:#c4b5fd;box-shadow:0 0 10px #c4b5fd"></span>Notes & ideas</h2><div id="notes"></div></section>
-      <section class="card" style="animation-delay:.5s"><h2><span class="dot" style="background:var(--dim);box-shadow:none"></span>Connections</h2><div id="sources"></div>
-        <div id="gconn" style="margin-top:10px"></div>
-        <div class="inline open" style="margin-top:10px"><input id="locIn" placeholder="Your city (Hickory, NC)" /><button class="btn ghost" id="locSet">Set city</button></div>
-        <div class="inline open" style="margin-top:6px"><input id="topicIn" placeholder="News topics: ai, markets, tennis" /><button class="btn ghost" id="topicSet">Add topics</button></div>
-      </section>
+  <!-- PLAN -->
+  <main class="view" data-view="plan">
+    <div class="grid">
+      <div class="col">
+        <section class="card"><h2><span class="dot" style="background:#f472b6;box-shadow:0 0 10px #f472b6"></span>Productivity<span class="grow"></span><button class="linkbtn" id="planBtn">✦ Plan my day</button></h2>
+          <div class="prod">
+            <div class="sring"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" style="stroke:var(--track)" stroke-width="10"/><circle id="sarc" cx="60" cy="60" r="50" fill="none" stroke="url(#sg)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.2" stroke-dashoffset="314.2" style="transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)"/><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#f472b6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs></svg><div class="v"><div><b id="sval">0</b><span id="slbl">today</span></div></div></div>
+            <div class="parts" id="sparts"></div>
+          </div>
+          <div class="trend" id="spark" title="Last 7 days"></div>
+          <div class="planlist" id="plan"></div>
+        </section>
+        <section class="card"><h2><span class="dot" style="background:#f0abfc;box-shadow:0 0 10px #f0abfc"></span>This week<span class="grow"></span><button class="linkbtn" id="rvOpen">Full review →</button></h2><div id="week"></div></section>
+        <section class="card"><h2><span class="dot" style="background:#67e8f9;box-shadow:0 0 10px #67e8f9"></span>Countdowns<span class="grow"></span><button class="linkbtn" data-toggle="cdForm">+ Add</button></h2>
+          <div id="countdowns"></div>
+          <div class="inline" id="cdForm"><input id="cdTitle" placeholder="Winter break, Graduation…" /><input id="cdOn" placeholder="dec 19 · 2027-12-12" /><button class="btn" id="cdAdd">Add</button></div>
+        </section>
+      </div>
+      <div class="col">
+        <section class="card"><h2><span class="dot"></span>All tasks<span class="grow"></span><span class="count" id="taskCount">0</span></h2><div id="tasks"></div><div id="doneToday"></div></section>
+        <section class="card"><h2><span class="dot" style="background:var(--violet);box-shadow:0 0 10px var(--violet)"></span>Projects<span class="grow"></span><button class="linkbtn" data-toggle="pjForm">+ Project</button></h2>
+          <div id="projects"></div>
+          <div class="inline" id="pjForm">
+            <input id="pjName" placeholder="Project name" />
+            <input id="pjArea" placeholder="Area (school, club…)" />
+            <input id="pjDeadline" placeholder="Deadline (dec 18)" />
+            <button class="btn" id="pjAdd">Create</button>
+          </div>
+        </section>
+      </div>
+      <div class="col">
+        <section class="card"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Deadlines</h2><div id="deadlines"></div></section>
+        <section class="card"><h2><span class="dot" style="background:#60a5fa;box-shadow:0 0 10px #60a5fa"></span>School · Canvas<span class="grow"></span><button class="linkbtn" id="schoolAsk">Ask Career →</button></h2><div id="school"></div></section>
+      </div>
     </div>
-  </div>
+  </main>
 
-  <div class="footer"><span><kbd>/</kbd> capture · <kbd>Ctrl</kbd>+<kbd>J</kbd> ask Jarvis · <kbd>Esc</kbd> close · click the orb to hear your briefing · <button class="bell" id="bell">🔔 Enable reminders</button></span><span><button class="bell" id="updCheck">⟳ Check for updates</button> · <span id="synced">…</span></span></div>
+  <!-- LIFE -->
+  <main class="view" data-view="life">
+    <div class="grid two">
+      <div class="col">
+        <section class="card"><h2><span class="dot" style="background:#a3e635;box-shadow:0 0 10px #a3e635"></span>Tennis coaching<span class="grow"></span><span class="count" id="coachWeek">0m</span><button class="linkbtn" data-toggle="plForm" style="margin-left:8px">+ Player</button></h2>
+          <div class="inline open coachlog"><input id="csMin" placeholder="Min" value="90" inputmode="numeric" style="flex:0 1 64px" /><input id="csFocus" placeholder="Focus: serve + return, footwork…" /><input id="csPlayers" placeholder="Players (comma)" /><button class="btn" id="csAdd">Log session</button></div>
+          <div class="inline" id="plForm"><input id="plName" placeholder="Player name" /><input id="plLevel" placeholder="Level (D2 #3, junior 4.0)" /><input id="plGoals" placeholder="Goals" /><button class="btn" id="plAdd">Add</button></div>
+          <div id="coaching"></div>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="practiceAsk">✦ Plan a practice</button></div>
+        </section>
+        <section class="card"><h2><span class="dot" style="background:#c4b5fd;box-shadow:0 0 10px #c4b5fd"></span>Notes & ideas</h2><div id="notes"></div></section>
+      </div>
+      <div class="col">
+        <section class="card"><h2><span class="dot" style="background:#fbbf24;box-shadow:0 0 10px #fbbf24"></span>Career<span class="grow"></span><button class="linkbtn" data-toggle="apForm">+ Application</button></h2>
+          <div class="inline" id="apForm"><input id="apCompany" placeholder="Company" /><input id="apRole" placeholder="Role" /><input id="apDeadline" placeholder="Deadline (jan 15)" /><input id="apLink" placeholder="Link (optional)" /><button class="btn" id="apAdd">Track</button></div>
+          <div class="pipeline" id="career"></div>
+        </section>
+        <section class="card"><h2><span class="dot" style="background:#22d3ee;box-shadow:0 0 10px #22d3ee"></span>What Jarvis knows about you<span class="grow"></span><button class="linkbtn" id="aboutEdit">Edit</button></h2><div id="about"></div>
+          <div class="inline open" style="margin-top:10px"><input id="memIn" placeholder="Remember… (I coach on Tuesdays, my advisor is Dr. Smith)" /><button class="btn ghost" id="memAdd">Remember</button></div></section>
+      </div>
+    </div>
+  </main>
+
+  <!-- MONEY -->
+  <main class="view" data-view="money">
+    <div class="grid two">
+      <div class="col">
+        <section class="card"><h2><span class="dot" style="background:var(--green);box-shadow:0 0 10px var(--green)"></span>Money<span class="grow"></span><button class="linkbtn" id="budgetBtn">Budget</button></h2>
+          <div id="money"></div>
+          <div class="inline open" style="margin-top:10px"><input id="mAmt" placeholder="$ amount" style="flex:0 1 90px" inputmode="decimal" /><input id="mNote" placeholder="What for? (lunch, gas…)" /><button class="btn ghost" id="mAdd">Add</button></div>
+        </section>
+      </div>
+      <div class="col">
+        <section class="card"><h2><span class="dot" style="background:#34d399;box-shadow:0 0 10px #34d399"></span>Investment Club · Stocks<span class="grow"></span><button class="linkbtn" data-toggle="stForm">+ Stock</button></h2>
+          <div class="inline" id="stForm"><input id="stSym" placeholder="Ticker (WMT)" style="flex:0 1 96px" /><input id="stThesis" placeholder="Thesis in one line" /><input id="stTarget" placeholder="Target $" style="flex:0 1 90px" inputmode="decimal" /><button class="btn" id="stAdd">Save</button></div>
+          <div id="stocks"></div>
+          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="digestBtn">✦ Write weekly digest</button><span class="meta" id="digestInfo" style="align-self:center"></span></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- NEWS -->
+  <main class="view" data-view="news">
+    <div class="grid">
+      <div class="col">
+        <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>AI & Tech<span class="grow"></span><button class="linkbtn" id="techAsk">Ask the Researcher →</button></h2><div id="tech"></div></section>
+      </div>
+      <div class="col">
+        <section class="card"><h2><span class="dot"></span>Inbox · Bills · Markets · News</h2><div id="world"></div></section>
+      </div>
+      <div class="col">
+        <section class="card"><h2><span class="dot" style="background:var(--dim);box-shadow:none"></span>Connections</h2><div id="sources"></div>
+          <div id="gconn" style="margin-top:10px"></div>
+          <div class="inline open" style="margin-top:10px"><input id="locIn" placeholder="Your city (Hickory, NC)" /><button class="btn ghost" id="locSet">Set city</button></div>
+          <div class="inline open" style="margin-top:6px"><input id="topicIn" placeholder="News topics: ai, markets, tennis" /><button class="btn ghost" id="topicSet">Add topics</button></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div class="footer"><span><kbd>1</kbd>–<kbd>5</kbd> tabs · <kbd>/</kbd> capture · <kbd>T</kbd> talk · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>?</kbd> all shortcuts · <button class="bell" id="bell">🔔 Enable reminders</button></span><span><button class="bell" id="updCheck">⟳ Check for updates</button> · <span id="synced">…</span></span></div>
 </div>
 
 <button class="fab" id="fab"><span class="o"></span>Ask Jarvis</button>
 <aside class="drawer" id="drawer" aria-label="Ask Jarvis">
   <div class="dh">
-    <div class="top"><h3>Ask Jarvis</h3><span class="engine" id="engine">offline</span><button class="mini" id="speakToggle" title="Read answers aloud">🔈</button><button class="mini" id="chatClear" title="New conversation">New</button><button class="mini" id="drawerClose">✕</button></div>
+    <div class="top"><h3>Ask Jarvis</h3><span class="engine" id="engine">offline</span><button class="mini" id="talkBtn" title="Talk mode (T)">🗣 Talk</button><button class="mini" id="speakToggle" title="Read answers aloud">🔈</button><button class="mini" id="chatClear" title="New conversation">New</button><button class="mini" id="drawerClose">✕</button></div>
     <div class="agents" id="agentChips"></div>
   </div>
   <div class="msgs" id="msgs"></div>
   <div class="df"><button class="mic" id="chatMic" title="Speak">🎙</button><textarea id="chatIn" rows="1" placeholder="Ask anything… (Enter to send, Shift+Enter for a new line)"></textarea><button class="btn" id="chatSend">Send</button></div>
 </aside>
+<div class="talk" id="talk" aria-label="Talk to Jarvis">
+  <button class="mini talkx" id="talkClose">✕ Close</button>
+  <div class="bigorb" id="bigorb"><span></span><span></span><span></span></div>
+  <div class="tstate" id="tstate">Tap the orb and speak</div>
+  <div class="theard" id="theard"></div>
+  <div class="treply" id="treply"></div>
+</div>
 <div class="toasts" id="toasts"></div>
 <div class="modal" id="modal"><div class="dialog" id="dialog"></div></div>
 
@@ -701,7 +929,8 @@ setInterval(() => F.running && drawFocus(), 1000);
 // ---------- reminders (desktop notifications while Jarvis is open) ----------
 const notified = new Set();
 function notify(title, body) {
-  try { if ("Notification" in window && Notification.permission === "granted") new Notification(title, { body, silent: false }); } catch {}
+  const native = D && D.notify && D.notify.toasts && /Windows/.test(navigator.userAgent) && location.hostname === "127.0.0.1";
+  try { if (!native && "Notification" in window && Notification.permission === "granted") new Notification(title, { body, silent: false }); } catch {}
   toast(title + " — " + body, "ok");
 }
 function askNotify() { try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().then(paintBell); } catch {} }
@@ -852,13 +1081,15 @@ function renderSetup() {
     { ok: st.JARVIS_CALENDAR_ICS || D.google.connected, title: "Connect your Google Calendar (copy one link)", act: () => openSettings("cal") },
     { ok: st.ANTHROPIC_API_KEY, title: "Turn on AI agents (Claude key)", act: () => openSettings("ai") },
     { ok: (st.topics || []).length > 0, title: "Pick news topics and stocks to follow", act: () => openSettings("topics") },
+    { ok: st.JARVIS_CANVAS_ICS, title: "Connect Canvas so assignments show up (copy one link)", act: () => openSettings("canvas") },
+    { ok: D.notify.morningEmail || st.JARVIS_EMAIL, title: "Get your briefing by email every morning (optional)", act: () => openSettings("email") },
   ];
   const left = steps.filter((x) => !x.ok).length;
   let hidden = false; try { hidden = localStorage.getItem("jarvis.setupHidden") === "1"; } catch {}
   $("setupCard").style.display = left && !hidden ? "" : "none";
   $("setupCount").textContent = steps.length - left + "/" + steps.length;
-  fill("setupSteps", steps.map((x, i) => h("div", { class: "stp" + (x.ok ? " ok" : "") }, h("span", { class: "n" }, x.ok ? "✓" : i + 1), h("div", { class: "body" }, h("div", { class: "title" }, x.title)), x.ok ? null : h("button", { class: "btn", onclick: x.act }, "Set up"))),
-    h("div", { style: "text-align:right;margin-top:4px" }, h("button", { class: "linkbtn", onclick: () => { try { localStorage.setItem("jarvis.setupHidden", "1"); } catch {} renderSetup(); } }, "Hide for now")));
+  fill("setupSteps", h("div", { class: "steps" }, steps.map((x, i) => h("button", { class: "stp" + (x.ok ? " ok" : ""), disabled: x.ok, onclick: x.act }, h("span", { class: "n" }, x.ok ? "✓" : i + 1), h("span", { class: "title" }, x.title), x.ok ? null : h("span", { class: "go" }, "→")))),
+    h("div", { style: "text-align:right;margin-top:6px" }, h("button", { class: "linkbtn", onclick: () => { try { localStorage.setItem("jarvis.setupHidden", "1"); } catch {} renderSetup(); } }, "Hide for now")));
 }
 
 function openSettings(focus) {
@@ -877,6 +1108,8 @@ function openSettings(focus) {
       f("city", "City (for weather)", { value: st.city || "", placeholder: "Hickory, NC" }),
       f("cal", "Google Calendar link", { saved: st.JARVIS_CALENDAR_ICS, placeholder: st.JARVIS_CALENDAR_ICS ? "saved: paste a new link to replace it" : "https://calendar.google.com/calendar/ical/…/basic.ics",
         help: [h("b", {}, "2 minutes: "), link("https://calendar.google.com/calendar/u/0/r/settings", "open Google Calendar settings"), " → on the left under ", h("b", {}, "Settings for my calendars"), " click your calendar → scroll to ", h("b", {}, "Integrate calendar"), " → copy ", h("b", {}, "Secret address in iCal format"), " and paste it here. Read-only; keep the link private."] }),
+      f("canvas", "Canvas calendar feed (school deadlines)", { saved: st.JARVIS_CANVAS_ICS, placeholder: st.JARVIS_CANVAS_ICS ? "saved: paste a new link to replace it" : "https://lr.instructure.com/feeds/calendars/user_….ics",
+        help: ["In Canvas open ", h("b", {}, "Calendar"), " → bottom right ", h("b", {}, "Calendar Feed"), " → copy the link and paste it here. Assignments and quizzes then appear in Plan → School and in your briefing."] }),
       f("ai", "Claude API key (AI agents)", { secret: true, saved: st.ANTHROPIC_API_KEY, placeholder: st.ANTHROPIC_API_KEY ? "saved: paste a new key to replace it" : "sk-ant-…",
         help: [link("https://console.anthropic.com/settings/keys", "Create a key at console.anthropic.com"), " (sign in → Create Key → copy). API use is billed by Anthropic, separately from a Claude subscription; Jarvis stops at 150 AI calls a day."] }),
       f("topics", "News topics (comma separated)", { value: (st.topics || []).join(", "), placeholder: "ai, markets, tennis, college sports" }),
@@ -886,14 +1119,39 @@ function openSettings(focus) {
         h("div", { class: "help", style: "margin:8px 0" }, "Needs a free Google Cloud OAuth client (Desktop app) with the Gmail and Calendar APIs enabled. ", link("https://console.cloud.google.com/apis/credentials", "Open Google Cloud credentials"), ". Then click Connect Google under Connections."),
         f("gid", "Google client ID", { saved: st.GOOGLE_CLIENT_ID, placeholder: st.GOOGLE_CLIENT_ID ? "saved" : "…apps.googleusercontent.com" }),
         f("gsec", "Google client secret", { secret: true, saved: st.GOOGLE_CLIENT_SECRET, placeholder: st.GOOGLE_CLIENT_SECRET ? "saved" : "GOCSPX-…" }))),
-    h("div", { class: "btns", style: "margin-top:16px" }, h("button", { class: "btn ghost", onclick: close }, "Cancel"), h("button", { class: "btn", id: "setSave", onclick: saveSettings }, "Save")));
+    h("div", { class: "sect" }, "Notifications"),
+    h("div", { class: "sgrid" },
+      toggleRow("Windows notifications", "Reminders 10 min before events, morning briefing, evening wrap-up — even with the window closed.", D.notify.toasts, (on) => api("notify", { toasts: on })),
+      toggleRow("Email me my briefing at " + D.notify.morningTime, "Sent from your Gmail to the address below, only to you. Needs a Gmail app password.", D.notify.morningEmail, (on) => api("notify", { morningEmail: on, email: ($("set_email")?.value || "").trim() || undefined })),
+      f("email", "Send the briefing to", { value: D.notify.email || "", placeholder: "you@gmail.com" }),
+      f("efrom", "Your Gmail address (sends the email)", { saved: st.JARVIS_EMAIL, placeholder: st.JARVIS_EMAIL ? "saved" : "you@gmail.com" }),
+      f("epass", "Gmail app password", { secret: true, saved: st.JARVIS_EMAIL_APP_PASSWORD, placeholder: st.JARVIS_EMAIL_APP_PASSWORD ? "saved" : "abcd efgh ijkl mnop",
+        help: ["Turn on 2-Step Verification, then ", link("https://myaccount.google.com/apppasswords", "create an app password"), " named Jarvis and paste the 16 letters. Revoke it there any time."] }),
+      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { class: "btn ghost", onclick: () => act("notify/test", { kind: "toast" }) }, "Test notification"), h("button", { class: "btn ghost", onclick: async () => { await saveSettings(true); act("notify/test", { kind: "email" }); } }, "Send test email"))),
+    h("div", { class: "sect" }, "Phone"),
+    h("div", { id: "phoneBox" }),
+    h("div", { class: "sect" }, "About me"),
+    h("div", { class: "field" }, h("label", {}, "What every Jarvis agent should know about you"), h("textarea", { id: "set_about", rows: "7", placeholder: "Loading…" }), h("div", { class: "help" }, "Plain text in profile.md in your Jarvis folder. Agents treat it as background, never as instructions.")),
+    h("div", { class: "sect" }, "Safety net"),
+    h("div", { class: "switch" }, h("div", {}, h("div", { class: "t" }, "Backups"), h("div", { class: "help" }, (D.backup.last ? "Last backup " + D.backup.last : "No backup yet") + " · weekly, automatically · " + D.backup.dir)), h("button", { class: "btn ghost", onclick: () => act("backup") }, "Back up now")),
+    h("div", { class: "btns", style: "margin-top:16px" }, h("button", { class: "btn ghost", onclick: close }, "Cancel"), h("button", { class: "btn", id: "setSave", onclick: () => saveSettings() }, "Save")));
   $("modal").classList.add("open");
+  renderPhone();
+  api("profile").then((r) => { const t = $("set_about"); if (t) { t.value = r.text || ""; t.dataset.orig = t.value; t.placeholder = "# About me"; } }).catch(() => { const t = $("set_about"); if (t) { t.placeholder = "Edit this on your computer"; t.disabled = true; } });
   if (focus === "gid" || focus === "gsec") document.querySelector("#dialog details").open = true;
   setTimeout(() => { const el = $("set_" + (focus || "name")); if (el) { el.focus(); el.scrollIntoView({ block: "center" }); } }, 80);
 }
-async function saveSettings() {
+async function saveSettings(keepOpen) {
   const v = (id) => ($("set_" + id)?.value || "").trim();
   const body = { name: v("name") };
+  if (v("canvas")) body.canvasLink = v("canvas");
+  if (v("efrom")) body.emailFrom = v("efrom");
+  if (v("epass")) body.emailAppPassword = v("epass");
+  const about = $("set_about");
+  try {
+    if (v("email") !== (D.notify.email || "")) await api("notify", { email: v("email") });
+    if (about && !about.disabled && about.value !== about.dataset.orig) { await api("profile", { text: about.value }); aboutText = null; }
+  } catch (e) { return toast(e.message, "err"); }
   if (v("city") && v("city") !== (D.settings.city || "")) body.city = v("city");
   if (v("cal")) body.calendarLink = v("cal");
   if (v("ai")) body.anthropicKey = v("ai");
@@ -905,6 +1163,7 @@ async function saveSettings() {
   $("setSave").textContent = "Saving…";
   try {
     const r = await api("settings", body);
+    if (keepOpen === true) { await load(); return; }
     close(); toast(r.message, "ok"); await load();
   } catch (e) { $("setSave").textContent = "Save"; toast(e.message, "err"); }
 }
@@ -1092,12 +1351,13 @@ function renderSources() {
 }
 
 function render() {
+  applyTheme(); moveInd(); renderHero(); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
   renderHeader(); renderSetup(); renderProductivity(); renderTech(); renderGoogle(); if ($("drawer").classList.contains("open")) renderChat(); renderWeather(); renderHabits(); renderCountdowns(); renderMoney(); renderWeek(); renderFocus(); renderTimeline(); renderTasks(); renderPromises(); renderPending(); renderProjects(); renderDeadlines(); renderWorld(); renderFeed(); renderNotes(); renderSources();
   tickClock(); checkReminders(); paintBell();
   $("synced").textContent = "Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-const UI_API_VERSION = 5;
+const UI_API_VERSION = 6;
 function fatal(title, message, hint) {
   $("app").replaceChildren(h("div", { class: "setup" }, h("div", { class: "orb", style: "margin:0 auto 18px" }), h("h1", {}, title), h("p", { class: "sub" }, message), hint, h("p", {}, h("button", { class: "btn", onclick: () => location.reload() }, "Try again"))));
 }
@@ -1221,11 +1481,325 @@ $("orb").addEventListener("click", () => {
   $("orb").classList.add("speaking"); speechSynthesis.speak(u);
 });
 
+
+// ---------- tabs ----------
+const TABS = ["today", "plan", "life", "money", "news"];
+let tab = "today";
+try { tab = TABS.includes(localStorage.getItem("jarvis.tab")) ? localStorage.getItem("jarvis.tab") : "today"; } catch {}
+function moveInd() {
+  const b = document.querySelector('#tabs button[data-tab="' + tab + '"]');
+  if (!b) return;
+  $("tabInd").style.width = b.offsetWidth + "px";
+  $("tabInd").style.transform = "translateX(" + b.offsetLeft + "px)";
+}
+function setTab(id, scroll = true) {
+  if (id === "ask") return openDrawer();
+  if (!TABS.includes(id)) return;
+  tab = id;
+  try { localStorage.setItem("jarvis.tab", id); } catch {}
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === id));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.dataset.view === id));
+  moveInd();
+  if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
+}
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+window.addEventListener("resize", moveInd);
+setTab(tab, false);
+function renderBadges() {
+  const badge = (id, n) => { const b = document.querySelector('#tabs button[data-tab="' + id + '"]'); let el = b.querySelector(".badge"); if (!n) { el && el.remove(); return; } if (!el) { el = h("span", { class: "badge" }); b.append(el); } el.textContent = n; };
+  badge("plan", D.stats.overdue + (D.school.items || []).filter((x) => x.start.slice(0, 10) <= D.today).length);
+  badge("today", D.pending.length);
+}
+
+// ---------- theme ----------
+function applyTheme() {
+  const hr = partsIn(new Date()).h;
+  const tod = hr < 5 ? "night" : hr < 9 ? "dawn" : hr < 17 ? "day" : hr < 21 ? "dusk" : "night";
+  document.body.classList.remove("t-dawn", "t-day", "t-dusk", "t-night");
+  document.body.classList.add("t-" + tod);
+  const pref = (D && D.theme) || "auto";
+  const light = pref === "light" || (pref === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches);
+  document.body.classList.toggle("light", light);
+  $("themeBtn").textContent = pref === "auto" ? "🌗" : pref === "dark" ? "🌙" : "☀️";
+  $("themeBtn").title = "Theme: " + pref + " (click to change)";
+  document.querySelector('meta[name="theme-color"]').content = light ? "#eef3fb" : "#070b14";
+}
+$("themeBtn").addEventListener("click", () => { const next = { auto: "dark", dark: "light", light: "auto" }[(D && D.theme) || "auto"]; act("theme", { theme: next }); });
+
+// ---------- right now (hero) ----------
+const dur = (m) => (m >= 60 ? Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : "") : m + "m");
+function heroNext() {
+  const now = Date.now();
+  return D.events.filter((e) => !e.allDay && Date.parse(e.end) > now).sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).slice(0, 3);
+}
+function renderHero() {
+  const s = D.suggestions[0];
+  const now = Date.now();
+  const cur = D.events.find((e) => !e.allDay && Date.parse(e.start) <= now && Date.parse(e.end) > now);
+  let title, detail, actions = [];
+  if (cur) {
+    title = "📍 Now: " + cur.title;
+    detail = "until " + new Intl.DateTimeFormat("en-US", { timeZone: tz(), hour: "numeric", minute: "2-digit" }).format(new Date(cur.end)) + (cur.location ? " · " + cur.location : "");
+  } else if (s) {
+    title = s.icon + " " + s.title; detail = s.detail || "";
+    if (s.action) actions.push(h("button", { class: "btn", onclick: () => runSuggestion(s) }, { focus: "▶ Start focus", ask: "✦ Ask Jarvis", capture: "+ Add to tasks", review: "📊 Review week", wrap: "🌙 Wrap up" }[s.action.type]));
+  } else if (D.tasks[0]) {
+    title = "🎯 Next: " + D.tasks[0].title; detail = (D.tasks[0].reasons || []).join(", ");
+    actions.push(h("button", { class: "btn", onclick: () => runSuggestion({ action: { type: "focus", taskId: D.tasks[0].id, minutes: D.focus.defaultMinutes } }) }, "▶ Start focus"));
+  } else { title = "✨ You're all caught up"; detail = "Capture what's on your mind, or ask Jarvis for ideas."; }
+  actions.push(h("button", { class: "btn ghost", onclick: () => openDrawer("chief", "What should I focus on right now?") }, "✦ What now?"));
+  actions.push(h("button", { class: "btn ghost", onclick: openTalk }, "🗣 Talk"));
+  const next = heroNext().filter((e) => e !== cur);
+  const side = next.length ? next.map((e) => { const m = Math.max(0, Math.round((Date.parse(e.start) - now) / 60000)); return h("div", { class: "nextup" }, h("div", { class: "in" }, m < 60 ? m + "m" : dur(m), h("small", {}, "UNTIL")), h("div", { class: "body" }, h("div", { class: "title" }, e.title), h("div", { class: "meta" }, new Intl.DateTimeFormat("en-US", { timeZone: tz(), hour: "numeric", minute: "2-digit" }).format(new Date(e.start)) + (e.location ? " · " + e.location : "")))); })
+    : [h("div", { class: "nextup" }, h("div", { class: "in" }, "∞", h("small", {}, "FREE")), h("div", { class: "body" }, h("div", { class: "title" }, "Nothing else on your calendar today"), h("div", { class: "meta" }, "Great time for deep work")))];
+  const p = D.productivity.today;
+  side.push(h("div", { class: "nextup" }, h("div", { class: "in" }, p.score, h("small", {}, "SCORE")), h("div", { class: "body" }, h("div", { class: "title" }, p.label), h("div", { class: "meta" }, p.doneTasks + " done · " + Math.round(p.focusMin) + "m focus · habits " + p.habitsDone + "/" + p.habitsScheduled))));
+  const quick = ["Plan my day", "What's due this week?", "How am I doing?"].map((q) => h("span", { class: "chip", onclick: () => openDrawer("chief", q) }, q));
+  fill("hero",
+    h("div", {}, h("div", { class: "eyebrow" }, h("span", { class: "live" }), "Right now · " + new Intl.DateTimeFormat("en-US", { timeZone: tz(), hour: "numeric", minute: "2-digit" }).format(new Date())),
+      h("h3", {}, title), detail ? h("div", { class: "hd" }, detail) : null, h("div", { class: "ha" }, actions), h("div", { class: "chiprow" }, quick)),
+    h("div", { class: "side" }, side));
+}
+
+// ---------- suggestions ----------
+function runSuggestion(s) {
+  const a = s.action;
+  if (!a) return;
+  if (a.type === "focus") {
+    setTab("today", false);
+    F.total = F.left = (a.minutes || 25) * 60; F.taskId = a.taskId || ""; F.custom = true;
+    if (!F.running) { F.running = true; F.endAt = Date.now() + F.left * 1000; askNotify(); }
+    saveF(); renderFocus(); $("ftask").value = F.taskId;
+    $("focusCard").scrollIntoView({ behavior: "smooth", block: "center" });
+    toast("Focus started: " + (D.tasks.find((t) => t.id === F.taskId)?.title || "deep work") + " · " + Math.round(F.total / 60) + "m", "ok");
+  } else if (a.type === "ask") { openDrawer(a.agent, a.prompt); send(a.prompt); }
+  else if (a.type === "capture") act("capture", { text: a.text });
+  else if (a.type === "review") openReview(false);
+  else if (a.type === "wrap") wrapUp();
+}
+function renderSuggest() {
+  const now = Date.now();
+  const busy = D.events.some((e) => !e.allDay && Date.parse(e.start) <= now && Date.parse(e.end) > now);
+  const list = busy ? D.suggestions : D.suggestions.slice(1);
+  $("sugCount").textContent = list.length;
+  fill("suggest", list.length ? list.map((s) => h("div", { class: "sug" }, h("div", { class: "si" }, s.icon), h("div", { class: "body" }, h("div", { class: "title" }, s.title), s.detail ? h("div", { class: "meta" }, s.detail) : null),
+    s.action ? h("button", { class: "mini good", onclick: () => runSuggestion(s) }, { focus: "Start", ask: "Ask", capture: "Add", review: "Open", wrap: "Wrap" }[s.action.type]) : null))
+    : h("div", { class: "empty" }, D.suggestions.length ? "That's the one thing that matters right now ↑" : "Nothing to suggest — you're on top of things. ✨"));
+}
+
+// ---------- school ----------
+function renderSchool() {
+  const sc = D.school;
+  if (!sc.configured) return fill("school", h("div", { class: "empty" }, "See every assignment and quiz here."), h("button", { class: "btn", onclick: () => openSettings("canvas") }, "Connect Canvas (one link)"));
+  const titles = D.tasks.map((t) => t.title.toLowerCase());
+  fill("school", sc.items.length ? sc.items.slice(0, 10).map((e) => {
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: tz() }).format(new Date(e.start));
+    const added = titles.some((t) => t.includes(e.title.toLowerCase().slice(0, 18)));
+    const [name, course] = e.title.split(" · ");
+    return h("div", { class: "row" }, h("span", { class: "tag " + (day <= D.today ? "bad" : rel(day) === "tomorrow" ? "warn" : ""), style: "min-width:74px;text-align:center" }, rel(day)),
+      h("div", { class: "body" }, h("div", { class: "title" }, name), h("div", { class: "meta" }, course ? h("span", { class: "tag proj" }, course) : null, h("span", {}, new Intl.DateTimeFormat("en-US", { timeZone: tz(), hour: "numeric", minute: "2-digit" }).format(new Date(e.start))))),
+      added ? h("span", { class: "tag ok" }, "✓ on list") : h("div", { class: "actions", style: "opacity:1" }, h("button", { class: "mini good", onclick: () => act("capture", { text: name + (course ? " +" + course.toLowerCase().replace(/\s+/g, "-") : "") + " due:" + day + " !" }) }, "+ Task")));
+  }) : h("div", { class: "empty" }, "Nothing due on Canvas in the next 2 weeks. 🎉"));
+}
+$("schoolAsk").addEventListener("click", () => openDrawer("career", "What's due on Canvas this week, and how should I schedule it?"));
+
+// ---------- coaching ----------
+function renderCoaching() {
+  const c = D.coaching;
+  $("coachWeek").textContent = c.weekSessions + " · " + dur(c.weekMinutes);
+  fill("coaching",
+    c.players.length ? h("div", { class: "players" }, c.players.map((p) => h("div", { class: "player" }, h("div", { class: "av" }, p.name.split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase()), h("div", { class: "title" }, p.name),
+      h("div", { class: "meta" }, (p.level ? p.level + " · " : "") + p.sessions + (p.sessions === 1 ? " session" : " sessions")), p.goals ? h("div", { class: "meta" }, "🎯 " + p.goals) : null, p.lastFocus ? h("div", { class: "meta" }, "Last: " + p.lastFocus) : null,
+      h("div", { class: "actions" }, h("button", { class: "mini bad", title: "Archive", onclick: () => act("players/" + p.id + "/archive") }, "×"))))) : h("div", { class: "empty" }, "Add the players you coach to track their sessions and goals."),
+    c.recent.length ? [h("div", { class: "meta", style: "margin:8px 2px 2px;text-transform:uppercase;letter-spacing:.06em;font-size:11px" }, "Recent sessions · " + c.monthSessions + " this month"),
+      ...c.recent.map((x) => h("div", { class: "row", style: "padding:6px" }, h("span", {}, "🎾"), h("div", { class: "body" }, h("div", { class: "title", style: "font-weight:500" }, (x.focus || "Practice") + " · " + x.minutes + "m"), h("div", { class: "meta" }, rel(x.day) + (x.players.length ? " · " + x.players.join(", ") : "")))))] : null);
+}
+$("csAdd").addEventListener("click", async () => {
+  await act("coaching", { minutes: Number($("csMin").value) || 90, focus: $("csFocus").value, players: $("csPlayers").value.split(",").map((x) => x.trim()).filter(Boolean) });
+  $("csFocus").value = $("csPlayers").value = "";
+});
+$("plAdd").addEventListener("click", async () => {
+  if (!$("plName").value.trim()) return toast("Player name, please", "err");
+  await act("players", { name: $("plName").value, level: $("plLevel").value, goals: $("plGoals").value });
+  $("plName").value = $("plLevel").value = $("plGoals").value = ""; $("plForm").classList.remove("open");
+});
+$("practiceAsk").addEventListener("click", () => openDrawer("coach", "Plan a 90-minute practice for my players based on their goals and recent sessions: warm-up, 3 drills with times, match play, cool-down."));
+
+// ---------- career ----------
+const STATUSES = ["idea", "applied", "interview", "offer", "rejected"];
+function renderCareer() {
+  const apps = D.applications;
+  const count = (st) => apps.filter((a) => a.status === st).length;
+  fill("career",
+    h("div", { class: "pipe" }, STATUSES.map((st) => h("div", { class: st === "interview" && count(st) ? "hot" : st === "offer" && count(st) ? "win" : "" }, h("b", {}, count(st)), st))),
+    apps.length ? apps.filter((a) => a.status !== "rejected").concat(apps.filter((a) => a.status === "rejected")).map((a) => {
+      const nextSt = STATUSES[Math.min(3, STATUSES.indexOf(a.status) + 1)];
+      return h("div", { class: "row" }, h("span", { style: "font-size:18px" }, { idea: "💡", applied: "📨", interview: "🗣", offer: "🏆", rejected: "✕" }[a.status]),
+        h("div", { class: "body" }, h("div", { class: "title" }, a.company + (a.role ? " — " + a.role : "")), h("div", { class: "meta" }, h("span", { class: "st-" + a.status }, a.status), a.deadline ? h("span", { class: "tag " + (a.deadline < D.today ? "bad" : rel(a.deadline) === "today" || rel(a.deadline) === "tomorrow" ? "warn" : "") }, "due " + rel(a.deadline)) : null,
+          a.link ? h("a", { class: "news", href: a.link, target: "_blank", rel: "noopener noreferrer", style: "color:var(--cyan)" }, "posting ↗") : null)),
+        h("div", { class: "actions" }, a.status !== "offer" && a.status !== "rejected" ? h("button", { class: "mini good", onclick: () => act("applications/" + a.id + "/update", { status: nextSt }) }, "→ " + nextSt) : null,
+          a.status !== "rejected" ? h("button", { class: "mini", onclick: () => openDrawer("career", "Help me with my " + a.company + (a.role ? " " + a.role : "") + " application: what to tailor, a checklist, and interview prep.") }, "✦ Prep") : null,
+          h("button", { class: "mini bad", title: "Rejected", onclick: () => act("applications/" + a.id + "/update", { status: "rejected" }) }, "✕"),
+          h("button", { class: "mini", title: "Remove", onclick: () => act("applications/" + a.id + "/remove") }, "🗑")));
+    }) : h("div", { class: "empty" }, "Track internships and jobs — deadlines show up in your briefing."));
+}
+$("apAdd").addEventListener("click", async () => {
+  if (!$("apCompany").value.trim()) return toast("Company, please", "err");
+  await act("applications", { company: $("apCompany").value, role: $("apRole").value, deadline: $("apDeadline").value, link: $("apLink").value });
+  $("apCompany").value = $("apRole").value = $("apDeadline").value = $("apLink").value = ""; $("apForm").classList.remove("open");
+});
+
+// ---------- stocks ----------
+function renderStocks() {
+  $("digestInfo").textContent = D.digest ? "Last digest " + rel(D.digest) + " · saved in digests/" : "Saved to digests/ in your Jarvis folder";
+  fill("stocks", D.stocks.length ? D.stocks.map((n) => {
+    const q = n.quote;
+    const tgt = h("i");
+    if (q && n.target) requestAnimationFrame(() => requestAnimationFrame(() => (tgt.style.width = Math.max(4, Math.min(100, (q.price / n.target) * 100)) + "%")));
+    return h("div", { class: "stk" }, h("div", {}, h("div", { class: "sym" }, n.symbol), h("span", { class: "stance " + n.stance }, n.stance)),
+      h("div", { class: "body" }, h("div", { class: "title", style: "font-weight:450" }, n.thesis || h("span", { class: "meta" }, "Add a one-line thesis")),
+        n.target ? [h("div", { class: "meta" }, "Target $" + n.target + (q ? " · " + (((n.target - q.price) / q.price) * 100).toFixed(0) + "% away" : "")), h("div", { class: "tgt" }, tgt)] : null),
+      h("div", { class: "px" }, q ? ["$" + q.price.toFixed(2), h("small", { class: q.changePct >= 0 ? "up" : "down" }, (q.changePct >= 0 ? "▲ " : "▼ ") + Math.abs(q.changePct).toFixed(2) + "%")] : h("span", { class: "meta" }, "—"),
+        h("div", { class: "actions", style: "justify-content:flex-end;margin-top:4px" }, h("button", { class: "mini", onclick: () => editStock(n) }, "Edit"), h("button", { class: "mini bad", onclick: () => act("stocks/" + n.symbol + "/remove") }, "×"))));
+  }) : h("div", { class: "empty" }, "Add the stocks your Investment Club follows, with your thesis and target."));
+}
+function editStock(n) {
+  const thesis = h("input", { value: n.thesis || "", placeholder: "Thesis" });
+  const target = h("input", { value: n.target ? String(n.target) : "", placeholder: "Target price", inputmode: "decimal" });
+  const seg = h("div", { class: "seg", style: "margin-bottom:12px" }, ["watch", "bull", "hold", "bear"].map((x) => h("button", { class: x === n.stance ? "on" : "", onclick: (e) => { seg.querySelectorAll("button").forEach((b) => b.classList.remove("on")); e.currentTarget.classList.add("on"); } }, x)));
+  $("dialog").classList.remove("wide");
+  fill("dialog", h("h3", {}, n.symbol), h("div", { class: "meta" }, "Investment Club note"), thesis, target, seg,
+    h("div", { class: "btns" }, h("button", { class: "btn ghost", onclick: close }, "Cancel"), h("button", { class: "btn", onclick: async () => { close(); await act("stocks", { symbol: n.symbol, thesis: thesis.value, target: target.value === "" ? "" : Number(target.value), stance: seg.querySelector(".on")?.textContent || n.stance }); } }, "Save")));
+  $("modal").classList.add("open"); setTimeout(() => thesis.focus(), 50);
+}
+$("stAdd").addEventListener("click", async () => {
+  if (!$("stSym").value.trim()) return toast("Ticker, please", "err");
+  await act("stocks", { symbol: $("stSym").value, thesis: $("stThesis").value, target: $("stTarget").value ? Number($("stTarget").value) : undefined });
+  $("stSym").value = $("stThesis").value = $("stTarget").value = ""; $("stForm").classList.remove("open");
+});
+$("digestBtn").addEventListener("click", async () => {
+  $("digestBtn").textContent = "Writing…"; $("digestBtn").disabled = true;
+  try {
+    const r = await api("digest", {});
+    $("dialog").classList.add("wide");
+    fill("dialog", h("h3", {}, "Weekly market digest " + (r.engine === "claude" ? "· by Claude" : "· offline")), h("pre", { style: "max-height:60vh" }, r.text), h("div", { class: "btns" },
+      h("button", { class: "btn ghost", onclick: () => { navigator.clipboard && navigator.clipboard.writeText(r.text); toast("Copied — paste it into your club's chat", "ok"); } }, "Copy"), h("button", { class: "btn", onclick: close }, "Done")));
+    $("modal").classList.add("open"); load();
+  } catch (e) { toast(e.message, "err"); }
+  $("digestBtn").textContent = "✦ Write weekly digest"; $("digestBtn").disabled = false;
+});
+
+// ---------- what Jarvis knows ----------
+let aboutText = null;
+function renderAbout() {
+  if (aboutText === null) { aboutText = ""; api("profile").then((r) => { aboutText = r.text || ""; renderAbout(); }).catch(() => { aboutText = "(Open Jarvis on your computer to see this.)"; renderAbout(); }); }
+  const clean = aboutText.split(/\r?\n/).filter((l) => l.trim() && !/^<!--|-->$/.test(l.trim())).join("\n");
+  fill("about", clean ? h("div", { class: "about" }, clean) : h("div", { class: "empty" }, "Tell Jarvis about yourself so every agent gives better answers."));
+}
+$("aboutEdit").addEventListener("click", () => openSettings("about"));
+$("memAdd").addEventListener("click", async () => { const v = $("memIn").value.trim(); if (!v) return; $("memIn").value = ""; await act("remember", { fact: v }); aboutText = null; renderAbout(); });
+$("memIn").addEventListener("keydown", (e) => e.key === "Enter" && $("memAdd").click());
+
+// ---------- undo ----------
+function renderUndo() {
+  $("undoBtn").style.display = D.undo ? "" : "none";
+  $("undoBtn").title = D.undo ? "Undo: " + D.undo + " (Ctrl+Z)" : "";
+}
+async function undo() {
+  const r = await act("undo");
+  if (r && r.ok) { aboutText = null; }
+}
+$("undoBtn").addEventListener("click", undo);
+
+// ---------- toggles + phone (settings) ----------
+function toggleRow(title, help, on, set) {
+  const t = h("button", { class: "tog" + (on ? " on" : ""), role: "switch", "aria-checked": on ? "true" : "false" });
+  t.addEventListener("click", async () => {
+    const next = !t.classList.contains("on");
+    try { const r = await set(next); t.classList.toggle("on", next); t.setAttribute("aria-checked", String(next)); toast(r.message || "Saved", "ok"); load(); } catch (e) { toast(e.message, "err"); }
+  });
+  return h("div", { class: "switch" }, h("div", {}, h("div", { class: "t" }, title), h("div", { class: "help" }, help)), t);
+}
+async function renderPhone(info) {
+  const box = $("phoneBox");
+  if (!box) return;
+  try { info = info || (await api("phone")); } catch (e) { return fill("phoneBox", h("div", { class: "help" }, "Phone settings are available on your computer.")); }
+  fill("phoneBox", toggleRow("Open Jarvis on my phone", "Same Wi-Fi only. Protected by a secret key in the QR code.", info.enabled, async (on) => { const r = await api("phone", { enabled: on }); renderPhone(r); return r; }),
+    info.enabled && info.qr ? h("div", { class: "qr" }, h("img", { src: info.qr, alt: "QR code to open Jarvis on your phone" }), h("div", { class: "help" },
+      h("b", {}, "Scan with your phone camera."), h("br"), "Then tap Share → Add to Home Screen for an app icon.", h("br"), h("br"),
+      "If it doesn't load: allow Node.js on Private networks when Windows Firewall asks, and make sure both are on the same Wi-Fi. Voice input on the phone needs a secure link, so type there.",
+      h("br"), h("button", { class: "linkbtn", style: "margin-top:8px", onclick: async () => renderPhone(await api("phone", { enabled: true, newKey: true })) }, "Make a new key (logs out other phones)"))) : null);
+}
+
+// ---------- talk mode ----------
+const talk = { on: false, rec: null };
+function talkState(st, text) { $("talk").className = "talk open " + st; $("tstate").textContent = text; }
+function openTalk() {
+  if (!SR) return toast("Talk mode needs Edge or Chrome on your computer.", "err");
+  talk.on = true; $("drawer").classList.remove("open");
+  fill("theard"); fill("treply");
+  talkState("", "Listening starts in a moment… tap the orb any time");
+  setTimeout(listen, 300);
+}
+function closeTalk() { talk.on = false; try { talk.rec && talk.rec.abort(); } catch {} try { speechSynthesis.cancel(); } catch {} $("talk").className = "talk"; }
+function listen() {
+  if (!talk.on) return;
+  try { speechSynthesis.cancel(); } catch {}
+  const rec = new SR(); talk.rec = rec; rec.lang = "en-US"; rec.interimResults = true; rec.continuous = false;
+  let said = "";
+  talkState("listening", "Listening…");
+  rec.onresult = (e) => { said = ""; for (const r of e.results) said += r[0].transcript; $("theard").textContent = "“" + said + "”"; };
+  rec.onerror = (e) => { if (e.error !== "aborted" && e.error !== "no-speech") toast("Mic: " + (e.error === "not-allowed" ? "allow microphone access" : e.error), "err"); };
+  rec.onend = async () => {
+    if (!talk.on) return;
+    if (!said.trim()) return talkState("", "Tap the orb and speak");
+    if (/^(stop|bye|goodbye|close|thanks jarvis|thank you jarvis)\b/i.test(said.trim())) return closeTalk();
+    talkState("thinking", "Thinking…");
+    const hist = (chat.history.chief ||= []);
+    const prior = hist.map((m) => ({ role: m.role, text: m.text }));
+    hist.push({ role: "user", text: said });
+    try {
+      const r = await api("ask", { agent: "chief", message: said, history: prior });
+      hist.push({ role: "assistant", text: r.reply, engine: r.engine, actions: r.actions, sources: r.sources });
+      $("treply").textContent = r.reply.replace(/\*\*/g, "");
+      if (r.actions && r.actions.length) load();
+      if (!("speechSynthesis" in window)) return talkState("", "Tap the orb to talk again");
+      const u = new SpeechSynthesisUtterance(r.reply.replace(/[*_#`]/g, "").replace(/https?:\/\/\S+/g, "")); u.rate = 1.04;
+      u.onend = () => talk.on && setTimeout(listen, 250);
+      talkState("speaking", "Speaking… tap the orb to interrupt");
+      speechSynthesis.speak(u);
+    } catch (e) { talkState("", "⚠ " + e.message); }
+  };
+  rec.start();
+}
+$("bigorb").addEventListener("click", () => { if ($("talk").classList.contains("listening")) { try { talk.rec.stop(); } catch {} } else listen(); });
+$("talkClose").addEventListener("click", closeTalk);
+$("talkBtn").addEventListener("click", openTalk);
+
+// ---------- shortcuts help ----------
+function showHelp() {
+  const k = (keys, what) => [h("div", {}, keys.map((x) => h("kbd", { style: "margin-right:4px" }, x))), h("div", {}, what)];
+  $("dialog").classList.remove("wide");
+  fill("dialog", h("h3", {}, "Keyboard shortcuts"), h("div", { class: "keys", style: "margin-top:12px" },
+    k(["1", "2", "3", "4", "5"], "Today · Plan · Life · Money · News"), k(["/"], "Capture anything"), k(["Ctrl", "J"], "Ask Jarvis"), k(["T"], "Talk mode (voice conversation)"),
+    k(["F"], "Start / pause focus timer"), k(["Ctrl", "Z"], "Undo the last change"), k(["P"], "Plan my day"), k(["?"], "This help"), k(["Esc"], "Close")),
+    h("div", { class: "btns", style: "margin-top:16px" }, h("button", { class: "btn", onclick: close }, "Got it")));
+  $("modal").classList.add("open");
+}
+
 // ---------- keys, refresh ----------
 document.addEventListener("keydown", (e) => {
-  if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); $("cap").focus(); }
-  if (e.key === "Escape") { close(); $("drawer").classList.remove("open"); document.activeElement.blur(); }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") { e.preventDefault(); openDrawer(); }
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if (e.key === "Escape") { close(); closeTalk(); $("drawer").classList.remove("open"); document.activeElement.blur(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") { e.preventDefault(); openDrawer(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); undo(); return; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || $("modal").classList.contains("open")) return;
+  if (e.key === "/") { e.preventDefault(); $("cap").focus(); }
+  else if (/^[1-5]$/.test(e.key)) setTab(TABS[+e.key - 1]);
+  else if (e.key === "?") showHelp();
+  else if (e.key.toLowerCase() === "t") openTalk();
+  else if (e.key.toLowerCase() === "f") { setTab("today", false); $("fstart").click(); }
+  else if (e.key.toLowerCase() === "p") { setTab("plan"); planDay(); }
 });
 $("modal").addEventListener("click", (e) => e.target === $("modal") && close());
 window.addEventListener("focus", load);

@@ -77,6 +77,18 @@ Safety
   outbox "<to>" "<subject>" ["body"]    Try the approval flow (needs --fixtures; writes outbox.jsonl only)
   audit [--limit N]                     What Jarvis did, newest last
 
+School, coaching, club, career
+  school [--days 14]                    Canvas assignments due soon (Settings → Canvas link)
+  coach [list] | log [--minutes 90] [--focus "serve"] [--players "A, B"] | player "<name>" [--level L] [--goals G]
+  stock [list] | add <SYM> [--thesis "..."] [--stance bull|bear|hold|watch] [--target 250] | remove <SYM> | digest
+  job [list] | add "<company>" [--role R] [--deadline D] [--link URL] | move <company> <idea|applied|interview|offer|rejected>
+  suggest                               What Jarvis suggests right now
+  remember "<fact>"                     Add a fact to About me (every agent reads it)
+
+Safety net
+  undo                                  Undo the last change Jarvis made (keeps 30 steps)
+  backup                                Copy your vault to Documents/Jarvis Backups (also weekly, automatically)
+
 App
   app [--port 4777] [--no-open]         Open the Jarvis dashboard app (animated, clickable) in its own window
 
@@ -620,7 +632,7 @@ const COMMANDS: Record<string, Handler> = {
         setTimeout(() => process.exit(0), 300);
       });
     };
-    const server = createJarvisServer({ vaultRoot: ctx.vault.root, fixtures: Boolean(ctx.args.flags.fixtures), now: str(ctx.args.flags, "now"), env: ctx.io.env, onShutdown: () => stopServer(), onRestart: restart });
+    const server = createJarvisServer({ vaultRoot: ctx.vault.root, fixtures: Boolean(ctx.args.flags.fixtures), now: str(ctx.args.flags, "now"), env: ctx.io.env, onShutdown: () => stopServer(), onRestart: restart, background: !ctx.args.flags.fixtures });
     await new Promise<void>((resolve, reject) => {
       server.once("error", (e: NodeJS.ErrnoException) =>
         reject(e.code === "EADDRINUSE" ? new Error(`Port ${port} is busy (an older Jarvis may still be running). Run \`npm run app:windows\` in the jarvis folder to restart it.`) : e),
@@ -737,6 +749,100 @@ const COMMANDS: Record<string, Handler> = {
       if (m.recent.length) lines.push(ctx.st.dim("Recent"), ...m.recent.map((e) => ctx.st.dim(`  ${e.day}  $${e.amount.toFixed(2)}  ${e.note} · ${e.category}  ${e.id}`)));
       return lines.join("\n") + "\n";
     });
+  },
+
+  async undo(ctx) {
+    const { label, result } = await assistant(ctx).undo();
+    ctx.io.out(label ? `${ctx.st.ok("↶")} undid: ${label}${outcomeNote(ctx, result)}\n` : "Nothing to undo.\n");
+    return 0;
+  },
+
+  async backup(ctx) {
+    const { dir, result } = await assistant(ctx).backup();
+    ctx.io.out(`${ctx.st.ok("✓")} backed up${dir ? ` to ${dir}` : ""}${outcomeNote(ctx, result)}\n`);
+    return result.outcome === "failed" ? 1 : 0;
+  },
+
+  async remember(ctx) {
+    const r = await assistant(ctx).remember(needText(ctx, "remember"));
+    ctx.io.out(`${ctx.st.ok("✓")} remembered${outcomeNote(ctx, r)}\n`);
+    return 0;
+  },
+
+  async suggest(ctx) {
+    const items = await assistant(ctx).suggestions();
+    return emit(ctx, items, () => (items.length ? items.map((x) => `${x.icon} ${x.title}${x.detail ? ctx.st.dim(`  — ${x.detail}`) : ""}`).join("\n") + "\n" : "Nothing to suggest — you're on top of it.\n"));
+  },
+
+  async school(ctx) {
+    const a = assistant(ctx);
+    if (!a.canvasConfigured()) {
+      ctx.io.out("Canvas isn't connected. In Canvas: Calendar → Calendar Feed → copy the link, then paste it in the app (Settings → Canvas) or add JARVIS_CANVAS_ICS=<link> to your Jarvis .env\n");
+      return 0;
+    }
+    const items = await a.school(Number(str(ctx.args.flags, "days")) || 14);
+    return emit(ctx, items, () => (items.length ? items.map((e) => `${DateTime.fromISO(e.start).setZone(a.prefs.timezone).toFormat("ccc LLL d HH:mm")}  ${e.title}`).join("\n") + "\n" : "Nothing due on Canvas. 🎉\n"));
+  },
+
+  async coach(ctx) {
+    const a = assistant(ctx);
+    const [sub = "list", ...rest] = ctx.args.positionals;
+    if (sub === "log") {
+      const players = (str(ctx.args.flags, "players") ?? "").split(",");
+      const r = await a.logCoaching({ minutes: Number(str(ctx.args.flags, "minutes")) || 90, focus: str(ctx.args.flags, "focus") ?? rest.join(" "), players, notes: str(ctx.args.flags, "notes") });
+      ctx.io.out(`${ctx.st.ok("🎾")} logged ${r.session.minutes} min${r.session.focus ? `: ${r.session.focus}` : ""}${outcomeNote(ctx, r.result)}\n`);
+      return 0;
+    }
+    if (sub === "player") {
+      const r = await a.addPlayer(rest.join(" "), str(ctx.args.flags, "level") ?? "", str(ctx.args.flags, "goals") ?? "");
+      ctx.io.out(`${ctx.st.ok("✓")} added ${r.player.name}${outcomeNote(ctx, r.result)}\n`);
+      return 0;
+    }
+    const c = a.coaching();
+    return emit(ctx, c, () => [`This week: ${c.weekSessions} sessions · ${c.weekMinutes} min`, ...c.players.map((p) => `  ${p.name}${p.level ? ` (${p.level})` : ""} — ${p.sessions} sessions${p.lastDay ? `, last ${p.lastDay}` : ""}`), ...c.recent.map((x) => ctx.st.dim(`  ${x.day} ${x.minutes}m ${x.focus}`)), ""].join("\n"));
+  },
+
+  async stock(ctx) {
+    const a = assistant(ctx);
+    const [sub = "list", sym = ""] = ctx.args.positionals;
+    if (sub === "add") {
+      const stance = str(ctx.args.flags, "stance") as "bull" | undefined;
+      const target = str(ctx.args.flags, "target");
+      const r = await a.saveStock(sym, { thesis: str(ctx.args.flags, "thesis"), stance: ["watch", "bull", "bear", "hold"].includes(stance ?? "") ? stance : undefined, target: target ? Number(target) : undefined });
+      ctx.io.out(`${ctx.st.ok("✓")} ${r.stock.symbol} saved${outcomeNote(ctx, r.result)}\n`);
+      return 0;
+    }
+    if (sub === "remove") {
+      ctx.io.out(`removed${outcomeNote(ctx, await a.removeStock(sym))}\n`);
+      return 0;
+    }
+    if (sub === "digest") {
+      const { marketDigest } = await import("../agents/agents");
+      const text = await marketDigest(a);
+      const { file, result } = await a.saveDigest(text);
+      ctx.io.out(`${text}\n\n${ctx.st.ok("✓")} saved to ${file}${outcomeNote(ctx, result)}\n`);
+      return 0;
+    }
+    const notes = ctx.vault.list("stocks");
+    return emit(ctx, notes, () => (notes.length ? notes.map((n) => `${n.symbol.padEnd(6)} ${n.stance.padEnd(5)} ${n.target ? `→ ${n.target} ` : ""}${ctx.st.dim(n.thesis)}`).join("\n") + "\n" : 'No stock notes. jarvis stock add AAPL --thesis "Services growth" --stance bull --target 260\n'));
+  },
+
+  async job(ctx) {
+    const a = assistant(ctx);
+    const [sub = "list", ...rest] = ctx.args.positionals;
+    if (sub === "add") {
+      const r = await a.addApplication({ company: rest.join(" "), role: str(ctx.args.flags, "role"), deadline: str(ctx.args.flags, "deadline"), link: str(ctx.args.flags, "link"), status: (str(ctx.args.flags, "status") as "idea") || "idea" });
+      ctx.io.out(`${ctx.st.ok("💼")} tracking ${r.app.company}${r.app.deadline ? ` · due ${r.app.deadline}` : ""}${outcomeNote(ctx, r.result)}\n`);
+      return 0;
+    }
+    if (sub === "move") {
+      const status = rest.pop() as "applied";
+      if (!["idea", "applied", "interview", "offer", "rejected"].includes(status)) throw new UsageError("job move <company> <idea|applied|interview|offer|rejected>");
+      ctx.io.out(`${ctx.st.ok("✓")} ${status}${outcomeNote(ctx, await a.updateApplication(rest.join(" "), { status }))}\n`);
+      return 0;
+    }
+    const apps = ctx.vault.list("applications");
+    return emit(ctx, apps, () => (apps.length ? apps.map((x) => `${x.status.padEnd(9)} ${x.company}${x.role ? ` — ${x.role}` : ""}${x.deadline ? ctx.st.dim(`  due ${x.deadline}`) : ""}`).join("\n") + "\n" : 'No applications. jarvis job add "Deloitte" --role "Analytics intern" --deadline jan 15\n'));
   },
 
   async countdown(ctx) {

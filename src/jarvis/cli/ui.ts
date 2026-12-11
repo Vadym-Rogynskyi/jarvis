@@ -48,6 +48,7 @@ export interface ParsedArgs {
 const VALUE_FLAGS = new Set([
   "vault", "now", "date", "name", "timezone", "project", "area", "deadline", "on", "at", "for", "where",
   "limit", "to", "subject", "body", "status", "port", "days", "budget", "agent", "apply",
+  "minutes", "players", "focus", "target", "stance", "thesis", "role", "link", "level", "goals", "notes",
 ]);
 
 const GREEDY = new Set(["on", "deadline", "date", "days"]);

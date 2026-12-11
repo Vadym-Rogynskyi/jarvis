@@ -115,6 +115,8 @@ describe("safety policy", () => {
     "commitment.update", "log.append", "project.create", "project.update", "calendar.local.add", "watch.update",
     "briefing.save", "prefs.pending-reject", "habit.create", "habit.check", "habit.uncheck", "habit.archive", "expense.create",
     "expense.remove", "prefs.budget", "focus.log", "countdown.create", "countdown.remove", "prefs.location", "review.save", "task.roll", "prefs.keys", "prefs.name",
+    "undo.restore", "backup.create", "memory.profile", "memory.add", "player.create", "player.update", "coach.session", "stock.save", "stock.remove",
+    "digest.save", "application.create", "application.update", "application.remove", "prefs.notify", "prefs.phone", "prefs.theme",
   ])("built-in %s is a local write (never prompts)", (kind) => {
     expect(policyFor(kind)).toEqual({ risk: "local_write", irreversible: false });
   });

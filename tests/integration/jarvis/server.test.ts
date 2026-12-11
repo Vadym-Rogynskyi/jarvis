@@ -159,8 +159,8 @@ describe("jarvis app server: upgrades", () => {
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const st = await get("/api/status");
-    expect(st).toMatchObject({ ok: true, apiVersion: 5 });
-    expect((await get("/api/dashboard")).apiVersion).toBe(5);
+    expect(st).toMatchObject({ ok: true, apiVersion: 6 });
+    expect((await get("/api/dashboard")).apiVersion).toBe(6);
     expect((await post("shutdown", {}, {})).status).toBe(403);
     await post("shutdown");
     await new Promise((r) => setTimeout(r, 100));

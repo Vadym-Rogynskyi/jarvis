@@ -1,5 +1,8 @@
 import http from "node:http";
 import fs from "node:fs";
+import os from "node:os";
+import crypto from "node:crypto";
+import QRCode from "qrcode";
 import { DateTime } from "luxon";
 import { Assistant } from "../app/assistant";
 import { Vault, VaultError } from "../memory/vault";
@@ -9,6 +12,9 @@ import { countdownLines, describeRepeat, habitRate, habitStreak, isScheduled } f
 import type { ActionResult } from "../safety/actions";
 import { AGENTS, runAgent, type ChatTurn, type ModelClient } from "../agents/agents";
 import { applyUpdate, checkForUpdate, saveEnvValues, settingsStatus, type SettingKey } from "./settings";
+import { createScheduler, emailBriefing } from "./scheduler";
+import { systemNotifier, type Notifier } from "../integrations/notify";
+import { marketDigest } from "../agents/agents";
 import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveTokens } from "../integrations/google";
 
 /**
@@ -18,7 +24,7 @@ import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveT
  * server never approves), so other websites can't change your data.
  */
 /** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
-export const API_VERSION = 5;
+export const API_VERSION = 6;
 
 export interface ServerOptions {
   vaultRoot: string;
@@ -36,6 +42,12 @@ export interface ServerOptions {
   modelClient?: ModelClient;
   /** Injected fetch for Google token exchange (tests). */
   fetchImpl?: typeof fetch;
+  /** Run the background scheduler (reminders, morning briefing, backups). `jarvis app` turns it on. */
+  background?: boolean;
+  /** Notifications (Windows toasts, email). Tests inject a fake. */
+  notifier?: Notifier;
+  /** Address the phone listener binds to (default 0.0.0.0, i.e. your Wi-Fi). Tests use 127.0.0.1. */
+  phoneBind?: string;
 }
 
 const UI_URL = new URL("./ui.html", import.meta.url);
@@ -46,7 +58,9 @@ class HttpError extends Error {
   }
 }
 
-export function createJarvisServer(opts: ServerOptions): http.Server {
+export type JarvisServer = http.Server & { jarvis: { tick: () => Promise<string[]>; phone: () => http.Server | undefined } };
+
+export function createJarvisServer(opts: ServerOptions): JarvisServer {
   const vault = new Vault(opts.vaultRoot);
   const env = opts.env ?? process.env;
   /** Pending Google sign-ins: state → PKCE verifier (10-minute life). */
@@ -64,8 +78,11 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       confirm: async () => (answers.shift() ?? "").trim().toLowerCase() === "yes",
       show: () => {},
       env: opts.env ?? process.env,
+      fetchImpl: opts.fetchImpl,
     });
   };
+  const notifier = opts.notifier ?? systemNotifier(env);
+  const scheduler = createScheduler({ assistant: () => assistant(), notifier });
 
   async function dashboard() {
     const a = assistant();
@@ -81,6 +98,13 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
     const news = await a.sources.news.headlines(a.prefs.watchlist.topics).catch(() => []);
     const habits = vault.list("habits").filter((h) => !h.archived);
     const events = await a.sources.calendar.listEvents(day.toISO() as string, day.plus({ days: 7 }).toISO() as string);
+    const stockNotes = vault.list("stocks");
+    const allTickers = [...new Set([...a.prefs.watchlist.tickers, ...stockNotes.map((x) => x.symbol)])];
+    const [quotes, suggestions, school] = await Promise.all([
+      a.sources.news.quotes(allTickers).catch(() => []),
+      a.suggestions().catch(() => []),
+      a.school(14).catch(() => []),
+    ]);
     return {
       apiVersion: API_VERSION,
       now: a.nowIso(),
@@ -97,7 +121,18 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       location: a.prefs.location?.name,
       productivity: a.productivity(),
       tech: await a.sources.tech.headlines().catch(() => []),
-      quotes: await a.sources.news.quotes(a.prefs.watchlist.tickers).catch(() => []),
+      quotes,
+      suggestions,
+      school: { configured: a.canvasConfigured(), items: school },
+      coaching: a.coaching(),
+      stocks: stockNotes.map((n) => ({ ...n, quote: quotes.find((q) => q.symbol === n.symbol) })).sort((x, y) => x.symbol.localeCompare(y.symbol)),
+      digest: a.latestDigest()?.day,
+      applications: vault.list("applications").sort((x, y) => (x.deadline ?? "9999").localeCompare(y.deadline ?? "9999")),
+      undo: vault.lastUndoLabel(),
+      backup: { last: a.lastBackup(), dir: a.backupDir() },
+      notify: { ...a.prefs.notify, canEmail: notifier.canEmail() },
+      phone: { enabled: a.prefs.phone.enabled, port: a.prefs.phone.port, running: Boolean(phone) },
+      theme: a.prefs.theme,
       google: a.googleStatus(),
       settings: { ...settingsStatus(env), city: a.prefs.location?.name, topics: a.prefs.watchlist.topics, tickers: a.prefs.watchlist.tickers, budget: a.prefs.money.monthlyBudget, name: a.prefs.name },
       ai: { enabled: Boolean(env.ANTHROPIC_API_KEY?.trim()) || Boolean(opts.modelClient), model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5" },
@@ -133,11 +168,50 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
     };
   }
 
+  // ------------------------------------------------------------------ phone access (same Wi-Fi)
+
+  let phone: http.Server | undefined;
+  const servers: { main?: http.Server } = {};
+  const lanAddresses = () =>
+    Object.values(os.networkInterfaces())
+      .flat()
+      .filter((i): i is os.NetworkInterfaceInfo => Boolean(i && i.family === "IPv4" && !i.internal))
+      .map((i) => i.address);
+  async function syncPhone(): Promise<void> {
+    const p = vault.exists() ? vault.preferences().phone : undefined;
+    const want = Boolean(p?.enabled && p.key && servers.main?.listening);
+    if (!want && phone) {
+      phone.close();
+      phone.closeAllConnections?.();
+      phone = undefined;
+    }
+    if (want && !phone) {
+      const s = http.createServer(handler(true));
+      await new Promise<void>((resolve) => {
+        s.once("error", () => resolve());
+        s.listen(p!.port, opts.phoneBind ?? "0.0.0.0", () => {
+          phone = s;
+          resolve();
+        });
+      });
+    }
+  }
+  async function phoneInfo() {
+    const p = vault.preferences().phone;
+    const ip = lanAddresses()[0];
+    const url = p.enabled && p.key && ip ? `http://${ip}:${p.port}/?key=${p.key}` : undefined;
+    return { enabled: p.enabled, running: Boolean(phone), port: p.port, url, addresses: lanAddresses(), qr: url ? await QRCode.toDataURL(url, { margin: 1, width: 240, color: { dark: "#0b1220", light: "#ffffff" } }) : undefined };
+  }
+
   const reply = (r: ActionResult, message: string) => ({ ok: r.outcome === "applied", outcome: r.outcome, message: r.outcome === "applied" ? message : `${message} (${r.outcome}${r.error ? `: ${r.error}` : ""})`, pendingId: r.pendingId });
 
-  async function api(method: string, parts: string[], body: Record<string, unknown>): Promise<unknown> {
+  /** Routes a phone may not use: they change keys, code or this PC. */
+  const LOCAL_ONLY = new Set(["POST /shutdown", "POST /update", "POST /settings", "POST /google/disconnect", "POST /phone", "POST /notify/test", "POST /backup", "GET /profile", "POST /profile"]);
+
+  async function api(method: string, parts: string[], body: Record<string, unknown>, remote = false): Promise<unknown> {
     const str = (k: string) => (typeof body[k] === "string" ? (body[k] as string).trim() : "");
     const route = `${method} /${parts.join("/")}`;
+    if (remote && LOCAL_ONLY.has(route)) throw new HttpError(403, "Do this on your computer (it's turned off for phone access).");
 
     if (route === "GET /status") return { ok: true, vault: vault.root, ready: vault.exists(), apiVersion: API_VERSION, pid: process.pid };
     if (route === "POST /shutdown") {
@@ -162,15 +236,18 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
     if (route === "GET /settings") return { ...settingsStatus(env), name: a.prefs.name, city: a.prefs.location?.name, topics: a.prefs.watchlist.topics, tickers: a.prefs.watchlist.tickers, budget: a.prefs.money.monthlyBudget };
     if (route === "POST /settings") {
       const done: string[] = [];
-      const map: Record<string, SettingKey> = { anthropicKey: "ANTHROPIC_API_KEY", googleClientId: "GOOGLE_CLIENT_ID", googleClientSecret: "GOOGLE_CLIENT_SECRET", calendarLink: "JARVIS_CALENDAR_ICS" };
+      const map: Record<string, SettingKey> = { anthropicKey: "ANTHROPIC_API_KEY", googleClientId: "GOOGLE_CLIENT_ID", googleClientSecret: "GOOGLE_CLIENT_SECRET", calendarLink: "JARVIS_CALENDAR_ICS", canvasLink: "JARVIS_CANVAS_ICS", emailFrom: "JARVIS_EMAIL", emailAppPassword: "JARVIS_EMAIL_APP_PASSWORD" };
       const values: Partial<Record<SettingKey, string>> = {};
       for (const [field, key] of Object.entries(map)) if (typeof body[field] === "string") values[key] = body[field] as string;
       if (values.JARVIS_CALENDAR_ICS && !/^(https|webcal):\/\//i.test(values.JARVIS_CALENDAR_ICS.trim())) throw new HttpError(400, "The calendar link should start with https:// (Google Calendar → Settings → your calendar → Secret address in iCal format).");
+      if (values.JARVIS_CANVAS_ICS && !/^(https|webcal):\/\//i.test(values.JARVIS_CANVAS_ICS.trim())) throw new HttpError(400, "The Canvas link should start with https:// (Canvas → Calendar → Calendar Feed).");
+      if (values.JARVIS_EMAIL && !/^[^\s@]+@gmail\.com$/i.test(values.JARVIS_EMAIL.trim())) throw new HttpError(400, "Use the Gmail address the app password belongs to (…@gmail.com).");
+      if (values.JARVIS_EMAIL_APP_PASSWORD && !/^[a-z]{4}\s?[a-z]{4}\s?[a-z]{4}\s?[a-z]{4}$/i.test(values.JARVIS_EMAIL_APP_PASSWORD.trim())) throw new HttpError(400, "A Google app password is 16 letters (like abcd efgh ijkl mnop).");
       if (values.ANTHROPIC_API_KEY && !/^sk-ant-/.test(values.ANTHROPIC_API_KEY.trim())) throw new HttpError(400, "That doesn't look like a Claude API key (it starts with sk-ant-).");
       if (Object.keys(values).length) {
         const changed = saveEnvValues(vault, env, values);
         await a.run({ kind: "prefs.keys", risk: "local_write", summary: `saved settings: ${changed.join(", ")}`, payload: { keys: changed }, apply: () => undefined });
-        done.push(...changed.map((k) => ({ ANTHROPIC_API_KEY: "Claude key", GOOGLE_CLIENT_ID: "Google client ID", GOOGLE_CLIENT_SECRET: "Google client secret", JARVIS_CALENDAR_ICS: "calendar link" })[k]));
+        done.push(...changed.map((k) => ({ ANTHROPIC_API_KEY: "Claude key", GOOGLE_CLIENT_ID: "Google client ID", GOOGLE_CLIENT_SECRET: "Google client secret", JARVIS_CALENDAR_ICS: "calendar link", JARVIS_CANVAS_ICS: "Canvas link", JARVIS_EMAIL: "Gmail address", JARVIS_EMAIL_APP_PASSWORD: "app password" })[k]));
       }
       if (str("name")) {
         await a.setName(str("name"));
@@ -194,6 +271,116 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       }
       return { ok: true, message: done.length ? `Saved: ${done.join(", ")}` : "Nothing to change" };
     }
+    if (route === "POST /notify") {
+      const patch: Record<string, unknown> = {};
+      for (const k of ["morningEmail", "toasts"] as const) if (typeof body[k] === "boolean") patch[k] = body[k];
+      for (const k of ["morningTime", "wrapTime"] as const) if (str(k)) {
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(str(k))) throw new HttpError(400, "Times look like 07:00");
+        patch[k] = str(k);
+      }
+      if (typeof body.email === "string") {
+        const e = str("email");
+        if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new HttpError(400, "That email doesn't look right.");
+        patch.email = e;
+      }
+      if (patch.morningEmail === true && !(patch.email ?? a.prefs.notify.email)) throw new HttpError(400, "Add the email address to send it to first.");
+      return reply(await a.setNotify(patch), "Notification settings saved");
+    }
+    if (route === "POST /notify/test") {
+      const kind = str("kind") || "toast";
+      if (kind === "email") {
+        const to = a.prefs.notify.email;
+        if (!to) throw new HttpError(400, "Add your email first.");
+        if (!notifier.canEmail()) throw new HttpError(400, "Add your Gmail address and app password first.");
+        await emailBriefing(a, notifier, await a.briefing(), to);
+        return { ok: true, message: `Test briefing sent to ${to}` };
+      }
+      await notifier.toast("Jarvis is on it ✓", "Notifications are working. You'll get reminders before events.");
+      return { ok: true, message: process.platform === "win32" ? "Sent a test notification" : "Notifications only show on Windows" };
+    }
+    if (route === "GET /phone") return phoneInfo();
+    if (route === "POST /phone") {
+      const enabled = body.enabled === true;
+      const key = body.newKey === true || !a.prefs.phone.key ? crypto.randomBytes(18).toString("base64url") : a.prefs.phone.key;
+      await a.setPhone({ enabled, key });
+      await syncPhone();
+      const info = await phoneInfo();
+      return { ok: true, message: enabled ? (info.running ? "Phone access is on — scan the code" : `Couldn't open port ${info.port} (in use?)`) : "Phone access is off", ...info };
+    }
+    if (route === "POST /theme") {
+      const t = str("theme");
+      if (!["auto", "dark", "light"].includes(t)) throw new HttpError(400, "theme is auto, dark or light");
+      return reply(await a.setTheme(t as "auto"), `Theme: ${t}`);
+    }
+    if (route === "POST /undo") {
+      const { label, result } = await a.undo();
+      return { ok: result.outcome === "applied", message: label ? (result.outcome === "applied" ? `Undid: ${label}` : `Couldn't undo (${result.outcome})`) : "Nothing to undo" };
+    }
+    if (route === "POST /backup") {
+      const { dir, result } = await a.backup();
+      return reply(result, `Backed up to ${dir}`);
+    }
+    if (route === "GET /profile") return { text: a.profile() };
+    if (route === "POST /profile") return reply(await a.saveProfile(typeof body.text === "string" ? body.text : ""), "About me saved — every agent will use it");
+    if (route === "POST /remember") return reply(await a.remember(str("fact")), "Remembered");
+    if (route === "GET /suggestions") return a.suggestions();
+
+    // ----- coaching
+    if (route === "POST /players") {
+      const { player, result } = await a.addPlayer(str("name"), str("level"), str("goals"));
+      return reply(result, `Added ${player.name}`);
+    }
+    if (method === "POST" && parts[0] === "players" && parts[1] && parts[2] === "archive") return reply(await a.updatePlayer(parts[1], { archived: true }), "Player archived");
+    if (method === "POST" && parts[0] === "players" && parts[1] && parts[2] === "update") {
+      const patch: Record<string, string> = {};
+      for (const k of ["level", "goals", "notes"]) if (typeof body[k] === "string") patch[k] = str(k);
+      return reply(await a.updatePlayer(parts[1], patch), "Player updated");
+    }
+    if (route === "POST /coaching") {
+      const players = Array.isArray(body.players) ? (body.players as unknown[]).map(String) : str("players").split(",");
+      const { session, result } = await a.logCoaching({ minutes: Number(body.minutes) || 90, focus: str("focus"), players, notes: str("notes") });
+      return reply(result, `Logged ${session.minutes} min of coaching 🎾`);
+    }
+
+    // ----- stocks (Investment Club)
+    if (route === "POST /stocks") {
+      const target = body.target === "" || body.target === null ? null : body.target !== undefined ? Number(body.target) : undefined;
+      const stance = ["watch", "bull", "bear", "hold"].includes(str("stance")) ? (str("stance") as "watch") : undefined;
+      const { stock, result } = await a.saveStock(str("symbol"), { thesis: typeof body.thesis === "string" ? str("thesis") : undefined, stance, target });
+      return reply(result, `Saved ${stock.symbol}`);
+    }
+    if (method === "POST" && parts[0] === "stocks" && parts[1] && parts[2] === "remove") return reply(await a.removeStock(parts[1]), `Removed ${parts[1]}`);
+    if (route === "POST /digest") {
+      let text: string;
+      let engine = "offline";
+      const aiOn = Boolean(env.ANTHROPIC_API_KEY?.trim()) || Boolean(opts.modelClient);
+      if (aiOn) {
+        const notes = vault.list("stocks").map((n) => `${n.symbol} (${n.stance}${n.target ? `, target ${n.target}` : ""}): ${n.thesis}`).join("\n") || "(no stock notes yet; use the watchlist)";
+        const r = await runAgent({ assistant: a, agentId: "research", client: opts.modelClient, env, message: `Write this week's Investment Club market digest in Markdown: start with "# Weekly market digest — <date>", then a 3-bullet market summary, then one short section per stock below with this week's move, the key news (with links) and whether the thesis still holds, then 2-3 things to watch next week. Educational, not investment advice.\n\nStock notes:\n${notes}` });
+        text = r.reply;
+        engine = r.engine;
+        if (r.sources.length) text += `\n\n## Sources\n${r.sources.map((x) => `- [${x.title}](${x.url})`).join("\n")}`;
+      } else text = await marketDigest(a);
+      const { file, result } = await a.saveDigest(text);
+      return { ...reply(result, `Digest saved to ${file}`), text, engine };
+    }
+    if (route === "GET /digest") return a.latestDigest() ?? { text: "" };
+
+    // ----- career
+    if (route === "POST /applications") {
+      const status = ["idea", "applied", "interview", "offer", "rejected"].includes(str("status")) ? (str("status") as "idea") : "idea";
+      const { app, result } = await a.addApplication({ company: str("company"), role: str("role"), status, deadline: str("deadline") || undefined, link: str("link") || undefined, notes: str("notes") });
+      return reply(result, `Tracking ${app.company}${app.deadline ? ` · due ${app.deadline}` : ""}`);
+    }
+    if (method === "POST" && parts[0] === "applications" && parts[1] && parts[2] === "update") {
+      const status = ["idea", "applied", "interview", "offer", "rejected"].includes(str("status")) ? (str("status") as "idea") : undefined;
+      return reply(await a.updateApplication(parts[1], { status, notes: typeof body.notes === "string" ? str("notes") : undefined, deadline: str("deadline") || undefined }), status ? `Moved to ${status}` : "Updated");
+    }
+    if (method === "POST" && parts[0] === "applications" && parts[1] && parts[2] === "remove") return reply(await a.removeApplication(parts[1]), "Removed");
+
+    // ----- school
+    if (route === "GET /school") return { configured: a.canvasConfigured(), items: await a.school(Number(body.days) || 14) };
+
     if (route === "GET /update") return checkForUpdate(opts.repoDir);
     if (route === "POST /update") {
       const r = await applyUpdate(opts.repoDir);
@@ -351,13 +538,33 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
     return html(404, "Not found", "");
   }
 
-  return http.createServer(async (req, res) => {
+  const PHONE_COOKIE = "jarvis_key";
+  const keyOk = (given: string | undefined) => {
+    const key = vault.exists() ? vault.preferences().phone.key : undefined;
+    if (!key || !given) return false;
+    const a = Buffer.from(given);
+    const b = Buffer.from(key);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  };
+  const cookieKey = (req: http.IncomingMessage) => (req.headers.cookie ?? "").split(/;\s*/).find((c) => c.startsWith(`${PHONE_COOKIE}=`))?.slice(PHONE_COOKIE.length + 1);
+
+  const handler = (remote: boolean) => async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const send = (status: number, body: string, type: string) => {
       res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
       res.end(body);
     };
     try {
+      if (remote) {
+        // Phone access: a secret key from the QR code, kept in a cookie. Without it, nothing.
+        const qKey = url.searchParams.get("key") ?? undefined;
+        if (req.method === "GET" && url.pathname === "/" && qKey && keyOk(qKey)) {
+          res.writeHead(302, { Location: "/", "Set-Cookie": `${PHONE_COOKIE}=${qKey}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`, "Cache-Control": "no-store" });
+          return res.end();
+        }
+        if (!keyOk(cookieKey(req))) return send(401, page("Jarvis is locked", "Scan the QR code in Jarvis → Settings → Phone on your computer to open Jarvis on this phone."), "text/html; charset=utf-8");
+        if (url.pathname.startsWith("/oauth/")) return send(403, "Use your computer for this", "text/plain");
+      }
       if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
         return send(200, fs.readFileSync(UI_URL, "utf8"), "text/html; charset=utf-8");
       }
@@ -371,7 +578,8 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       if (method !== "GET") {
         if (req.headers["x-jarvis"] !== "1") throw new HttpError(403, "Missing X-Jarvis header");
         const origin = req.headers.origin;
-        if (origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) throw new HttpError(403, "Cross-site request refused");
+        const sameHost = remote && origin === `http://${req.headers.host}`;
+        if (origin && !sameHost && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) throw new HttpError(403, "Cross-site request refused");
       }
       let body: Record<string, unknown> = {};
       if (method === "POST") {
@@ -386,13 +594,27 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       }
       const parts = url.pathname.slice(5).split("/").filter(Boolean).map(decodeURIComponent);
       if (method === "GET") for (const [k, v] of url.searchParams) body[k] = v;
-      const out = await api(method, parts, body);
+      const out = await api(method, parts, body, remote);
       send(200, JSON.stringify(out), "application/json; charset=utf-8");
     } catch (e) {
       const status = e instanceof HttpError ? e.status : e instanceof VaultError ? 400 : 500;
       send(status, JSON.stringify({ ok: false, error: (e as Error).message }), "application/json; charset=utf-8");
     }
+  };
+
+  const mainServer = http.createServer(handler(false));
+  servers.main = mainServer;
+  mainServer.on("listening", () => {
+    void syncPhone();
+    if (opts.background) scheduler.start();
   });
+  mainServer.on("close", () => {
+    scheduler.stop();
+    phone?.close();
+    phone?.closeAllConnections?.();
+    phone = undefined;
+  });
+  return Object.assign(mainServer, { jarvis: { tick: scheduler.tick, phone: () => phone } });
 }
 
 function page(title: string, body: string): string {

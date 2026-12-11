@@ -83,6 +83,6 @@ describe("agents", () => {
   it("every agent only uses tools that exist", () => {
     const names = new Set(TOOLS.map((x) => x.name));
     for (const a of AGENTS) for (const tool of a.tools) expect(names.has(tool), `${a.id}:${tool}`).toBe(true);
-    expect(AGENTS.map((a) => a.id)).toEqual(["chief", "planner", "inbox", "research", "coach", "money"]);
+    expect(AGENTS.map((a) => a.id)).toEqual(["chief", "planner", "inbox", "research", "coach", "career", "money"]);
   });
 });

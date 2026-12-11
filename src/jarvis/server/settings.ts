@@ -8,7 +8,7 @@ import { atomicWrite, type Vault } from "../memory/vault";
  * Easy setup: keys and links typed into the app are saved to <vault>/.env (on this PC only,
  * outside the code folder) and applied immediately. Values are never sent back to the page.
  */
-export const SETTING_KEYS = ["ANTHROPIC_API_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "JARVIS_CALENDAR_ICS"] as const;
+export const SETTING_KEYS = ["ANTHROPIC_API_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "JARVIS_CALENDAR_ICS", "JARVIS_CANVAS_ICS", "JARVIS_EMAIL", "JARVIS_EMAIL_APP_PASSWORD"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export function saveEnvValues(vault: Vault, env: NodeJS.ProcessEnv, values: Partial<Record<SettingKey, string>>): SettingKey[] {

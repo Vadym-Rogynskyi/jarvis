@@ -1,7 +1,9 @@
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { DateTime } from "luxon";
 import { Vault, newId } from "../memory/vault";
-import { makeClock, isoDay, type Clock } from "../core/dates";
+import { makeClock, isoDay, parseDay, type Clock } from "../core/dates";
 import { parseCapture, slugify, type ParsedCapture } from "../core/capture";
 import { composeBriefing, renderBriefingMarkdown, type Briefing } from "../core/briefing";
 import { fixtureSources, liveSources } from "../integrations/sources";
@@ -29,7 +31,9 @@ import {
   type ActionContext,
   type ActionResult,
 } from "../safety/actions";
-import type { Commitment, Countdown, Expense, Habit, Note, PendingAction, Preferences, Project, Task } from "../memory/schemas";
+import type { Application, CoachSession, Commitment, Countdown, Expense, Habit, Note, PendingAction, Player, Preferences, Project, StockNote, Task, CalendarEvent } from "../memory/schemas";
+import { suggest, type Suggestion } from "../core/suggest";
+import { IcsCalendar } from "../integrations/ics";
 
 export interface AssistantOptions {
   vault: Vault;
@@ -44,6 +48,7 @@ export interface AssistantOptions {
   executors?: ExecutorRegistry;
   /** Environment for connectors (JARVIS_OFFLINE, keys). Defaults to process.env. */
   env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
 }
 
 /**
@@ -89,7 +94,50 @@ export class Assistant {
   }
 
   run<R>(action: Action<R>): Promise<ActionResult<R>> {
+    // Every local change is undoable: snapshot the small vault files right before it applies.
+    if (this.mode === "live" && action.risk === "local_write" && !/^(undo|backup)\./.test(action.kind)) {
+      const inner = action.apply.bind(action);
+      const today = this.today();
+      action = { ...action, apply: () => { this.vault.snapshot(action.summary, `daily/${today}.md`); return inner(); } };
+    }
     return runAction(action, this.actx);
+  }
+
+  // ------------------------------------------------------------------ undo & backups
+
+  async undo(): Promise<{ label?: string; result: ActionResult }> {
+    const label = this.vault.lastUndoLabel();
+    if (!label) return { result: { outcome: "declined", risk: "local_write", error: "Nothing to undo." } };
+    const result = await this.run({ kind: "undo.restore", risk: "local_write", summary: `undo: ${label}`, payload: { label }, apply: () => this.vault.undoLast() });
+    if (result.outcome === "applied") Object.assign(this.prefs, this.vault.preferences());
+    return { label, result };
+  }
+
+  /** Where folder backups go: JARVIS_BACKUP_DIR, else OneDrive\Documents, else ~/Documents, each + "Jarvis Backups". */
+  backupDir(): string {
+    const env = this.opts.env ?? process.env;
+    if (env.JARVIS_BACKUP_DIR?.trim()) return env.JARVIS_BACKUP_DIR.trim();
+    const home = os.homedir();
+    const oneDrive = env.OneDrive || env.OneDriveConsumer;
+    const docs = [oneDrive && path.join(oneDrive, "Documents"), path.join(home, "Documents")].find((d) => d && fs.existsSync(d)) || home;
+    return path.join(docs, "Jarvis Backups");
+  }
+
+  async backup(): Promise<{ dir?: string; result: ActionResult<string> }> {
+    const stamp = this.now().toFormat("yyyy-LL-dd_HHmm");
+    const dest = this.backupDir();
+    const result = await this.run({ kind: "backup.create", risk: "local_write", summary: `back up the vault to ${dest}`, payload: { dest }, apply: () => this.vault.backup(dest, stamp) });
+    return { dir: result.result, result };
+  }
+
+  lastBackup(): string | undefined {
+    try {
+      const all = fs.readdirSync(this.backupDir()).filter((n) => n.startsWith("Jarvis-")).sort();
+      const last = all.pop();
+      return last ? last.replace(/^Jarvis-/, "").replace("_", " ") : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   private dailyHeading(date: string): string {
@@ -564,7 +612,7 @@ export class Assistant {
     const day = DateTime.fromISO(date, { zone });
     const yesterday = isoDay(day.minus({ days: 1 }));
     const tasks = this.vault.list("tasks");
-    const [events, mail, bills, news, quotes, weather, tech] = await Promise.all([
+    const [events, mail, bills, news, quotes, weather, tech, school] = await Promise.all([
       this.sources.calendar.listEvents(day.toISO() as string, day.plus({ days: 1 }).toISO() as string),
       this.sources.mail.needsReply(),
       this.sources.mail.bills(),
@@ -572,8 +620,14 @@ export class Assistant {
       this.sources.news.quotes(this.prefs.watchlist.tickers),
       this.sources.weather.forecast().catch(() => undefined),
       this.sources.tech.headlines().catch(() => []),
+      this.school(14).catch(() => [] as CalendarEvent[]),
     ]);
+    const extraDeadlines = [
+      ...school.map((e) => ({ day: DateTime.fromISO(e.start).setZone(zone).toISODate()!, text: e.title, meta: "Canvas" })),
+      ...this.vault.list("applications").filter((a) => a.deadline && (a.status === "idea" || a.status === "applied")).map((a) => ({ day: a.deadline!, text: `Apply: ${a.company}${a.role ? ` (${a.role})` : ""}`, meta: "career" })),
+    ];
     return composeBriefing({
+      extraDeadlines,
       now: this.now(),
       date,
       prefs: this.prefs,
@@ -605,6 +659,220 @@ export class Assistant {
       payload: { date: b.date },
       apply: () => this.vault.replaceDailySection(b.date, this.dailyHeading(b.date), "Briefing", renderBriefingMarkdown(b)),
     });
+  }
+
+  // ------------------------------------------------------------------ profile memory ("About me")
+
+  profile(): string {
+    try {
+      return fs.readFileSync(this.vault.file("profile.md"), "utf8").replace(/^\uFEFF/, "");
+    } catch {
+      return "";
+    }
+  }
+
+  async saveProfile(text: string): Promise<ActionResult> {
+    const clean = text.replace(/\r\n/g, "\n").slice(0, 20000);
+    return this.run({ kind: "memory.profile", risk: "local_write", summary: "update About me (profile.md)", payload: { chars: clean.length }, apply: () => atomicWriteFile(this.vault.file("profile.md"), clean.endsWith("\n") ? clean : clean + "\n") });
+  }
+
+  /** Append one fact to profile.md under "## Remembered". */
+  async remember(fact: string): Promise<ActionResult> {
+    const line = fact.replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!line) throw new Error("Nothing to remember.");
+    const cur = this.profile();
+    const next = /^## Remembered$/m.test(cur) ? cur.replace(/^## Remembered\n/m, `## Remembered\n- ${line} (${this.today()})\n`) : `${cur.trimEnd()}\n\n## Remembered\n- ${line} (${this.today()})\n`;
+    return this.run({ kind: "memory.add", risk: "local_write", summary: `remember: ${line}`, payload: { fact: line }, apply: () => atomicWriteFile(this.vault.file("profile.md"), next) });
+  }
+
+  // ------------------------------------------------------------------ tennis coaching
+
+  async addPlayer(name: string, level = "", goals = ""): Promise<{ player: Player; result: ActionResult }> {
+    const at = this.nowIso();
+    const player: Player = { id: newId("pl"), createdAt: at, updatedAt: at, source: "app", name: name.trim(), level, goals, notes: "", archived: false };
+    if (!player.name) throw new Error("Player needs a name.");
+    const result = await this.run({ kind: "player.create", risk: "local_write", summary: `add player ${player.name}`, payload: player, apply: () => this.vault.upsert("players", player) });
+    return { player, result };
+  }
+
+  async updatePlayer(ref: string, patch: Partial<Pick<Player, "level" | "goals" | "notes" | "archived" | "name">>): Promise<ActionResult> {
+    const p = this.findByName("players", ref, (x) => x.name);
+    const next = { ...p, ...patch, updatedAt: this.nowIso() };
+    return this.run({ kind: "player.update", risk: "local_write", summary: `update player ${p.name}`, payload: patch, apply: () => this.vault.upsert("players", next) });
+  }
+
+  async logCoaching(input: { minutes?: number; focus?: string; players?: string[]; notes?: string; day?: string }): Promise<{ session: CoachSession; result: ActionResult }> {
+    const at = this.nowIso();
+    const names = (input.players ?? []).map((n) => n.trim()).filter(Boolean);
+    const session: CoachSession = { id: newId("cs"), createdAt: at, updatedAt: at, source: "app", day: input.day ?? this.today(), minutes: Math.max(5, Math.round(input.minutes ?? 90)), focus: (input.focus ?? "").trim(), players: names, notes: (input.notes ?? "").trim() };
+    const result = await this.run({ kind: "coach.session", risk: "local_write", summary: `coaching ${session.minutes}m${session.focus ? `: ${session.focus}` : ""}`, payload: session, apply: () => {
+      this.vault.upsert("sessions", session);
+      this.vault.appendDaily(session.day, this.dailyHeading(session.day), "Log", `${this.now().toFormat("HH:mm")} 🎾 coached ${session.minutes}m${session.focus ? ` — ${session.focus}` : ""}${names.length ? ` (${names.join(", ")})` : ""}`);
+    } });
+    return { session, result };
+  }
+
+  coaching() {
+    const today = this.today();
+    const sessions = this.vault.list("sessions").sort((a, b) => b.day.localeCompare(a.day));
+    const weekStart = DateTime.fromISO(today).startOf("week").toISODate()!;
+    const monthStart = today.slice(0, 7);
+    const week = sessions.filter((s) => s.day >= weekStart);
+    const players = this.vault.list("players").filter((p) => !p.archived).map((p) => {
+      const mine = sessions.filter((s) => s.players.some((n) => n.toLowerCase() === p.name.toLowerCase()));
+      return { ...p, sessions: mine.length, lastDay: mine[0]?.day, lastFocus: mine[0]?.focus };
+    });
+    return {
+      recent: sessions.slice(0, 6),
+      players,
+      weekMinutes: week.reduce((t, s) => t + s.minutes, 0),
+      weekSessions: week.length,
+      monthSessions: sessions.filter((s) => s.day.startsWith(monthStart)).length,
+    };
+  }
+
+  // ------------------------------------------------------------------ investment club stock notes
+
+  async saveStock(symbol: string, patch: { thesis?: string; stance?: StockNote["stance"]; target?: number | null }): Promise<{ stock: StockNote; result: ActionResult }> {
+    const sym = symbol.trim().toUpperCase().replace(/[^A-Z0-9.^=-]/g, "");
+    if (!sym) throw new Error("Give a ticker symbol, like AAPL.");
+    const at = this.nowIso();
+    const cur = this.vault.list("stocks").find((x) => x.symbol === sym);
+    const stock: StockNote = { ...(cur ?? { id: newId("s"), createdAt: at, source: "app", symbol: sym, thesis: "", stance: "watch" as const }), updatedAt: at };
+    if (patch.thesis !== undefined) stock.thesis = patch.thesis.trim();
+    if (patch.stance) stock.stance = patch.stance;
+    if (patch.target === null) delete stock.target;
+    else if (patch.target !== undefined && patch.target > 0) stock.target = patch.target;
+    const result = await this.run({ kind: "stock.save", risk: "local_write", summary: `${cur ? "update" : "add"} ${sym} note`, payload: stock, apply: () => {
+      this.vault.upsert("stocks", stock);
+      if (!this.prefs.watchlist.tickers.includes(sym)) {
+        const next = structuredClone(this.prefs);
+        next.watchlist.tickers = [...next.watchlist.tickers, sym];
+        this.vault.savePreferences(next);
+        this.prefs.watchlist.tickers = next.watchlist.tickers;
+      }
+    } });
+    return { stock, result };
+  }
+
+  async removeStock(symbol: string): Promise<ActionResult> {
+    const sym = symbol.trim().toUpperCase();
+    const s = this.vault.list("stocks").find((x) => x.symbol === sym);
+    if (!s) throw new Error(`No note for ${sym}.`);
+    return this.run({ kind: "stock.remove", risk: "local_write", summary: `remove ${sym} note`, payload: { symbol: sym }, apply: () => this.vault.save("stocks", this.vault.list("stocks").filter((x) => x.id !== s.id)) });
+  }
+
+  /** Save a weekly market digest (written by the Researcher agent or the offline fallback) to digests/. */
+  async saveDigest(markdown: string): Promise<{ file: string; result: ActionResult }> {
+    const file = `digests/${this.today()}.md`;
+    const result = await this.run({ kind: "digest.save", risk: "local_write", summary: `save market digest to ${file}`, payload: { file }, apply: () => atomicWriteFile(this.vault.file(file), markdown.endsWith("\n") ? markdown : markdown + "\n") });
+    return { file, result };
+  }
+
+  latestDigest(): { day: string; text: string } | undefined {
+    try {
+      const dir = this.vault.file("digests");
+      const last = fs.readdirSync(dir).filter((n) => n.endsWith(".md")).sort().pop();
+      return last ? { day: last.replace(/\.md$/, ""), text: fs.readFileSync(path.join(dir, last), "utf8") } : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  // ------------------------------------------------------------------ career applications
+
+  async addApplication(input: { company: string; role?: string; status?: Application["status"]; deadline?: string; link?: string; notes?: string }): Promise<{ app: Application; result: ActionResult }> {
+    const at = this.nowIso();
+    const deadline = input.deadline ? (parseDayPhrase(input.deadline, this.now()) ?? undefined) : undefined;
+    const app: Application = { id: newId("ap"), createdAt: at, updatedAt: at, source: "app", company: input.company.trim(), role: (input.role ?? "").trim(), status: input.status ?? "idea", deadline, link: safeLink(input.link), notes: (input.notes ?? "").trim() };
+    if (!app.company) throw new Error("Application needs a company.");
+    const result = await this.run({ kind: "application.create", risk: "local_write", summary: `track application: ${app.company}${app.role ? ` (${app.role})` : ""}`, payload: app, apply: () => this.vault.upsert("applications", app) });
+    return { app, result };
+  }
+
+  async updateApplication(ref: string, patch: Partial<Pick<Application, "status" | "notes" | "role" | "link">> & { deadline?: string | null }): Promise<ActionResult> {
+    const a = this.findByName("applications", ref, (x) => x.company);
+    const next: Application = { ...a, updatedAt: this.nowIso() };
+    if (patch.status) next.status = patch.status;
+    if (patch.notes !== undefined) next.notes = patch.notes;
+    if (patch.role !== undefined) next.role = patch.role;
+    if (patch.link !== undefined) next.link = safeLink(patch.link);
+    if (patch.deadline === null) delete next.deadline;
+    else if (patch.deadline) next.deadline = parseDayPhrase(patch.deadline, this.now()) ?? next.deadline;
+    return this.run({ kind: "application.update", risk: "local_write", summary: `${a.company}: ${patch.status ?? "updated"}`, payload: patch, apply: () => this.vault.upsert("applications", next) });
+  }
+
+  async removeApplication(ref: string): Promise<ActionResult> {
+    const a = this.findByName("applications", ref, (x) => x.company);
+    return this.run({ kind: "application.remove", risk: "local_write", summary: `stop tracking ${a.company}`, payload: { id: a.id }, apply: () => this.vault.save("applications", this.vault.list("applications").filter((x) => x.id !== a.id)) });
+  }
+
+  // ------------------------------------------------------------------ school (Canvas calendar feed)
+
+  canvasConfigured(): boolean {
+    return canvasUrls(this.opts.env ?? process.env).length > 0;
+  }
+
+  /** Upcoming Canvas items (assignments, quizzes, discussions) from the private Canvas calendar feed. */
+  async school(days = 14): Promise<CalendarEvent[]> {
+    const env = this.opts.env ?? process.env;
+    const urls = canvasUrls(env);
+    if (!urls.length) return [];
+    const cal = new IcsCalendar(this.vault, urls, this.prefs.timezone, env, this.opts.fetchImpl ?? fetch);
+    const now = this.now();
+    const items = await cal.listEvents(now.startOf("day").toISO()!, now.plus({ days }).toISO()!).catch(() => []);
+    return items.map((e) => ({ ...e, title: cleanCanvasTitle(e.title), source: "canvas" })).sort((a, b) => a.start.localeCompare(b.start));
+  }
+
+  // ------------------------------------------------------------------ suggestions
+
+  async suggestions(): Promise<Suggestion[]> {
+    const today = this.today();
+    const day = DateTime.fromISO(today, { zone: this.prefs.timezone });
+    const tasks = this.vault.list("tasks");
+    const [events, bills, weather, school] = await Promise.all([
+      this.sources.calendar.listEvents(day.toISO()!, day.plus({ days: 1 }).toISO()!).catch(() => []),
+      this.sources.mail.bills().catch(() => []),
+      this.sources.weather.forecast().catch(() => undefined),
+      this.school(4).catch(() => []),
+    ]);
+    const { rankTasks } = await import("../core/priority");
+    const ranked = rankTasks(tasks, today, this.vault.list("projects"));
+    return suggest({
+      now: this.now(), prefs: this.prefs, ranked, events, habits: this.vault.list("habits"), commitments: this.vault.list("commitments"),
+      money: this.money(), bills, weather, focusToday: this.focusToday(), applications: this.vault.list("applications"), school,
+      existingTaskTitles: tasks.filter((t) => t.status === "open").map((t) => t.title),
+    });
+  }
+
+  // ------------------------------------------------------------------ notifications & phone settings
+
+  async setNotify(patch: Partial<Preferences["notify"]>): Promise<ActionResult> {
+    const next = structuredClone(this.prefs);
+    next.notify = { ...next.notify, ...patch };
+    if (patch.email === "") delete next.notify.email;
+    return this.run({ kind: "prefs.notify", risk: "local_write", summary: `notifications: ${Object.keys(patch).join(", ")}`, payload: { ...patch }, apply: () => { this.vault.savePreferences(next); this.prefs.notify = next.notify; } });
+  }
+
+  async setPhone(patch: Partial<Preferences["phone"]>): Promise<ActionResult> {
+    const next = structuredClone(this.prefs);
+    next.phone = { ...next.phone, ...patch };
+    return this.run({ kind: "prefs.phone", risk: "local_write", summary: `phone access ${next.phone.enabled ? "on" : "off"}`, payload: { enabled: next.phone.enabled }, apply: () => { this.vault.savePreferences(next); this.prefs.phone = next.phone; } });
+  }
+
+  async setTheme(theme: Preferences["theme"]): Promise<ActionResult> {
+    const next = structuredClone(this.prefs);
+    next.theme = theme;
+    return this.run({ kind: "prefs.theme", risk: "local_write", summary: `theme ${theme}`, payload: { theme }, apply: () => { this.vault.savePreferences(next); this.prefs.theme = theme; } });
+  }
+
+  private findByName<K extends "players" | "applications">(coll: K, ref: string, name: (x: K extends "players" ? Player : Application) => string) {
+    const items = this.vault.list(coll) as (K extends "players" ? Player : Application)[];
+    const exact = items.filter((x) => x.id === ref || name(x).toLowerCase() === ref.trim().toLowerCase());
+    if (exact.length === 1) return exact[0];
+    const pre = items.filter((x) => x.id.startsWith(ref) || name(x).toLowerCase().startsWith(ref.trim().toLowerCase()));
+    if (pre.length === 1) return pre[0];
+    throw new Error(pre.length ? `"${ref}" matches several — be more specific.` : `Nothing called "${ref}".`);
   }
 
   // ------------------------------------------------------------------ approvals
@@ -669,6 +937,32 @@ export class Assistant {
     });
     return updated;
   }
+}
+
+function atomicWriteFile(file: string, text: string): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, text, "utf8");
+  fs.renameSync(tmp, file);
+}
+
+function safeLink(link?: string): string | undefined {
+  const l = link?.trim();
+  return l && /^https?:\/\//i.test(l) ? l.slice(0, 500) : undefined;
+}
+
+function parseDayPhrase(phrase: string, now: DateTime): string | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(phrase.trim())) return phrase.trim();
+  return parseDay(phrase, now);
+}
+
+/** Private Canvas calendar feed link(s) from JARVIS_CANVAS_ICS. */
+export const canvasUrls = (env: NodeJS.ProcessEnv) => (env.JARVIS_CANVAS_ICS ?? "").split(/[\s,]+/).map((u) => u.trim()).filter((u) => /^(https|webcal):\/\//i.test(u));
+
+/** "Project II [BUS 511-01 Fall 2026]" → "Project II · BUS 511". */
+export function cleanCanvasTitle(t: string): string {
+  const m = t.match(/^(.*?)\s*\[([A-Z]{2,5})[\s-]?(\d{3})[^\]]*\]\s*$/);
+  return m ? `${m[1].trim()} · ${m[2]} ${m[3]}` : t.trim();
 }
 
 function newProject(slug: string, name: string, at: string): Project {

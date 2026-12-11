@@ -53,6 +53,10 @@ step("dry-run writes nothing", ["capture", "Should not be saved", "--dry-run"], 
 step("external action queues when non-interactive", ["outbox", "a@b.c", "Hello", "--fixtures"], (r) => r.code === 0 && r.out.includes("waiting for approval"));
 step("pending shows it", ["pending", "--json"], (r) => JSON.parse(r.out).length === 1);
 step("audit recorded", ["audit"], (r) => r.code === 0 && r.out.includes("queued"));
+step("capture then undo", ["capture", "Smoke undo check"], (r) => r.code === 0);
+step("undo removes it", ["undo"], (r) => r.code === 0 && r.out.includes("undid") && !fs.readFileSync(path.join(vault, "tasks.json"), "utf8").includes("Smoke undo check"));
+step("track an application", ["job", "add", "Smoke Co", "--role", "Intern", "--deadline", "dec 15"], (r) => r.code === 0 && r.out.includes("2026-12-15"));
+step("suggestions", ["suggest", "--fixtures"], (r) => r.code === 0 && r.out.includes("Smoke Co"));
 step("unknown command exits 2", ["nope"], (r) => r.code === 2);
 
 // The dashboard app: start the server, read the dashboard over HTTP, stop it.
