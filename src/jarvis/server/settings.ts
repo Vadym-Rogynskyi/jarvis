@@ -73,6 +73,8 @@ export async function checkForUpdate(root = repoRoot()): Promise<{ available: bo
 
 /** Fast-forward to the latest version on GitHub and install packages. Never discards local changes. */
 export async function applyUpdate(root = repoRoot()): Promise<{ ok: boolean; log: string }> {
+  // npm install rewrites package-lock.json on Windows; that local change would block the pull. It is generated, so reset it.
+  await runCmd("git", ["checkout", "--", "package-lock.json"], root, 30_000);
   const pull = await runCmd("git", ["pull", "--ff-only"], root, 120_000);
   if (pull.code !== 0) return { ok: false, log: pull.out };
   const npm = await runCmd("npm", ["install", "--no-audit", "--no-fund"], root, 600_000);
