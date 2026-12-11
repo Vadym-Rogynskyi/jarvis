@@ -12,6 +12,8 @@ import { INTEGRATIONS, envConfigured, loadEnvFiles } from "../integrations/sourc
 import { makeStyler, parseArgv, splitArgs, str, UsageError, type ParsedArgs } from "./ui";
 import type { ActionResult } from "../safety/actions";
 import { API_VERSION, createJarvisServer } from "../server/server";
+import { AGENTS, runAgent } from "../agents/agents";
+import { clearTokens, googleConfig, loadTokens } from "../integrations/google";
 import { spawn } from "node:child_process";
 
 export interface CliIO {
@@ -55,6 +57,14 @@ Life
   wrap [--roll]                         End-of-day wrap-up; --roll moves unfinished work to tomorrow
   location "<City, ST>"                 Set your city for weather;  weather · news   show live data
 
+AI & productivity
+  ask [--agent chief|planner|inbox|research|coach|money] "<question>"   Talk to a Jarvis agent
+  agents                                List the agents
+  plan [--apply local|google]           Time-block today's free time with your best tasks
+  score                                 Productivity score today + last 7 days
+  tech                                  AI & technology headlines (Hacker News + news)
+  connect google | disconnect google    Google Calendar + Gmail (read-only); see docs/JARVIS_CLI.md
+
 Projects, calendar, watchlist
   project list | add "<name>" [--area A] [--deadline D] | show <slug> | pause|resume|finish <slug>
   event add "<title>" --on <day> [--at 15:00] [--for 90m] [--where X]  |  event list [--date D]
@@ -79,7 +89,7 @@ Global options
   --fixtures (sample calendar/mail/news data)   --now <ISO> (pin the clock)
 `;
 
-const ALIASES: Record<string, string> = { b: "briefing", brief: "briefing", c: "capture", add: "capture", t: "tasks", ls: "tasks", promise: "promises" };
+const ALIASES: Record<string, string> = { j: "ask", chat: "ask", b: "briefing", brief: "briefing", c: "capture", add: "capture", t: "tasks", ls: "tasks", promise: "promises" };
 
 interface Ctx {
   args: ParsedArgs;
@@ -548,7 +558,12 @@ const COMMANDS: Record<string, Handler> = {
         }
       }
     }
-    for (const i of INTEGRATIONS) {
+    if (ctx.vault.exists()) {
+      const g = googleConfig(ctx.io.env);
+      add("Google (Calendar + Gmail)", g && loadTokens(ctx.vault) ? "ok" : "warn", g ? (loadTokens(ctx.vault) ? `connected${loadTokens(ctx.vault)?.email ? ` as ${loadTokens(ctx.vault)!.email}` : ""}` : "keys set; run: jarvis connect google") : "not set up; run: jarvis connect google for steps");
+      add("Claude AI agents", ctx.io.env.ANTHROPIC_API_KEY ? "ok" : "warn", ctx.io.env.ANTHROPIC_API_KEY ? `key set · model ${ctx.io.env.ANTHROPIC_MODEL || "claude-sonnet-5-5"}` : `offline helper only; add ANTHROPIC_API_KEY to ${path.join(root, ".env")}`);
+    }
+    for (const i of INTEGRATIONS.filter((x) => x.id !== "google" && x.id !== "claude")) {
       const ready = envConfigured(i.env, ctx.io.env);
       add(`${i.label}`, ready ? "ok" : "warn", ready ? `keys set (${i.env.join(", ")}); connector arrives in Phase ${i.phase}` : `not configured: set ${i.env.join(", ")} in ${path.join(root, ".env")} (Phase ${i.phase})`);
     }
@@ -795,6 +810,104 @@ const COMMANDS: Record<string, Handler> = {
     );
   },
 
+  async agents(ctx) {
+    return emit(ctx, AGENTS, () => AGENTS.map((g) => `${g.emoji} ${g.name.padEnd(15)} --agent ${g.id.padEnd(9)} ${ctx.st.dim(g.tagline)}`).join("\n") + "\n");
+  },
+
+  async ask(ctx) {
+    const a = assistant(ctx);
+    const message = needText(ctx, "ask");
+    const r = await runAgent({ assistant: a, agentId: str(ctx.args.flags, "agent"), message, env: ctx.io.env });
+    const agent = AGENTS.find((g) => g.id === r.agent)!;
+    return emit(ctx, r, () =>
+      [
+        ctx.st.accent(`${agent.emoji} ${agent.name}`) + ctx.st.dim(r.engine === "offline" ? "  (offline helper)" : "  (Claude)"),
+        r.reply,
+        ...(r.actions.length ? [ctx.st.dim(`Actions: ${r.actions.map((x) => x.tool).join(", ")}`)] : []),
+        ...(r.sources.length ? [ctx.st.dim("Sources:"), ...r.sources.slice(0, 6).map((x) => ctx.st.dim(`  ${x.title} — ${x.url}`))] : []),
+        "",
+      ].join("\n"),
+    );
+  },
+
+  async plan(ctx) {
+    const a = assistant(ctx);
+    const p = await a.plan();
+    const tz = a.prefs.timezone;
+    const hm = (iso: string) => DateTime.fromISO(iso).setZone(tz).toFormat("HH:mm");
+    const target = str(ctx.args.flags, "apply");
+    let note = "";
+    if (target) {
+      if (target !== "local" && target !== "google") throw new UsageError("--apply local|google");
+      if (target === "google" && !a.executors.get("calendar.create")) throw new UsageError("Connect Google first: jarvis connect google");
+      const res = await a.applyPlan(p.blocks, target);
+      note = `\n${ctx.st.ok("✓")} ${res.filter((r) => r.outcome === "applied").length} added${res.some((r) => r.outcome === "queued") ? `, ${res.filter((r) => r.outcome === "queued").length} waiting for approval (jarvis pending)` : ""}${res.some((r) => r.outcome === "declined") ? `, ${res.filter((r) => r.outcome === "declined").length} skipped` : ""}\n`;
+    }
+    return emit(ctx, p, () =>
+      (p.blocks.length
+        ? [ctx.st.bold(`Plan for today · ${p.freeMin} free minutes`), ...p.blocks.map((b) => `  ${hm(b.start)}–${hm(b.end)}  ${b.title}${ctx.st.dim(`  ${b.why}`)}`), ...(p.unplanned.length ? [ctx.st.dim(`  not placed: ${p.unplanned.map((u) => u.title).join(", ")}`)] : []), ctx.st.dim("  jarvis plan --apply local   (or --apply google)")].join("\n") + "\n"
+        : `Nothing to plan (${p.freeMin} free minutes left today).\n`) + note,
+    );
+  },
+
+  async score(ctx) {
+    const a = assistant(ctx);
+    const p = a.productivity();
+    return emit(ctx, p, () =>
+      [
+        ctx.st.bold(`Today ${p.today.score}/100 · ${p.today.label}`),
+        ctx.st.dim(`  tasks ${p.today.parts.tasks}/40 · focus ${p.today.parts.focus}/30 · habits ${p.today.parts.habits}/20 · promises ${p.today.parts.promises}/10`),
+        "  " + p.trend.map((d) => `${DateTime.fromISO(d.day).toFormat("ccc")} ${String(d.score).padStart(3)}`).join("  "),
+        ctx.st.dim(`  7-day average ${p.average}`),
+        "",
+      ].join("\n"),
+    );
+  },
+
+  async tech(ctx) {
+    const a = assistant(ctx);
+    const items = await a.sources.tech.headlines();
+    return emit(ctx, items, () => (items.length ? items.slice(0, 15).map((n) => `• ${n.title}${ctx.st.dim(`  ${n.outlet}${n.points ? ` · ${n.points} pts` : ""}${n.topic ? ` · ${n.topic}` : ""}`)}`).join("\n") + "\n" : "No headlines right now.\n"));
+  },
+
+  async connect(ctx) {
+    const what = ctx.args.positionals[0];
+    if (what !== "google") throw new UsageError("connect google");
+    const cfg = googleConfig(ctx.io.env);
+    if (!cfg) {
+      ctx.io.out(
+        [
+          "Google needs a one-time setup (about 10 minutes):",
+          "  1. https://console.cloud.google.com → create a project",
+          "  2. APIs & Services → Library → enable Google Calendar API and Gmail API",
+          "  3. OAuth consent screen → External → add your Gmail as a test user",
+          "  4. Credentials → Create credentials → OAuth client ID → Desktop app",
+          `  5. Put these lines in ${path.join(ctx.vault.root, ".env")}:`,
+          "       GOOGLE_CLIENT_ID=...",
+          "       GOOGLE_CLIENT_SECRET=...",
+          "  6. Restart Jarvis (npm run app:windows) and run: jarvis connect google",
+          "",
+        ].join("\n"),
+      );
+      return 1;
+    }
+    const port = Number(str(ctx.args.flags, "port") ?? ctx.io.env.JARVIS_PORT ?? 4777);
+    const up = await fetch(`http://127.0.0.1:${port}/api/status`, { signal: AbortSignal.timeout(800) }).then((r) => r.ok).catch(() => false);
+    if (!up) throw new Error("Open the Jarvis app first (double-click Jarvis), then run this again.");
+    const url = `http://127.0.0.1:${port}/oauth/google/start`;
+    openInBrowser(url);
+    ctx.io.out(`Opening Google sign-in… If nothing opens, visit ${url}\n`);
+    return 0;
+  },
+
+  async disconnect(ctx) {
+    if (ctx.args.positionals[0] !== "google") throw new UsageError("disconnect google");
+    const had = Boolean(loadTokens(ctx.vault));
+    clearTokens(ctx.vault);
+    ctx.io.out(`${had ? "Disconnected" : "Wasn't connected"}. To remove access fully: https://myaccount.google.com/permissions\n`);
+    return 0;
+  },
+
   async shell(ctx) {
     assistant(ctx); // fail fast if no vault
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout, prompt: ctx.st.accent("jarvis› ") });
@@ -818,6 +931,13 @@ const COMMANDS: Record<string, Handler> = {
     return 0;
   },
 };
+
+/** Open a URL in the normal browser. */
+function openInBrowser(url: string): void {
+  const child = process.platform === "win32" ? spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore", windowsHide: true }) : spawn(process.platform === "darwin" ? "open" : "xdg-open", [url], { detached: true, stdio: "ignore" });
+  child.on("error", () => {});
+  child.unref();
+}
 
 /** Open the dashboard in an app-style window (Edge/Chrome --app), else the default browser. */
 function openAppWindow(url: string): void {

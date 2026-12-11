@@ -14,7 +14,7 @@ export type SourceState = "connected" | "not_configured" | "fixture" | "error";
 export interface SourceStatus {
   name: string;
   /** What the briefing uses it for. */
-  provides: "calendar" | "mail" | "bills" | "news" | "markets" | "notes" | "meetings" | "weather";
+  provides: "calendar" | "mail" | "bills" | "news" | "markets" | "notes" | "meetings" | "weather" | "tech";
   state: SourceState;
   detail?: string;
 }
@@ -42,9 +42,16 @@ export interface WeatherSource {
   forecast(): Promise<Weather | undefined>;
 }
 
+/** AI & technology headlines (Hacker News + news about AI and tech). */
+export interface TechSource {
+  status(): SourceStatus;
+  headlines(): Promise<NewsItem[]>;
+}
+
 export interface Sources {
   calendar: CalendarSource;
   mail: MailSource;
   news: NewsSource;
   weather: WeatherSource;
+  tech: TechSource;
 }

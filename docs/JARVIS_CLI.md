@@ -29,6 +29,43 @@ your briefing read aloud. It refreshes every minute and whenever you switch back
 On Windows, `npm run app:windows` adds a **Jarvis** icon to the Desktop and Start menu and starts Jarvis quietly at
 login so the window opens instantly (`-- -NoAutostart` to skip that; `npm run unapp:windows` removes the icons).
 
+## AI agents, connections and productivity
+
+**Ask Jarvis** (button bottom-right, `Ctrl+J`, or `jarvis ask "..."`) talks to six agents that share tools over your vault and connectors:
+
+| Agent | Good for |
+|---|---|
+| 🧭 Chief of Staff | Anything: "what should I focus on now?" (can search the web) |
+| 🗓️ Planner | Time-blocking around your calendar; adds blocks to Jarvis or Google Calendar (with approval) |
+| ✉️ Inbox | What needs a reply in Gmail, draft replies to copy, turn emails into tasks (can't send) |
+| 🔎 Researcher | Web research with sources, AI/tech news summaries, saving findings as notes |
+| 🏆 Coach | Habits, focus, productivity score, weekly review, one concrete improvement |
+| 💵 Money | Spending vs budget, bills, logging expenses (never moves money) |
+
+With `ANTHROPIC_API_KEY` in `<vault>\.env` the agents run on Claude (`ANTHROPIC_MODEL`, default `claude-sonnet-5-5`; daily cap `JARVIS_DAILY_AI_CALLS`, default 150). Without it, an offline helper answers common requests (plan my day, spending, habits, score, news, inbox, "add …") from your data.
+
+**Speech to text:** 🎙 in the capture bar and in Ask Jarvis (Edge's built-in speech recognition). 🔈 makes Jarvis read answers aloud.
+
+**Productivity:** a 0–100 score (tasks 40, focus 30, habits 20, promises 10) with a 7-day trend. **Plan my day** places your most important tasks into today's free time; save the plan to the Jarvis calendar, or to Google Calendar after approving each block (red, no reminders). CLI: `jarvis score`, `jarvis plan [--apply local|google]`.
+
+**AI & Tech:** Hacker News top stories + AI and technology headlines (`jarvis tech`). **Markets:** live quotes for your watchlist (`jarvis watch add SPY AAPL NVDA`).
+
+### Connect Google Calendar + Gmail (one-time, about 10 minutes)
+
+1. Go to https://console.cloud.google.com and create a project (e.g. "Jarvis").
+2. APIs & Services → Library → enable **Google Calendar API** and **Gmail API**.
+3. OAuth consent screen → External → add your own Gmail address under **Test users**.
+4. Credentials → Create credentials → **OAuth client ID** → application type **Desktop app**.
+5. Create `C:\Users\<you>\Jarvis\.env` with:
+   ```
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   ANTHROPIC_API_KEY=...   (optional, for Claude-powered agents)
+   ```
+6. Run `npm run app:windows`, then in the app: Connections → **Connect Google**.
+
+Jarvis asks only for `calendar.events` and `gmail.readonly`: it can read your calendar and mail, never send, delete or change mail, and every calendar change waits for your approval. Tokens stay in `<vault>\.secrets\google.json` on your PC. Disconnect any time in the app, with `jarvis disconnect google`, or at https://myaccount.google.com/permissions.
+
 ## Life features
 
 | Feature | CLI | In the app |

@@ -1,18 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseEnv } from "node:util";
-import type { DateTime } from "luxon";
+import { DateTime } from "luxon";
 import type { Vault } from "../memory/vault";
 import type { CalendarSource, MailSource, NewsSource, SourceStatus, Sources } from "./types";
 import type { Bill, CalendarEvent, MailItem, MarketQuote, NewsItem, Preferences, Weather } from "../memory/schemas";
-import { GoogleNewsRss, OpenMeteoWeather } from "./web";
+import { GoogleNewsRss, OpenMeteoWeather, TechNews } from "./web";
+import { GmailInbox, GoogleCalendar, GoogleClient, MergedCalendar, googleConfig, loadTokens } from "./google";
 
 /** Planned connectors and the env variable names each will read. Values are never printed. */
 export const INTEGRATIONS = [
   { id: "google", label: "Google Calendar + Gmail", env: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"], phase: 2 },
   { id: "notion", label: "Notion", env: ["NOTION_TOKEN"], phase: 2 },
   { id: "granola", label: "Granola meeting notes", env: ["GRANOLA_API_KEY"], phase: 2 },
-  { id: "markets", label: "News & markets", env: ["NEWS_API_KEY", "MARKETS_API_KEY"], phase: 2 },
+
   { id: "claude", label: "Claude (ask/research)", env: ["ANTHROPIC_API_KEY"], phase: 4 },
 ] as const;
 
@@ -67,7 +68,7 @@ const notConnected = (name: string, provides: SourceStatus["provides"], hint: st
 
 export class DisconnectedMail implements MailSource {
   status() {
-    return notConnected("Gmail", "mail", "Phase 2: read-only Gmail triage + bill detection");
+    return notConnected("Gmail", "mail", "Connect Google in the app (Connections) to see emails that need a reply and bills");
   }
   async needsReply(): Promise<MailItem[]> {
     return [];
@@ -89,10 +90,13 @@ export class DisconnectedNews implements NewsSource {
   }
 }
 
-export function liveSources(vault: Vault, prefs: Preferences, env: NodeJS.ProcessEnv = process.env): Sources {
+export function liveSources(vault: Vault, prefs: Preferences, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): Sources {
+  const cfg = googleConfig(env);
+  const google = cfg && loadTokens(vault) && env.JARVIS_OFFLINE !== "1" ? new GoogleClient(vault, cfg, fetchImpl) : undefined;
   return {
-    calendar: new VaultCalendar(vault),
-    mail: new DisconnectedMail(),
+    calendar: google ? new MergedCalendar(new VaultCalendar(vault), new GoogleCalendar(google, vault, prefs.timezone)) : new VaultCalendar(vault),
+    mail: google ? new GmailInbox(google, vault, () => DateTime.now().setZone(prefs.timezone)) : new DisconnectedMail(),
+    tech: new TechNews(vault, env),
     news: new GoogleNewsRss(vault, prefs, env),
     weather: new OpenMeteoWeather(vault, prefs, env),
   };
@@ -140,6 +144,14 @@ export function fixtureSources(now: DateTime): Sources {
   };
   return {
     weather: { status: () => fx("Weather", "weather"), forecast: async () => weather },
+    tech: {
+      status: () => fx("AI & Tech news", "tech"),
+      headlines: async () => [
+        { title: "Sample: New open-weights model tops coding benchmarks", outlet: "Hacker News", points: 812, comments: 344, topic: "tech", url: "https://news.ycombinator.com/" },
+        { title: "Sample: Chipmakers expand AI data-center capacity", outlet: "Sample Wire", topic: "AI" },
+        { title: "Sample: Browser vendors ship on-device speech recognition", outlet: "Sample Tech", topic: "Tech" },
+      ],
+    },
     calendar: {
       status: () => fx("Calendar", "calendar"),
       listEvents: async (from, to) => events.filter((e) => overlaps(e, from, to)),

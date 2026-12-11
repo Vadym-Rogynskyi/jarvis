@@ -50,7 +50,7 @@ describe("jarvis app server", () => {
     await start();
     const d = await get("/api/dashboard");
     expect(d.prefs.name).toBe("Vadym");
-    expect(d.briefing.sections.length).toBe(14);
+    expect(d.briefing.sections.length).toBe(15);
     expect(d.tasks[0]).toMatchObject({ title: "Submit discussion post" });
     expect(d.tasks[0].reasons).toContain("due tomorrow");
     expect(d.commitments).toHaveLength(1);
@@ -159,11 +159,88 @@ describe("jarvis app server: upgrades", () => {
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const st = await get("/api/status");
-    expect(st).toMatchObject({ ok: true, apiVersion: 3 });
-    expect((await get("/api/dashboard")).apiVersion).toBe(3);
+    expect(st).toMatchObject({ ok: true, apiVersion: 4 });
+    expect((await get("/api/dashboard")).apiVersion).toBe(4);
     expect((await post("shutdown", {}, {})).status).toBe(403);
     await post("shutdown");
     await new Promise((r) => setTimeout(r, 100));
     expect(stopped).toBe(true);
+  });
+});
+
+describe("jarvis app server: agents, planning, google", () => {
+  it("offline agent answers from your data and saves captures", async () => {
+    await cli(["init", "--example"]);
+    await start(true);
+    const plan = (await post("ask", { agent: "planner", message: "Plan my day" })).json;
+    expect(plan).toMatchObject({ engine: "offline", agent: "planner" });
+    expect(plan.reply).toMatch(/plan for your \d+ free minutes/i);
+    const saved = (await post("ask", { message: "add Call the bank tomorrow at 10am" })).json;
+    expect(saved.reply).toContain("Saved task");
+    expect(new Vault(dir).list("tasks").some((x) => x.title === "Call the bank")).toBe(true);
+  });
+
+  it("runs Claude-style tool loops through the safety pipeline (fake model)", async () => {
+    await cli(["init"]);
+    const calls: Record<string, unknown>[] = [];
+    const modelClient = {
+      messages: {
+        async create(params: Record<string, unknown>) {
+          calls.push(params);
+          if (calls.length === 1) return { stop_reason: "tool_use", content: [{ type: "tool_use", id: "tu1", name: "add_item", input: { text: "Finish essay by fri !" } }] };
+          return { stop_reason: "end_turn", content: [{ type: "text", text: "Added your essay for Friday." }] };
+        },
+      },
+    };
+    server = createJarvisServer({ vaultRoot: dir, now: NOW, env: {} as NodeJS.ProcessEnv, modelClient });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const r = (await post("ask", { agent: "chief", message: "remind me to finish my essay by friday, it's important" })).json;
+    expect(r).toMatchObject({ engine: "claude", reply: "Added your essay for Friday.", actions: [{ tool: "add_item" }] });
+    expect(new Vault(dir).list("tasks")[0]).toMatchObject({ title: "Finish essay", due: "2026-12-11", priority: "high" });
+    expect(new Vault(dir).audit().at(-1)).toMatchObject({ kind: "task.create", outcome: "applied" });
+    const toolNames = (calls[0].tools as { name: string }[]).map((x) => x.name);
+    expect(toolNames).toContain("plan_day");
+    expect(toolNames).toContain("web_search");
+    expect(String(calls[0].system)).toContain("Chief of Staff");
+  });
+
+  it("plan → Google Calendar goes to approvals; approving creates the event (fixture)", async () => {
+    await cli(["init"]);
+    await cli(["capture", "Write report ~60m !"]);
+    await start(true);
+    const ap = (await post("plan/apply", { target: "google" })).json;
+    expect(ap.message).toContain("waiting for your approval");
+    const [p] = (await get("/api/dashboard")).pending;
+    expect(p).toMatchObject({ kind: "calendar.create" });
+    expect(p.preview).toContain("no reminders");
+    await post(`pending/approve/${p.id}`, { confirm: ["yes"] });
+    expect(new Vault(dir).list("calendar").map((e) => e.title)).toContain("Write report");
+  });
+
+  it("google sign-in: setup page without keys, PKCE redirect and token save with keys", async () => {
+    await cli(["init"]);
+    await start(true);
+    expect(await (await fetch(base + "/oauth/google/start")).text()).toContain("GOOGLE_CLIENT_ID");
+    await new Promise((r) => server.close(r));
+
+    const fakeFetch = (async (url: string, init: { body: URLSearchParams }) => {
+      expect(String(url)).toBe("https://oauth2.googleapis.com/token");
+      expect(init.body.get("code_verifier")).toBeTruthy();
+      const idToken = `x.${Buffer.from(JSON.stringify({ email: "vadym@example.com" })).toString("base64url")}.y`;
+      return new Response(JSON.stringify({ access_token: "at", refresh_token: "rt", expires_in: 3600, id_token: idToken }), { status: 200 });
+    }) as unknown as typeof fetch;
+    server = createJarvisServer({ vaultRoot: dir, now: NOW, env: { GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "sec" } as unknown as NodeJS.ProcessEnv, fetchImpl: fakeFetch });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const start2 = await fetch(base + "/oauth/google/start", { redirect: "manual" });
+    const loc = new URL(start2.headers.get("location")!);
+    expect(loc.host).toBe("accounts.google.com");
+    const done = await (await fetch(base + `/oauth/google/callback?code=abc&state=${loc.searchParams.get("state")}`)).text();
+    expect(done).toContain("Google connected");
+    const tokens = JSON.parse(fs.readFileSync(path.join(dir, ".secrets", "google.json"), "utf8"));
+    expect(tokens).toMatchObject({ access_token: "at", refresh_token: "rt", email: "vadym@example.com" });
+    expect(fs.readFileSync(path.join(dir, ".secrets", ".gitignore"), "utf8")).toBe("*\n");
+    expect(await (await fetch(base + "/oauth/google/callback?code=abc&state=bogus")).text()).toContain("expired");
   });
 });

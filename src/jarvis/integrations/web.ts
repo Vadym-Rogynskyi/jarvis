@@ -1,6 +1,6 @@
 import type { Vault } from "../memory/vault";
 import type { MarketQuote, NewsItem, Preferences, Weather } from "../memory/schemas";
-import type { NewsSource, SourceStatus, WeatherSource } from "./types";
+import type { NewsSource, SourceStatus, TechSource, WeatherSource } from "./types";
 
 /**
  * Free, keyless live connectors: Open-Meteo (weather, geocoding) and Google News RSS (headlines per topic).
@@ -172,7 +172,87 @@ export class GoogleNewsRss implements NewsSource {
       .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""))
       .slice(0, 8);
   }
-  async quotes(): Promise<MarketQuote[]> {
-    return [];
+  async quotes(symbols: string[]): Promise<MarketQuote[]> {
+    return yahooQuotes(this.vault, symbols, this.env);
+  }
+}
+
+// ------------------------------------------------------------------ markets (Yahoo Finance chart endpoint, keyless)
+
+export function parseYahooChart(json: Record<string, unknown>): MarketQuote | undefined {
+  const meta = (json as { chart?: { result?: { meta?: Record<string, unknown> }[] } }).chart?.result?.[0]?.meta;
+  if (!meta || typeof meta.regularMarketPrice !== "number") return undefined;
+  const price = meta.regularMarketPrice as number;
+  const prev = (meta.chartPreviousClose ?? meta.previousClose) as number | undefined;
+  const pct = typeof meta.regularMarketChangePercent === "number" ? (meta.regularMarketChangePercent as number) : prev ? ((price - prev) / prev) * 100 : 0;
+  const t = typeof meta.regularMarketTime === "number" ? new Date((meta.regularMarketTime as number) * 1000).toISOString() : new Date().toISOString();
+  return { symbol: String(meta.symbol), price: Math.round(price * 100) / 100, changePct: Math.round(pct * 100) / 100, asOf: t };
+}
+
+export async function yahooQuotes(vault: Vault, symbols: string[], env: NodeJS.ProcessEnv): Promise<MarketQuote[]> {
+  const out: MarketQuote[] = [];
+  await Promise.all(
+    symbols.slice(0, 12).map(async (raw) => {
+      const sym = raw.toUpperCase();
+      const key = `quote-${sym.replace(/[^A-Z0-9]/g, "_")}`;
+      let q = vault.readCache<MarketQuote>(key, 15 * 60 * 1000);
+      if (!q && env.JARVIS_OFFLINE !== "1") {
+        try {
+          q = parseYahooChart(JSON.parse(await getText(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d`)));
+          if (q) vault.writeCache(key, q);
+        } catch {
+          /* fall back to last known */
+        }
+      }
+      q ??= vault.readCache<MarketQuote>(key, 7 * 864e5);
+      if (q) out.push(q);
+    }),
+  );
+  const order = symbols.map((s) => s.toUpperCase());
+  return out.sort((a, b) => order.indexOf(a.symbol) - order.indexOf(b.symbol));
+}
+
+// ------------------------------------------------------------------ AI & tech (Hacker News API + Google News)
+
+export class TechNews implements TechSource {
+  private lastError?: string;
+  constructor(private vault: Vault, private env: NodeJS.ProcessEnv) {}
+  status(): SourceStatus {
+    if (this.lastError) return { name: "AI & Tech news", provides: "tech", state: "error", detail: this.lastError };
+    return { name: "AI & Tech news (Hacker News + Google News)", provides: "tech", state: "connected" };
+  }
+  async headlines(): Promise<NewsItem[]> {
+    const cached = this.vault.readCache<NewsItem[]>("tech", 45 * 60 * 1000);
+    if (cached) return cached;
+    if (this.env.JARVIS_OFFLINE === "1") return this.vault.readCache<NewsItem[]>("tech", 7 * 864e5) ?? [];
+    const items: NewsItem[] = [];
+    const tasks: Promise<void>[] = [];
+    tasks.push(
+      (async () => {
+        const ids = (JSON.parse(await getText("https://hacker-news.firebaseio.com/v0/topstories.json")) as number[]).slice(0, 10);
+        const stories = await Promise.all(ids.map(async (id) => JSON.parse(await getText(`https://hacker-news.firebaseio.com/v0/item/${id}.json`)) as { title?: string; url?: string; score?: number; descendants?: number; time?: number; id: number }));
+        for (const st of stories) {
+          if (!st?.title) continue;
+          items.push({ title: st.title, outlet: "Hacker News", url: st.url ?? `https://news.ycombinator.com/item?id=${st.id}`, points: st.score, comments: st.descendants, publishedAt: st.time ? new Date(st.time * 1000).toISOString() : undefined, topic: "tech" });
+        }
+      })(),
+    );
+    for (const [topic, q] of [["AI", '"artificial intelligence" OR OpenAI OR Anthropic OR "AI model"'], ["Tech", "technology"]] as const) {
+      tasks.push(
+        (async () => {
+          const xml = await getText(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}+when:1d&hl=en-US&gl=US&ceid=US:en`);
+          items.push(...parseRss(xml, topic).slice(0, 6));
+        })(),
+      );
+    }
+    const results = await Promise.allSettled(tasks);
+    if (results.every((r) => r.status === "rejected")) {
+      this.lastError = "couldn't reach the news sources; showing last known";
+      return this.vault.readCache<NewsItem[]>("tech", 7 * 864e5) ?? [];
+    }
+    const seen = new Set<string>();
+    const unique = items.filter((n) => !seen.has(n.title) && seen.add(n.title));
+    this.vault.writeCache("tech", unique);
+    return unique;
   }
 }

@@ -40,6 +40,7 @@ export interface BriefingInput {
   money?: MoneySummary;
   countdowns?: Countdown[];
   focusYesterdayMin?: number;
+  tech?: NewsItem[];
 }
 
 export type Tone = "warn" | "ok" | "muted" | "plain";
@@ -79,6 +80,7 @@ const TITLES: Record<BriefingSectionId, string> = {
   projects: "Projects",
   markets: "Markets",
   news: "News",
+  tech: "AI & Tech",
   yesterday: "Yesterday",
 };
 
@@ -291,6 +293,12 @@ export function composeBriefing(input: BriefingInput): Briefing {
       .slice(0, 5)
       .map((c) => ({ text: c.days === 0 ? `Today: ${c.title}` : `${c.days} day${c.days === 1 ? "" : "s"} until ${c.title}`, meta: c.day, ref: c.id })),
     'Add one: jarvis countdown add "Graduation" --on 2027-12-12',
+  );
+
+  add(
+    "tech",
+    (input.tech ?? []).slice(0, 5).map((n) => ({ text: n.title, meta: [n.outlet, n.points ? `${n.points} pts` : ""].filter(Boolean).join(" · ") })),
+    "No AI & tech headlines right now.",
   );
 
   // Yesterday

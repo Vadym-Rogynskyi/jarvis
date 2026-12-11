@@ -44,7 +44,7 @@ const cap = step("capture a task", ["capture", "Call the bank tomorrow at 10am !
 step("tasks lists it", ["tasks"], (r) => r.code === 0 && r.out.includes("Call the bank"));
 step("briefing (json)", ["briefing", "--json", "--fixtures"], (r) => {
   const b = JSON.parse(r.out);
-  return r.code === 0 && b.sections.length === 14 && b.sections.find((s) => s.id === "priorities").lines.length === 3;
+  return r.code === 0 && b.sections.length === 15 && b.sections.find((s) => s.id === "priorities").lines.length === 3;
 });
 step("briefing --save", ["briefing", "--save"], (r) => r.code === 0 && fs.readFileSync(path.join(vault, "daily", "2026-12-10.md"), "utf8").includes("## Briefing"));
 const id = JSON.parse(cap.out || "{}").id ?? "missing";
