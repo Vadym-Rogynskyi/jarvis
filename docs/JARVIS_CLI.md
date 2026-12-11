@@ -89,6 +89,16 @@ Values are saved to `<vault>\.env` and take effect immediately; keys are never s
 
 Jarvis asks only for `calendar.events` and `gmail.readonly`: it can read your calendar and mail, never send, delete or change mail, and every calendar change waits for your approval. Tokens stay in `<vault>\.secrets\google.json` on your PC. Disconnect any time in the app, with `jarvis disconnect google`, or at https://myaccount.google.com/permissions.
 
+## v8: details everywhere
+
+- **Detail panel**: click any task, goal, project, application, stock or player. Tasks get steps (subtasks) with a progress bar, notes, priority, due day/time, estimate, tags, focus time spent, related goals, other tasks in the project and the full history of changes. "✦ Break it down" lets the Planner add the steps.
+- **Weather card** (Today): feels-like, wind and gusts, humidity, UV, sunrise/sunset with a sun arc and daylight length, the next 24 hours, and 7 days with temperature ranges and rain chance.
+- **Stocks**: click a ticker for a 1mo/3mo/6mo/1y price chart, day range, previous close, volume, annualized volatility, range return, position in the 52-week range, the club thesis/target and headlines.
+- **Money**: daily average, money left per day, change vs last month at the same point, last 6 months, biggest purchases, spending by weekday and repeat spending.
+- **Plan**: "Your workload" (open, overdue, due in 7 days, no date, average age, estimated hours, by priority, by project, created vs finished) and a **month calendar** with events, tasks, Canvas items, deadlines, goal targets, bills and countdowns.
+- **History tab**: every change Jarvis recorded, filter by area, search, activity per day.
+- **Insights → Time**: today, week, month and year progress, day of year, week number.
+
 ## v7: goals, journal, training, reading, week planner, insights
 
 | Feature | CLI | In the app |

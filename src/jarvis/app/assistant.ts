@@ -32,6 +32,7 @@ import {
   type ActionResult,
 } from "../safety/actions";
 import type { Goal, JournalEntry, Training, Reading } from "../memory/schemas";
+import { activity as buildActivity, historyFor, moneyDepth, monthGrid, taskStats, timeProgress } from "../core/details";
 import { goalProgress, insights as buildInsights, journalSummary, search as searchItems, trainingSummary, weekPlan, type SearchHit } from "../core/insights";
 import type { Application, CoachSession, Commitment, Countdown, Expense, Habit, Note, PendingAction, Player, Preferences, Project, StockNote, Task, CalendarEvent } from "../memory/schemas";
 import { suggest, type Suggestion } from "../core/suggest";
@@ -1040,6 +1041,143 @@ export class Assistant {
       ...v.list("players").map((p) => ({ type: "player" as const, id: p.id, title: p.name, detail: `${p.level} ${p.goals}` })),
       ...v.list("commitments").filter((c) => c.status === "open").map((c) => ({ type: "commitment" as const, id: c.id, title: c.text, detail: c.to ?? "" })),
     ]);
+  }
+
+  // ------------------------------------------------------------------ v8: details everywhere
+
+  async updateTask(ref: string, patch: { title?: string; notes?: string; priority?: Task["priority"]; estimateMin?: number | null; tags?: string[]; addSubtask?: string; toggleSubtask?: string; removeSubtask?: string; dueTime?: string | null }): Promise<ActionResult> {
+    const t = this.vault.find("tasks", ref);
+    if (!t) throw new Error(`No task "${ref}".`);
+    const next: Task = structuredClone(t);
+    next.updatedAt = this.nowIso();
+    const subs = (next.subtasks ??= []);
+    let what = "updated";
+    if (patch.title?.trim()) next.title = patch.title.trim();
+    if (patch.notes !== undefined) { next.notes = patch.notes.slice(0, 5000); what = "notes"; }
+    if (patch.priority) { next.priority = patch.priority; what = `priority ${patch.priority}`; }
+    if (patch.estimateMin === null) delete next.estimateMin;
+    else if (patch.estimateMin && patch.estimateMin > 0) { next.estimateMin = Math.round(patch.estimateMin); what = `estimate ${next.estimateMin}m`; }
+    if (patch.tags) next.tags = [...new Set(patch.tags.map((x) => x.trim().replace(/^#/, "")).filter(Boolean))];
+    if (patch.dueTime === null) delete next.dueTime;
+    else if (patch.dueTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(patch.dueTime)) next.dueTime = patch.dueTime;
+    if (patch.addSubtask?.trim()) { subs.push({ id: newId("st"), text: patch.addSubtask.trim(), done: false }); what = `+ step ${patch.addSubtask.trim()}`; }
+    if (patch.toggleSubtask) {
+      const st = subs.find((x) => x.id === patch.toggleSubtask);
+      if (!st) throw new Error("No such step.");
+      st.done = !st.done;
+      what = `${st.done ? "✓" : "↺"} ${st.text}`;
+    }
+    if (patch.removeSubtask) next.subtasks = subs.filter((x) => x.id !== patch.removeSubtask);
+    return this.run({ kind: "task.update", risk: "local_write", summary: `${t.title}: ${what}`, payload: { id: t.id, ...patch }, apply: () => this.vault.upsert("tasks", next) });
+  }
+
+  moneyDepth() {
+    return moneyDepth(this.vault.list("expenses"), this.today(), this.prefs.money.monthlyBudget);
+  }
+
+  taskStats() {
+    return taskStats(this.vault.list("tasks"), this.today(), this.prefs.timezone);
+  }
+
+  timeProgress() {
+    return timeProgress(this.now().setZone(this.prefs.timezone));
+  }
+
+  activity(opts: { group?: string; q?: string; limit?: number } = {}) {
+    return buildActivity(this.vault.audit(), opts);
+  }
+
+  async month(month = this.today().slice(0, 7)) {
+    const zone = this.prefs.timezone;
+    const first = DateTime.fromISO(`${month}-01`, { zone });
+    const from = first.startOf("week");
+    const to = from.plus({ days: 42 });
+    const [events, school, bills] = await Promise.all([
+      this.sources.calendar.listEvents(from.toISO()!, to.toISO()!).catch(() => [] as CalendarEvent[]),
+      this.school(Math.max(1, Math.ceil(to.diff(this.now(), "days").days))).catch(() => [] as CalendarEvent[]),
+      this.sources.mail.bills().catch(() => []),
+    ]);
+    const extra = [
+      ...this.vault.list("countdowns").map((c) => ({ day: c.day, kind: "countdown" as const, title: c.title })),
+      ...this.vault.list("goals").filter((g) => g.targetDay && g.status === "active").map((g) => ({ day: g.targetDay!, kind: "goal" as const, title: g.title })),
+      ...this.vault.list("applications").filter((a) => a.deadline && a.status !== "rejected").map((a) => ({ day: a.deadline!, kind: "deadline" as const, title: `Apply: ${a.company}` })),
+      ...this.vault.list("projects").filter((p) => p.deadline && p.status === "active").map((p) => ({ day: p.deadline!, kind: "deadline" as const, title: `${p.name} deadline` })),
+      ...bills.map((b) => ({ day: b.due, kind: "bill" as const, title: `${b.payee} $${b.amount}` })),
+    ];
+    return { month, cells: monthGrid({ month, zone, events: [...events, ...school.map((e) => ({ ...e, source: "canvas" }))], tasks: this.vault.list("tasks"), extra }) };
+  }
+
+  async stockDetail(symbol: string, range: "1mo" | "3mo" | "6mo" | "1y" = "1mo") {
+    const sym = symbol.toUpperCase();
+    const [quote] = await this.sources.news.quotes([sym]).catch(() => []);
+    const history = this.sources.news.history ? await this.sources.news.history(sym, range).catch(() => undefined) : undefined;
+    const pts = history?.points ?? [];
+    const first = pts[0]?.close;
+    const closes = pts.map((p) => p.close);
+    const returns = closes.slice(1).map((c, i) => Math.log(c / closes[i]));
+    const mean = returns.length ? returns.reduce((a, b) => a + b, 0) / returns.length : 0;
+    const vol = returns.length > 2 ? Math.sqrt(returns.reduce((a, r) => a + (r - mean) ** 2, 0) / (returns.length - 1)) * Math.sqrt(252) * 100 : undefined;
+    const news = await this.sources.news.headlines([sym]).catch(() => []);
+    return {
+      symbol: sym, quote, history, note: this.vault.list("stocks").find((x) => x.symbol === sym),
+      stats: {
+        rangeChangePct: first && quote ? Math.round(((quote.price - first) / first) * 1000) / 10 : undefined,
+        rangeHigh: closes.length ? Math.max(...closes) : undefined,
+        rangeLow: closes.length ? Math.min(...closes) : undefined,
+        volatilityPct: vol !== undefined ? Math.round(vol * 10) / 10 : undefined,
+        pos52: quote?.high52 && quote.low52 && quote.high52 > quote.low52 ? Math.round(((quote.price - quote.low52) / (quote.high52 - quote.low52)) * 100) : undefined,
+      },
+      news: news.slice(0, 5),
+    };
+  }
+
+  /** Everything about one record: the record, computed facts, related items and its history. */
+  async itemDetail(type: string, id: string): Promise<Record<string, unknown>> {
+    const v = this.vault;
+    const audit = v.audit();
+    const today = this.today();
+    const zone = this.prefs.timezone;
+    if (type === "task") {
+      const t = v.find("tasks", id);
+      if (!t) throw new Error("Task not found.");
+      const focus = v.focusSessions().filter((f) => f.taskId === t.id);
+      const project = t.project ? v.list("projects").find((p) => p.slug === t.project) : undefined;
+      const siblings = t.project ? v.list("tasks").filter((x) => x.project === t.project && x.id !== t.id && x.status === "open").slice(0, 6) : [];
+      const goals = this.goals().filter((g) => g.project && g.project === t.project);
+      const age = Math.round(DateTime.fromISO(today).diff(DateTime.fromISO(DateTime.fromISO(t.createdAt).setZone(zone).toISODate()!), "days").days);
+      return { type, item: t, facts: { ageDays: age, focusMin: focus.reduce((a, f) => a + f.minutes, 0), focusSessions: focus.length, daysUntilDue: t.due ? Math.round(DateTime.fromISO(t.due).diff(DateTime.fromISO(today), "days").days) : undefined, steps: t.subtasks?.length ?? 0, stepsDone: (t.subtasks ?? []).filter((s) => s.done).length }, project, siblings, goals: goals.map((g) => ({ id: g.id, title: g.title, pct: g.progress.pct })), history: historyFor(audit, t.id, t.title) };
+    }
+    if (type === "goal") {
+      const g = this.goals().find((x) => x.id === id);
+      if (!g) throw new Error("Goal not found.");
+      const tasks = g.project ? v.list("tasks").filter((x) => x.project === g.project).slice(0, 12) : [];
+      const habit = g.habitId ? v.list("habits").find((h) => h.id === g.habitId) : undefined;
+      return { type, item: g, tasks, habit, history: historyFor(audit, g.id, g.title) };
+    }
+    if (type === "application") {
+      const a = v.list("applications").find((x) => x.id === id);
+      if (!a) throw new Error("Application not found.");
+      const tasks = v.list("tasks").filter((x) => x.title.toLowerCase().includes(a.company.toLowerCase())).slice(0, 8);
+      const notes = v.list("notes").filter((x) => x.text.toLowerCase().includes(a.company.toLowerCase())).slice(0, 6);
+      return { type, item: a, facts: { daysTracked: Math.round(DateTime.fromISO(today).diff(DateTime.fromISO(a.createdAt.slice(0, 10)), "days").days), daysToDeadline: a.deadline ? Math.round(DateTime.fromISO(a.deadline).diff(DateTime.fromISO(today), "days").days) : undefined }, tasks, notes, history: historyFor(audit, a.id, a.company) };
+    }
+    if (type === "player") {
+      const p = v.list("players").find((x) => x.id === id);
+      if (!p) throw new Error("Player not found.");
+      const sessions = v.list("sessions").filter((s) => s.players.some((n) => n.toLowerCase() === p.name.toLowerCase())).sort((a, b) => b.day.localeCompare(a.day));
+      const focusCounts = new Map<string, number>();
+      for (const s of sessions) for (const f of s.focus.split(/[+,&/]| and /).map((x) => x.trim().toLowerCase()).filter(Boolean)) focusCounts.set(f, (focusCounts.get(f) ?? 0) + 1);
+      return { type, item: p, sessions: sessions.slice(0, 15), facts: { sessions: sessions.length, minutes: sessions.reduce((a, s) => a + s.minutes, 0), first: sessions[sessions.length - 1]?.day, last: sessions[0]?.day }, topics: [...focusCounts].map(([topic, n]) => ({ topic, n })).sort((a, b) => b.n - a.n).slice(0, 6), history: historyFor(audit, p.id, p.name) };
+    }
+    if (type === "project") {
+      const p = v.list("projects").find((x) => x.slug === id);
+      if (!p) throw new Error("Project not found.");
+      const tasks = v.list("tasks").filter((x) => x.project === p.slug);
+      const focus = v.focusSessions().filter((f) => tasks.some((t) => t.id === f.taskId));
+      return { type, item: p, open: tasks.filter((t) => t.status === "open"), done: tasks.filter((t) => t.status === "done").slice(-8).reverse(), facts: { open: tasks.filter((t) => t.status === "open").length, done: tasks.filter((t) => t.status === "done").length, focusMin: focus.reduce((a, f) => a + f.minutes, 0), daysToDeadline: p.deadline ? Math.round(DateTime.fromISO(p.deadline).diff(DateTime.fromISO(today), "days").days) : undefined }, goals: this.goals().filter((g) => g.project === p.slug).map((g) => ({ id: g.id, title: g.title, pct: g.progress.pct })), history: historyFor(audit, p.slug, p.name) };
+    }
+    if (type === "stock") return { type, ...(await this.stockDetail(id)) };
+    throw new Error(`Unknown type "${type}".`);
   }
 
   // ------------------------------------------------------------------ notifications & phone settings

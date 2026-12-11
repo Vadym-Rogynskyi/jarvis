@@ -90,7 +90,7 @@ describe("life modules", () => {
     expect((await post("stocks", { symbol: "wmt", thesis: "Grocery share gains", stance: "bull", target: 120 })).json.ok).toBe(true);
     expect((await post("applications", { company: "Deloitte", role: "Analytics intern", deadline: "dec 15" })).json.ok).toBe(true);
     const d = await get("dashboard");
-    expect(d.apiVersion).toBe(7);
+    expect(d.apiVersion).toBe(8);
     expect(d.coaching.players[0]).toMatchObject({ name: "Mehetia", sessions: 1 });
     expect(d.coaching.weekMinutes).toBe(90);
     expect(d.stocks[0]).toMatchObject({ symbol: "WMT", stance: "bull", target: 120 });
@@ -205,7 +205,7 @@ describe("v7: goals, journal, training, reading, week, insights, search", () => 
     await start();
     expect((await post("goals", { title: "Land a summer internship", target: "apr 1", milestones: ["Resume", "10 applications"], area: "career" })).json.ok).toBe(true);
     let d = await get("dashboard");
-    expect(d.apiVersion).toBe(7);
+    expect(d.apiVersion).toBe(8);
     const g = d.goals[0];
     expect(g.progress).toMatchObject({ pct: 0, how: "milestones" });
     await post(`goals/${g.id}/update`, { toggle: g.milestones[0].id });
@@ -231,5 +231,28 @@ describe("v7: goals, journal, training, reading, week, insights, search", () => 
     // Undo still covers the new modules.
     await post("undo");
     expect(new Vault(dir).list("tasks")[0].due).toBeUndefined();
+  });
+});
+
+describe("v8: details everywhere", () => {
+  it("edits task steps and notes, and shows item details with history", async () => {
+    await start();
+    await post("capture", { text: "Write Project II memo +bus-511 by fri !" });
+    const t = new Vault(dir).list("tasks")[0];
+    await post(`tasks/${t.id}/update`, { addSubtask: "Outline" });
+    await post(`tasks/${t.id}/update`, { addSubtask: "Draft" });
+    const st = new Vault(dir).list("tasks")[0].subtasks!;
+    await post(`tasks/${t.id}/update`, { toggleSubtask: st[0].id, notes: "Use the NPV table", estimateMin: 90 });
+    const d = await get(`item/task/${t.id}`);
+    expect(d.facts).toMatchObject({ steps: 2, stepsDone: 1 });
+    expect(d.item).toMatchObject({ notes: "Use the NPV table", estimateMin: 90 });
+    expect(d.history.length).toBeGreaterThanOrEqual(3);
+    const dash = await get("dashboard");
+    expect(dash.apiVersion).toBe(8);
+    expect(dash.taskStats.subtasksOpen).toBe(1);
+    expect(dash.time.year).toBeGreaterThan(90);
+    expect((await get("activity?group=Tasks")).items[0].kind).toBe("task.update");
+    expect((await get("month?m=2026-12")).cells.length).toBe(35);
+    expect((await get("month?m=bad")).error).toMatch(/yyyy-mm/);
   });
 });

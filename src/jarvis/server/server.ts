@@ -24,7 +24,7 @@ import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveT
  * server never approves), so other websites can't change your data.
  */
 /** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
-export const API_VERSION = 7;
+export const API_VERSION = 8;
 
 export interface ServerOptions {
   vaultRoot: string;
@@ -130,6 +130,9 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
       applications: vault.list("applications").sort((x, y) => (x.deadline ?? "9999").localeCompare(y.deadline ?? "9999")),
       undo: vault.lastUndoLabel(),
       goals: a.goals(),
+      moneyDepth: a.moneyDepth(),
+      taskStats: a.taskStats(),
+      time: a.timeProgress(),
       journal: a.journalSummary(),
       training: a.training(),
       reading: a.reading(),
@@ -382,6 +385,29 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
       return reply(await a.updateApplication(parts[1], { status, notes: typeof body.notes === "string" ? str("notes") : undefined, deadline: str("deadline") || undefined }), status ? `Moved to ${status}` : "Updated");
     }
     if (method === "POST" && parts[0] === "applications" && parts[1] && parts[2] === "remove") return reply(await a.removeApplication(parts[1]), "Removed");
+
+    // ----- v8 details
+    if (method === "GET" && parts[0] === "item" && parts[1] && parts[2]) return a.itemDetail(parts[1], decodeURIComponent(parts[2]));
+    if (method === "GET" && parts[0] === "stock" && parts[1]) {
+      const range = ["1mo", "3mo", "6mo", "1y"].includes(str("range")) ? (str("range") as "1mo") : "1mo";
+      return a.stockDetail(decodeURIComponent(parts[1]), range);
+    }
+    if (route === "GET /activity") return a.activity({ group: str("group") || undefined, q: str("q") || undefined, limit: Number(body.limit) || 200 });
+    if (route === "GET /month") {
+      const m = str("m");
+      if (m && !/^\d{4}-\d{2}$/.test(m)) throw new HttpError(400, "month is yyyy-mm");
+      return a.month(m || undefined);
+    }
+    if (method === "POST" && parts[0] === "tasks" && parts[1] && parts[2] === "update") {
+      const pr = ["low", "normal", "high", "urgent"].includes(str("priority")) ? (str("priority") as "high") : undefined;
+      return reply(await a.updateTask(parts[1], {
+        title: str("title") || undefined, notes: typeof body.notes === "string" ? body.notes : undefined, priority: pr,
+        estimateMin: body.estimateMin === null || body.estimateMin === "" ? null : body.estimateMin !== undefined ? Number(body.estimateMin) : undefined,
+        tags: Array.isArray(body.tags) ? (body.tags as unknown[]).map(String) : undefined,
+        addSubtask: str("addSubtask") || undefined, toggleSubtask: str("toggleSubtask") || undefined, removeSubtask: str("removeSubtask") || undefined,
+        dueTime: body.dueTime === null ? null : str("dueTime") || undefined,
+      }), "Saved");
+    }
 
     // ----- goals, journal, training, reading, week, insights, search
     if (route === "GET /insights") return a.insights();

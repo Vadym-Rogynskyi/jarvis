@@ -40,6 +40,8 @@ export const TaskSchema = z.object({
   notes: z.string().optional(),
   /** Recurrence rule, e.g. "daily", "weekdays", "weekly:mon,thu", "monthly:1", "every:3d", "every:2w". */
   repeat: z.string().optional(),
+  /** Checklist inside a task. */
+  subtasks: z.array(z.object({ id: z.string(), text: z.string().min(1), done: z.boolean().default(false) })).optional(),
 });
 export type Task = z.infer<typeof TaskSchema>;
 
@@ -193,8 +195,12 @@ export type FocusSession = z.infer<typeof FocusSessionSchema>;
 
 export const WeatherSchema = z.object({
   place: z.string(),
-  current: z.object({ temp: z.number(), code: z.number(), wind: z.number().optional() }),
-  days: z.array(z.object({ day, max: z.number(), min: z.number(), rainPct: z.number().optional(), code: z.number() })),
+  current: z.object({ temp: z.number(), code: z.number(), wind: z.number().optional(), feels: z.number().optional(), humidity: z.number().optional(), gusts: z.number().optional() }),
+  days: z.array(
+    z.object({ day, max: z.number(), min: z.number(), rainPct: z.number().optional(), code: z.number(), sunrise: z.string().optional(), sunset: z.string().optional(), uv: z.number().optional(), rainIn: z.number().optional(), windMax: z.number().optional() }),
+  ),
+  /** Next ~24 hours. */
+  hours: z.array(z.object({ time: z.string(), temp: z.number(), code: z.number(), rainPct: z.number().optional(), wind: z.number().optional() })).optional(),
   unit: z.enum(["F", "C"]).default("F"),
   asOf: ts,
 });
@@ -344,7 +350,19 @@ export const MarketQuoteSchema = z.object({
   price: z.number(),
   changePct: z.number(),
   asOf: ts,
+  name: z.string().optional(),
+  currency: z.string().optional(),
+  dayHigh: z.number().optional(),
+  dayLow: z.number().optional(),
+  high52: z.number().optional(),
+  low52: z.number().optional(),
+  volume: z.number().optional(),
+  prevClose: z.number().optional(),
+  exchange: z.string().optional(),
 });
+/** Daily closes for a symbol (1 month by default). */
+export const PriceHistorySchema = z.object({ symbol: z.string(), range: z.string(), points: z.array(z.object({ day: z.string(), close: z.number() })), asOf: ts });
+export type PriceHistory = z.infer<typeof PriceHistorySchema>;
 export type MarketQuote = z.infer<typeof MarketQuoteSchema>;
 
 export const RiskSchema = z.enum(["read", "local_write", "external"]);
