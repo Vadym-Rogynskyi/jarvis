@@ -89,6 +89,21 @@ Values are saved to `<vault>\.env` and take effect immediately; keys are never s
 
 Jarvis asks only for `calendar.events` and `gmail.readonly`: it can read your calendar and mail, never send, delete or change mail, and every calendar change waits for your approval. Tokens stay in `<vault>\.secrets\google.json` on your PC. Disconnect any time in the app, with `jarvis disconnect google`, or at https://myaccount.google.com/permissions.
 
+## v7: goals, journal, training, reading, week planner, insights
+
+| Feature | CLI | In the app |
+|---|---|---|
+| Goals | `jarvis goal add "Land a summer internship" --target "apr 1" --milestones "Resume; 10 applications; 3 interviews"`, `jarvis goal done intern resume` | Life → Goals: progress ring, milestones, "on track / behind" against the target date, ✦ ask the Coach |
+| Journal | `jarvis journal --mood 4 --energy 3 --win "…" --gratitude "…"` | Life → Journal: mood faces, energy, 30-day mood strip, streak; evening suggestion if you haven't written |
+| Training | `jarvis train --minutes 75 --kind tennis --rpe 7` | Life → Training: 8-week load (minutes × effort), acute:chronic ratio (0.8–1.3 = sweet spot) |
+| Read later | `jarvis read add <link or title>`, `jarvis read done <id>` | Life → Read later |
+| Week planner | `jarvis week` | Plan → Your week: 7 days of events and tasks — **drag a task to another day** to move it |
+| Insights | `jarvis insights` | 📊 Insights tab: 12-week day-score heatmap, focus and tasks per day, training load, mood, habit grid, spending donut, highlights |
+| Search | `jarvis find "<words>"` | **Ctrl+K** command palette: search everything and run any command |
+
+Desktop navigation is a side rail; phones keep the bottom bar. The Right now card shows a ribbon of your day
+(6 am – midnight). Focus sounds (brown noise, rain, waves) are generated in the browser, nothing downloaded.
+
 ## School, coaching, Investment Club, career
 
 | Module | CLI | In the app |

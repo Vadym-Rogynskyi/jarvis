@@ -16,6 +16,10 @@ import {
   CoachSessionSchema,
   StockNoteSchema,
   ApplicationSchema,
+  GoalSchema,
+  JournalSchema,
+  TrainingSchema,
+  ReadingSchema,
   PHASE1_SECTIONS,
   PHASE2_SECTIONS,
   DEFAULT_SECTIONS,
@@ -83,6 +87,10 @@ export const FILES = {
   sessions: "coaching.json",
   stocks: "stocks.json",
   applications: "applications.json",
+  goals: "goals.json",
+  journal: "journal.json",
+  training: "training.json",
+  reading: "reading.json",
   focus: "focus.jsonl",
   cacheDir: ".cache",
   reviewsDir: "reviews",
@@ -106,6 +114,10 @@ export const COLLECTIONS = {
   sessions: CoachSessionSchema,
   stocks: StockNoteSchema,
   applications: ApplicationSchema,
+  goals: GoalSchema,
+  journal: JournalSchema,
+  training: TrainingSchema,
+  reading: ReadingSchema,
 } as const;
 export type CollectionName = keyof typeof COLLECTIONS;
 export type CollectionItem<N extends CollectionName> = z.infer<(typeof COLLECTIONS)[N]>;

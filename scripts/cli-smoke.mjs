@@ -57,6 +57,9 @@ step("capture then undo", ["capture", "Smoke undo check"], (r) => r.code === 0);
 step("undo removes it", ["undo"], (r) => r.code === 0 && r.out.includes("undid") && !fs.readFileSync(path.join(vault, "tasks.json"), "utf8").includes("Smoke undo check"));
 step("track an application", ["job", "add", "Smoke Co", "--role", "Intern", "--deadline", "dec 15"], (r) => r.code === 0 && r.out.includes("2026-12-15"));
 step("suggestions", ["suggest", "--fixtures"], (r) => r.code === 0 && r.out.includes("Smoke Co"));
+step("set a goal", ["goal", "add", "Smoke goal", "--milestones", "one; two"], (r) => r.code === 0 && r.out.includes("goal: Smoke goal"));
+step("journal", ["journal", "--mood", "4", "--win", "smoke"], (r) => r.code === 0 && r.out.includes("mood 4/5"));
+step("insights", ["insights"], (r) => r.code === 0 && r.out.includes("Last 30 days"));
 step("unknown command exits 2", ["nope"], (r) => r.code === 2);
 
 // The dashboard app: start the server, read the dashboard over HTTP, stop it.

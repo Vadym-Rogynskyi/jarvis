@@ -26,6 +26,7 @@ Two surfaces share this repo:
 - Proactive: `server/scheduler.ts` (minute loop, `background: true` only from `jarvis app`), dedup in cache `scheduler-sent`. Notifier (`integrations/notify.ts`) is injectable. The only external action without a per-send "yes" is `notify.self.*` with `standingApproval` (user toggle; own address only); `runAction` refuses standing approval for any other kind or anything irreversible.
 - Phone: second listener on 0.0.0.0:`prefs.phone.port` only when enabled; `?key=` → HttpOnly cookie; `LOCAL_ONLY` routes (settings, update, shutdown, profile, phone, backup) are 403 from the phone.
 - Agents get `profile.md` inside `<about_me>` as data. New modules: players/coaching, stocks (+ digests/), applications, Canvas (`JARVIS_CANVAS_ICS`).
+- v7 modules: goals, journal, training, reading (collections in vault). Pure analytics in `core/insights.ts` (goalProgress, trainingSummary, journalSummary, insights, weekPlan, search); `/api/insights`, `/api/search`, `POST /api/tasks/:id/move`. Charts are built with createElementNS (no innerHTML).
 - Weekday names mean the next one after today ("thursday" on a Thursday = next week).
 - Windows is the main target: use `path.join`, read with `/\r?\n/`, strip BOM, no shell-specific npm scripts.
 

@@ -85,6 +85,16 @@ School, coaching, club, career
   suggest                               What Jarvis suggests right now
   remember "<fact>"                     Add a fact to About me (every agent reads it)
 
+Goals, journal, training, reading
+  goal [list] | add "<title>" [--target "may 1"] [--milestones "a; b; c"] [--why W] [--area A]
+       | done <goal> <milestone words> | progress <goal> --current 12 | achieved <goal>
+  journal --mood 1-5 [--energy 1-5] [--win "..."] [--gratitude "..."]   or just: journal
+  train --minutes 60 [--kind tennis|gym|run|mobility|match] [--rpe 1-10] [--notes "..."]   or: train (summary)
+  read [list] | add "<title or link>" [--kind book|video|paper] | done <id>
+  week                                  The next 7 days: events + tasks per day
+  insights                              Trends, streaks and highlights
+  find "<words>"                        Search everything
+
 Safety net
   undo                                  Undo the last change Jarvis made (keeps 30 steps)
   backup                                Copy your vault to Documents/Jarvis Backups (also weekly, automatically)
@@ -111,6 +121,8 @@ interface Ctx {
   json: boolean;
   st: ReturnType<typeof makeStyler>;
 }
+
+const bar = (pct: number) => "█".repeat(Math.max(0, Math.min(10, Math.round(pct / 10)))).padEnd(10, "░");
 
 export async function run(argv: string[], ioOverride?: Partial<CliIO>): Promise<number> {
   const io = defaultIO(ioOverride);
@@ -749,6 +761,95 @@ const COMMANDS: Record<string, Handler> = {
       if (m.recent.length) lines.push(ctx.st.dim("Recent"), ...m.recent.map((e) => ctx.st.dim(`  ${e.day}  $${e.amount.toFixed(2)}  ${e.note} · ${e.category}  ${e.id}`)));
       return lines.join("\n") + "\n";
     });
+  },
+
+  async goal(ctx) {
+    const a = assistant(ctx);
+    const [sub = "list", ref = "", ...rest] = ctx.args.positionals;
+    if (sub === "add") {
+      const r = await a.addGoal({ title: [ref, ...rest].join(" "), why: str(ctx.args.flags, "why"), area: str(ctx.args.flags, "area"), target: str(ctx.args.flags, "target"), milestones: (str(ctx.args.flags, "milestones") ?? "").split(";") });
+      ctx.io.out(`${ctx.st.ok("🎯")} goal: ${r.goal.title}${r.goal.targetDay ? ` · by ${r.goal.targetDay}` : ""}${outcomeNote(ctx, r.result)}\n`);
+      return 0;
+    }
+    if (sub === "done") {
+      const g = a.goals().find((x) => x.id.startsWith(ref) || x.title.toLowerCase().includes(ref.toLowerCase()));
+      const m = g?.milestones.find((x) => x.text.toLowerCase().includes(rest.join(" ").toLowerCase()));
+      if (!g || !m) throw new UsageError('goal done <goal> <milestone words>');
+      ctx.io.out(`${ctx.st.ok("✓")} ${m.text}${outcomeNote(ctx, await a.updateGoal(g.id, { toggleMilestone: m.id }))}\n`);
+      return 0;
+    }
+    if (sub === "progress") {
+      ctx.io.out(`${ctx.st.ok("✓")} updated${outcomeNote(ctx, await a.updateGoal(ref, { current: Number(str(ctx.args.flags, "current")) }))}\n`);
+      return 0;
+    }
+    if (sub === "achieved") {
+      ctx.io.out(`${ctx.st.ok("🎉")} achieved${outcomeNote(ctx, await a.updateGoal(ref, { status: "done" }))}\n`);
+      return 0;
+    }
+    const goals = a.goals();
+    return emit(ctx, goals, () => (goals.length ? goals.map((g) => `${bar(g.progress.pct)} ${String(g.progress.pct).padStart(3)}%  ${g.title}${g.targetDay ? ctx.st.dim(`  by ${g.targetDay}`) : ""}${g.progress.onTrack === false ? ctx.st.warn("  behind") : ""}\n      ${ctx.st.dim(g.progress.label)}`).join("\n") + "\n" : 'No goals yet. jarvis goal add "Land a summer internship" --target "apr 1" --milestones "Resume; 10 applications; 3 interviews"\n'));
+  },
+
+  async journal(ctx) {
+    const a = assistant(ctx);
+    const mood = Number(str(ctx.args.flags, "mood"));
+    if (mood) {
+      const r = await a.journal({ mood, energy: Number(str(ctx.args.flags, "energy")) || undefined, win: str(ctx.args.flags, "win"), gratitude: str(ctx.args.flags, "gratitude"), note: ctx.args.positionals.join(" ") || undefined });
+      ctx.io.out(`${ctx.st.ok("📓")} saved · mood ${r.entry.mood}/5${outcomeNote(ctx, r.result)}\n`);
+      return 0;
+    }
+    const j = a.journalSummary();
+    return emit(ctx, j, () => `Mood (30 days): ${j.last30.map((d) => (d.mood ? "▁▂▄▆█"[d.mood - 1] : "·")).join("")}\nAverage ${j.avgMood ?? "–"}/5 · streak ${j.streak} · ${j.wroteToday ? "written today" : 'not yet today: jarvis journal --mood 4 --win "..."'}\n`);
+  },
+
+  async train(ctx) {
+    const a = assistant(ctx);
+    const minutes = Number(str(ctx.args.flags, "minutes"));
+    if (minutes) {
+      const kinds = ["tennis", "gym", "run", "mobility", "match", "other"];
+      const kind = str(ctx.args.flags, "kind") ?? ctx.args.positionals[0];
+      const r = await a.logTraining({ kind: (kinds.includes(kind ?? "") ? kind : "tennis") as "gym", minutes, rpe: Number(str(ctx.args.flags, "rpe")) || undefined, note: str(ctx.args.flags, "notes") });
+      ctx.io.out(`${ctx.st.ok("💪")} ${r.session.kind} ${r.session.minutes}m @ RPE ${r.session.rpe}${outcomeNote(ctx, r.result)}\n`);
+      return 0;
+    }
+    const t = a.training();
+    return emit(ctx, t, () => `This week: ${t.thisWeek.sessions} sessions · ${t.thisWeek.minutes} min · load ${t.thisWeek.load}\nLoad ratio ${t.ratio ?? "–"} (${t.status})\n${t.weeks.map((w) => `${w.week}  ${bar(Math.min(100, w.load / 30))} ${w.minutes}m`).join("\n")}\n`);
+  },
+
+  async read(ctx) {
+    const a = assistant(ctx);
+    const [sub = "list", ...rest] = ctx.args.positionals;
+    if (sub === "add") {
+      const text = rest.join(" ");
+      const isUrl = /^https?:\/\//.test(text);
+      const r = await a.addReading({ title: isUrl ? "" : text, url: isUrl ? text : str(ctx.args.flags, "url"), kind: str(ctx.args.flags, "kind") as "book" | undefined });
+      ctx.io.out(`${ctx.st.ok("📚")} saved: ${r.item.title}${outcomeNote(ctx, r.result)}\n`);
+      return 0;
+    }
+    if (sub === "done") {
+      const item = ctx.vault.list("reading").find((x) => x.id.startsWith(rest[0] ?? "-"));
+      if (!item) throw new UsageError("read done <id>");
+      ctx.io.out(`${ctx.st.ok("✓")} ${item.title}${outcomeNote(ctx, await a.markRead(item.id))}\n`);
+      return 0;
+    }
+    const r = a.reading();
+    return emit(ctx, r, () => (r.queue.length ? r.queue.map((x) => `${x.id.slice(0, 8)}  ${x.kind.padEnd(7)} ${x.title}${x.url ? ctx.st.dim(`  ${x.url}`) : ""}`).join("\n") + `\n${r.doneThisMonth} finished this month\n` : "Reading list is empty.\n"));
+  },
+
+  async week(ctx) {
+    const a = assistant(ctx);
+    const w = await a.week(7);
+    return emit(ctx, w, () => w.map((d) => `${ctx.st.bold(DateTime.fromISO(d.day).toFormat("ccc LLL d"))}  ${ctx.st.dim(`${Math.round(d.busyMin / 6) / 10}h busy`)}\n${[...d.events.map((e) => `   ${e.allDay ? "all day" : DateTime.fromISO(e.start).setZone(a.prefs.timezone).toFormat("HH:mm")}  ${e.title}`), ...d.tasks.map((t) => `   ☐ ${t.title}${t.overdue ? ctx.st.warn(" overdue") : ""}`)].join("\n") || ctx.st.dim("   free")}`).join("\n") + "\n");
+  },
+
+  async insights(ctx) {
+    const x = assistant(ctx).insights();
+    return emit(ctx, x, () => [`Last 30 days: ${x.totals.tasksDone30} tasks done · ${x.totals.focus30} focus min · avg score ${x.totals.avgScore30}`, `Scores (12 weeks): ${x.heatmap.map((d) => " ░▒▓█"[Math.min(4, Math.ceil(d.score / 25))]).join("")}`, ...x.highlights.map((h) => `• ${h}`), ""].join("\n"));
+  },
+
+  async find(ctx) {
+    const hits = assistant(ctx).search(ctx.args.positionals.join(" "));
+    return emit(ctx, hits, () => (hits.length ? hits.map((h) => `${h.type.padEnd(11)} ${h.title}${h.detail ? ctx.st.dim(`  ${h.detail.slice(0, 60)}`) : ""}`).join("\n") + "\n" : "Nothing found.\n"));
   },
 
   async undo(ctx) {

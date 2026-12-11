@@ -90,7 +90,7 @@ describe("life modules", () => {
     expect((await post("stocks", { symbol: "wmt", thesis: "Grocery share gains", stance: "bull", target: 120 })).json.ok).toBe(true);
     expect((await post("applications", { company: "Deloitte", role: "Analytics intern", deadline: "dec 15" })).json.ok).toBe(true);
     const d = await get("dashboard");
-    expect(d.apiVersion).toBe(6);
+    expect(d.apiVersion).toBe(7);
     expect(d.coaching.players[0]).toMatchObject({ name: "Mehetia", sessions: 1 });
     expect(d.coaching.weekMinutes).toBe(90);
     expect(d.stocks[0]).toMatchObject({ symbol: "WMT", stance: "bull", target: 120 });
@@ -197,5 +197,39 @@ describe("phone access", () => {
     expect(evil.status).toBe(403);
     await post("phone", { enabled: false });
     expect(server.jarvis.phone()).toBeUndefined();
+  });
+});
+
+describe("v7: goals, journal, training, reading, week, insights, search", () => {
+  it("works end to end over the API", async () => {
+    await start();
+    expect((await post("goals", { title: "Land a summer internship", target: "apr 1", milestones: ["Resume", "10 applications"], area: "career" })).json.ok).toBe(true);
+    let d = await get("dashboard");
+    expect(d.apiVersion).toBe(7);
+    const g = d.goals[0];
+    expect(g.progress).toMatchObject({ pct: 0, how: "milestones" });
+    await post(`goals/${g.id}/update`, { toggle: g.milestones[0].id });
+    expect((await post("journal", { mood: 4, win: "Shipped Jarvis v7" })).json.message).toMatch(/mood 4\/5/);
+    expect((await post("journal", { mood: 9 })).status).toBe(400);
+    await post("training", { kind: "gym", minutes: 45, rpe: 7 });
+    await post("reading", { url: "https://arxiv.org/abs/1234" });
+    await post("capture", { text: "Email Craig about BUS 538" });
+    d = await get("dashboard");
+    expect(d.goals[0].progress.pct).toBe(50);
+    expect(d.journal).toMatchObject({ wroteToday: true, streak: 1 });
+    expect(d.training.thisWeek).toMatchObject({ minutes: 45, sessions: 1 });
+    expect(d.reading.queue[0]).toMatchObject({ kind: "paper" });
+    expect(d.week).toHaveLength(7);
+    const task = new Vault(dir).list("tasks")[0];
+    expect((await post(`tasks/${task.id}/move`, { day: "2026-12-12" })).json.ok).toBe(true);
+    expect(new Vault(dir).list("tasks")[0].due).toBe("2026-12-12");
+    const ins = await get("insights");
+    expect(ins.heatmap).toHaveLength(84);
+    expect(ins.heatmap[0].score).toBe(-1); // before the vault existed
+    const hits = await get("search?q=craig");
+    expect(hits[0]).toMatchObject({ type: "task" });
+    // Undo still covers the new modules.
+    await post("undo");
+    expect(new Vault(dir).list("tasks")[0].due).toBeUndefined();
   });
 });

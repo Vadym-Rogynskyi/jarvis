@@ -31,6 +31,8 @@ import {
   type ActionContext,
   type ActionResult,
 } from "../safety/actions";
+import type { Goal, JournalEntry, Training, Reading } from "../memory/schemas";
+import { goalProgress, insights as buildInsights, journalSummary, search as searchItems, trainingSummary, weekPlan, type SearchHit } from "../core/insights";
 import type { Application, CoachSession, Commitment, Countdown, Expense, Habit, Note, PendingAction, Player, Preferences, Project, StockNote, Task, CalendarEvent } from "../memory/schemas";
 import { suggest, type Suggestion } from "../core/suggest";
 import { IcsCalendar } from "../integrations/ics";
@@ -842,7 +844,202 @@ export class Assistant {
       now: this.now(), prefs: this.prefs, ranked, events, habits: this.vault.list("habits"), commitments: this.vault.list("commitments"),
       money: this.money(), bills, weather, focusToday: this.focusToday(), applications: this.vault.list("applications"), school,
       existingTaskTitles: tasks.filter((t) => t.status === "open").map((t) => t.title),
+      journaledToday: this.vault.list("journal").some((e) => e.day === today),
+      trainingStatus: trainingSummary(this.vault.list("training"), today).status,
+      goalsBehind: this.goals().filter((g) => g.status === "active" && g.progress.onTrack === false).map((g) => ({ title: g.title, pct: g.progress.pct })),
     });
+  }
+
+  // ------------------------------------------------------------------ goals
+
+  async addGoal(input: { title: string; why?: string; area?: string; target?: string; milestones?: string[]; metric?: { current?: number; target: number; unit?: string }; project?: string; habit?: string }): Promise<{ goal: Goal; result: ActionResult }> {
+    const at = this.nowIso();
+    const title = input.title.trim();
+    if (!title) throw new Error("A goal needs a title.");
+    const habit = input.habit ? this.vault.list("habits").find((h) => h.id === input.habit || h.name.toLowerCase() === input.habit!.toLowerCase()) : undefined;
+    const goal: Goal = {
+      id: newId("g"), createdAt: at, updatedAt: at, source: "app", title, why: (input.why ?? "").trim(), area: (input.area ?? "personal").trim().toLowerCase() || "personal",
+      targetDay: input.target ? (parseDayPhrase(input.target, this.now()) ?? undefined) : undefined,
+      milestones: (input.milestones ?? []).map((m) => m.trim()).filter(Boolean).map((text) => ({ id: newId("m"), text, done: false })),
+      metric: input.metric && input.metric.target > 0 ? { current: input.metric.current ?? 0, target: input.metric.target, unit: input.metric.unit ?? "" } : undefined,
+      project: input.project ? slugify(input.project.replace(/^\+/, "")) : undefined,
+      habitId: habit?.id,
+      status: "active",
+    };
+    const result = await this.run({ kind: "goal.create", risk: "local_write", summary: `new goal: ${title}`, payload: goal, apply: () => this.vault.upsert("goals", goal) });
+    return { goal, result };
+  }
+
+  async updateGoal(ref: string, patch: { toggleMilestone?: string; addMilestone?: string; current?: number; status?: Goal["status"]; why?: string; target?: string | null }): Promise<ActionResult> {
+    const g = this.findGoal(ref);
+    const next: Goal = structuredClone(g);
+    next.updatedAt = this.nowIso();
+    let what = "updated";
+    if (patch.toggleMilestone) {
+      const m = next.milestones.find((x) => x.id === patch.toggleMilestone);
+      if (!m) throw new Error("No such milestone.");
+      m.done = !m.done;
+      what = `${m.done ? "✓" : "↺"} ${m.text}`;
+    }
+    if (patch.addMilestone?.trim()) { next.milestones.push({ id: newId("m"), text: patch.addMilestone.trim(), done: false }); what = `+ milestone ${patch.addMilestone.trim()}`; }
+    if (patch.current !== undefined && next.metric) { next.metric.current = patch.current; what = `progress ${patch.current}/${next.metric.target}`; }
+    if (patch.status) { next.status = patch.status; what = patch.status === "done" ? "achieved 🎉" : patch.status; }
+    if (patch.why !== undefined) next.why = patch.why;
+    if (patch.target === null) delete next.targetDay;
+    else if (patch.target) next.targetDay = parseDayPhrase(patch.target, this.now()) ?? next.targetDay;
+    return this.run({ kind: "goal.update", risk: "local_write", summary: `${g.title}: ${what}`, payload: patch, apply: () => this.vault.upsert("goals", next) });
+  }
+
+  async removeGoal(ref: string): Promise<ActionResult> {
+    const g = this.findGoal(ref);
+    return this.run({ kind: "goal.remove", risk: "local_write", summary: `remove goal ${g.title}`, payload: { id: g.id }, apply: () => this.vault.save("goals", this.vault.list("goals").filter((x) => x.id !== g.id)) });
+  }
+
+  goals() {
+    const ctx = { today: this.today(), tasks: this.vault.list("tasks"), habits: this.vault.list("habits"), projects: this.vault.list("projects") };
+    return this.vault
+      .list("goals")
+      .map((g) => ({ ...g, progress: goalProgress(g, ctx) }))
+      .sort((a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1) || (a.targetDay ?? "9999").localeCompare(b.targetDay ?? "9999"));
+  }
+
+  private findGoal(ref: string): Goal {
+    const all = this.vault.list("goals");
+    const r = ref.trim().toLowerCase();
+    const m = all.filter((g) => g.id === ref || g.title.toLowerCase() === r);
+    if (m.length === 1) return m[0];
+    const p = all.filter((g) => g.id.startsWith(ref) || g.title.toLowerCase().includes(r));
+    if (p.length === 1) return p[0];
+    throw new Error(p.length ? `"${ref}" matches several goals.` : `No goal "${ref}".`);
+  }
+
+  // ------------------------------------------------------------------ journal
+
+  async journal(input: { mood: number; energy?: number; win?: string; gratitude?: string; note?: string; day?: string }): Promise<{ entry: JournalEntry; result: ActionResult }> {
+    const day = input.day ?? this.today();
+    const mood = Math.round(input.mood);
+    if (!(mood >= 1 && mood <= 5)) throw new Error("Mood is 1 to 5.");
+    const at = this.nowIso();
+    const cur = this.vault.list("journal").find((e) => e.day === day);
+    const entry: JournalEntry = {
+      ...(cur ?? { id: newId("j"), createdAt: at, source: "app", day }), updatedAt: at, mood,
+      energy: input.energy ? Math.max(1, Math.min(5, Math.round(input.energy))) : cur?.energy,
+      win: (input.win ?? cur?.win ?? "").trim(), gratitude: (input.gratitude ?? cur?.gratitude ?? "").trim(), note: (input.note ?? cur?.note ?? "").trim(),
+    };
+    const result = await this.run({ kind: "journal.save", risk: "local_write", summary: `journal ${day}: mood ${mood}/5`, payload: { day, mood }, apply: () => {
+      this.vault.upsert("journal", entry);
+      if (!cur) this.vault.appendDaily(day, this.dailyHeading(day), "Log", `${this.now().toFormat("HH:mm")} 📓 journal — mood ${mood}/5${entry.win ? `, win: ${entry.win}` : ""}`);
+    } });
+    return { entry, result };
+  }
+
+  journalSummary() {
+    const entries = this.vault.list("journal").sort((a, b) => b.day.localeCompare(a.day));
+    return { ...journalSummary(entries, this.today()), today: entries.find((e) => e.day === this.today()), recent: entries.slice(0, 5) };
+  }
+
+  // ------------------------------------------------------------------ training
+
+  async logTraining(input: { kind?: Training["kind"]; minutes: number; rpe?: number; note?: string; day?: string }): Promise<{ session: Training; result: ActionResult }> {
+    const at = this.nowIso();
+    const minutes = Math.round(input.minutes);
+    if (!(minutes > 0)) throw new Error("How many minutes?");
+    const session: Training = { id: newId("tr"), createdAt: at, updatedAt: at, source: "app", day: input.day ?? this.today(), kind: input.kind ?? "tennis", minutes, rpe: Math.max(1, Math.min(10, Math.round(input.rpe ?? 6))), note: (input.note ?? "").trim() };
+    const result = await this.run({ kind: "training.log", risk: "local_write", summary: `${session.kind} ${minutes}m @ RPE ${session.rpe}`, payload: session, apply: () => {
+      this.vault.upsert("training", session);
+      this.vault.appendDaily(session.day, this.dailyHeading(session.day), "Log", `${this.now().toFormat("HH:mm")} 💪 ${session.kind} ${minutes}m (RPE ${session.rpe})${session.note ? ` — ${session.note}` : ""}`);
+    } });
+    return { session, result };
+  }
+
+  async removeTraining(id: string): Promise<ActionResult> {
+    const s = this.vault.list("training").find((x) => x.id === id);
+    if (!s) throw new Error("No such session.");
+    return this.run({ kind: "training.remove", risk: "local_write", summary: `remove ${s.kind} session`, payload: { id }, apply: () => this.vault.save("training", this.vault.list("training").filter((x) => x.id !== id)) });
+  }
+
+  training() {
+    const all = this.vault.list("training").sort((a, b) => b.day.localeCompare(a.day) || b.createdAt.localeCompare(a.createdAt));
+    return { ...trainingSummary(all, this.today()), recent: all.slice(0, 6) };
+  }
+
+  // ------------------------------------------------------------------ read later
+
+  async addReading(input: { title?: string; url?: string; kind?: Reading["kind"]; tags?: string[] }): Promise<{ item: Reading; result: ActionResult }> {
+    const url = safeLink(input.url);
+    const title = (input.title ?? "").trim() || (url ? url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 80) : "");
+    if (!title) throw new Error("Give a title or a link.");
+    const kind = input.kind ?? (url && /youtube\.com|youtu\.be|vimeo/.test(url) ? "video" : url && /arxiv|doi\.org|\.pdf$/.test(url) ? "paper" : "article");
+    const at = this.nowIso();
+    const item: Reading = { id: newId("r"), createdAt: at, updatedAt: at, source: "app", title, url, kind, status: "queue", tags: (input.tags ?? []).map((t) => t.trim()).filter(Boolean) };
+    const result = await this.run({ kind: "reading.add", risk: "local_write", summary: `read later: ${title}`, payload: item, apply: () => this.vault.upsert("reading", item) });
+    return { item, result };
+  }
+
+  async markRead(id: string, done = true): Promise<ActionResult> {
+    const r = this.vault.list("reading").find((x) => x.id === id);
+    if (!r) throw new Error("No such item.");
+    const next: Reading = { ...r, status: done ? "done" : "queue", doneAt: done ? this.nowIso() : undefined, updatedAt: this.nowIso() };
+    return this.run({ kind: "reading.done", risk: "local_write", summary: `${done ? "finished" : "back to queue"}: ${r.title}`, payload: { id }, apply: () => this.vault.upsert("reading", next) });
+  }
+
+  async removeReading(id: string): Promise<ActionResult> {
+    return this.run({ kind: "reading.remove", risk: "local_write", summary: "remove reading item", payload: { id }, apply: () => this.vault.save("reading", this.vault.list("reading").filter((x) => x.id !== id)) });
+  }
+
+  reading() {
+    const all = this.vault.list("reading");
+    const month = this.today().slice(0, 7);
+    return { queue: all.filter((r) => r.status === "queue").sort((a, b) => b.createdAt.localeCompare(a.createdAt)), doneThisMonth: all.filter((r) => r.status === "done" && (r.doneAt ?? "").startsWith(month)).length, recentDone: all.filter((r) => r.status === "done").sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? "")).slice(0, 3) };
+  }
+
+  // ------------------------------------------------------------------ week planner, insights, search
+
+  async moveTask(ref: string, day: string): Promise<ActionResult> {
+    const t = this.vault.find("tasks", ref);
+    if (!t) throw new Error(`No task "${ref}".`);
+    const d = parseDayPhrase(day, this.now());
+    if (!d) throw new Error("Which day?");
+    const next: Task = { ...t, due: d, snoozedUntil: undefined, updatedAt: this.nowIso() };
+    return this.run({ kind: "task.move", risk: "local_write", summary: `move "${t.title}" to ${d}`, payload: { id: t.id, day: d }, apply: () => this.vault.upsert("tasks", next) });
+  }
+
+  async week(days = 7) {
+    const zone = this.prefs.timezone;
+    const start = DateTime.fromISO(this.today(), { zone });
+    const events = await this.sources.calendar.listEvents(start.toISO()!, start.plus({ days }).toISO()!).catch(() => []);
+    const school = await this.school(days).catch(() => [] as CalendarEvent[]);
+    return weekPlan({ today: this.today(), zone, tasks: this.vault.list("tasks"), events: [...events, ...school.map((e) => ({ ...e, title: `🎓 ${e.title}` }))], days });
+  }
+
+  insights() {
+    const p = this.productivity(84);
+    return {
+      ...buildInsights({ today: this.today(), zone: this.prefs.timezone, since: this.startedOn(), scores: p.trend, tasks: this.vault.list("tasks"), focus: this.vault.focusSessions(), habits: this.vault.list("habits"), training: trainingSummary(this.vault.list("training"), this.today()), journal: journalSummary(this.vault.list("journal"), this.today()) }),
+      money: this.money(),
+    };
+  }
+
+  /** The first day there is any record in the vault (for charts that shouldn't show days before you started). */
+  startedOn(): string | undefined {
+    const z = this.prefs.timezone;
+    const stamps = [...this.vault.list("tasks"), ...this.vault.list("habits"), ...this.vault.list("journal"), ...this.vault.list("notes")].map((x) => x.createdAt).filter(Boolean).sort();
+    return stamps[0] ? DateTime.fromISO(stamps[0]).setZone(z).toISODate()! : undefined;
+  }
+
+  search(q: string): SearchHit[] {
+    const v = this.vault;
+    return searchItems(q, [
+      ...v.list("tasks").filter((t) => t.status === "open").map((t) => ({ type: "task" as const, id: t.id, title: t.title, detail: [t.project && `+${t.project}`, t.due && `due ${t.due}`, ...t.tags].filter(Boolean).join(" ") })),
+      ...v.list("notes").map((n) => ({ type: "note" as const, id: n.id, title: n.text.slice(0, 120), detail: n.kind })),
+      ...v.list("projects").map((p) => ({ type: "project" as const, id: p.slug, title: p.name, detail: `${p.area ?? ""} ${p.status}` })),
+      ...v.list("goals").map((g) => ({ type: "goal" as const, id: g.id, title: g.title, detail: `${g.area} ${g.why}` })),
+      ...v.list("applications").map((a) => ({ type: "application" as const, id: a.id, title: a.company, detail: `${a.role} ${a.status}` })),
+      ...v.list("stocks").map((x) => ({ type: "stock" as const, id: x.id, title: x.symbol, detail: x.thesis })),
+      ...v.list("reading").map((r) => ({ type: "reading" as const, id: r.id, title: r.title, detail: `${r.kind} ${r.status}` })),
+      ...v.list("players").map((p) => ({ type: "player" as const, id: p.id, title: p.name, detail: `${p.level} ${p.goals}` })),
+      ...v.list("commitments").filter((c) => c.status === "open").map((c) => ({ type: "commitment" as const, id: c.id, title: c.text, detail: c.to ?? "" })),
+    ]);
   }
 
   // ------------------------------------------------------------------ notifications & phone settings

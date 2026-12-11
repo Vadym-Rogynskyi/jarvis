@@ -232,6 +232,56 @@ export const StockNoteSchema = z.object({
 });
 export type StockNote = z.infer<typeof StockNoteSchema>;
 
+/** A goal (semester, year, life) with milestones, an optional number to hit, and links to a project or habit. */
+export const GoalSchema = z.object({
+  ...base,
+  title: z.string().min(1),
+  why: z.string().default(""),
+  area: z.string().default("personal"),
+  targetDay: day.optional(),
+  milestones: z.array(z.object({ id: z.string(), text: z.string().min(1), done: z.boolean().default(false) })).default([]),
+  metric: z.object({ current: z.number(), target: z.number(), unit: z.string().default("") }).optional(),
+  project: slug.optional(),
+  habitId: z.string().optional(),
+  status: z.enum(["active", "done", "dropped"]).default("active"),
+});
+export type Goal = z.infer<typeof GoalSchema>;
+
+/** One journal entry per day: mood, energy, a win, gratitude. */
+export const JournalSchema = z.object({
+  ...base,
+  day,
+  mood: z.number().int().min(1).max(5),
+  energy: z.number().int().min(1).max(5).optional(),
+  win: z.string().default(""),
+  gratitude: z.string().default(""),
+  note: z.string().default(""),
+});
+export type JournalEntry = z.infer<typeof JournalSchema>;
+
+/** A training session for yourself (tennis, gym, run…). Load = minutes × RPE. */
+export const TrainingSchema = z.object({
+  ...base,
+  day,
+  kind: z.enum(["tennis", "gym", "run", "mobility", "match", "other"]).default("tennis"),
+  minutes: z.number().int().positive().max(600),
+  rpe: z.number().int().min(1).max(10).default(6),
+  note: z.string().default(""),
+});
+export type Training = z.infer<typeof TrainingSchema>;
+
+/** Read-later / learning queue. */
+export const ReadingSchema = z.object({
+  ...base,
+  title: z.string().min(1),
+  url: z.string().optional(),
+  kind: z.enum(["article", "video", "book", "paper", "podcast", "course"]).default("article"),
+  status: z.enum(["queue", "done"]).default("queue"),
+  doneAt: ts.optional(),
+  tags: z.array(z.string()).default([]),
+});
+export type Reading = z.infer<typeof ReadingSchema>;
+
 /** Career: a job / internship application. */
 export const ApplicationSchema = z.object({
   ...base,
