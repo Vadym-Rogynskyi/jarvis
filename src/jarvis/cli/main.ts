@@ -15,6 +15,7 @@ import { API_VERSION, createJarvisServer } from "../server/server";
 import { AGENTS, runAgent } from "../agents/agents";
 import { clearTokens, googleConfig, loadTokens } from "../integrations/google";
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 export interface CliIO {
   out(text: string): void;
@@ -561,6 +562,7 @@ const COMMANDS: Record<string, Handler> = {
     if (ctx.vault.exists()) {
       const g = googleConfig(ctx.io.env);
       add("Google (Calendar + Gmail)", g && loadTokens(ctx.vault) ? "ok" : "warn", g ? (loadTokens(ctx.vault) ? `connected${loadTokens(ctx.vault)?.email ? ` as ${loadTokens(ctx.vault)!.email}` : ""}` : "keys set; run: jarvis connect google") : "not set up; run: jarvis connect google for steps");
+      add("Calendar link (iCal)", ctx.io.env.JARVIS_CALENDAR_ICS ? "ok" : "warn", ctx.io.env.JARVIS_CALENDAR_ICS ? "set" : "not set; paste it in the app: ⚙ Settings → Google Calendar link");
       add("Claude AI agents", ctx.io.env.ANTHROPIC_API_KEY ? "ok" : "warn", ctx.io.env.ANTHROPIC_API_KEY ? `key set · model ${ctx.io.env.ANTHROPIC_MODEL || "claude-sonnet-5-5"}` : `offline helper only; add ANTHROPIC_API_KEY to ${path.join(root, ".env")}`);
     }
     for (const i of INTEGRATIONS.filter((x) => x.id !== "google" && x.id !== "claude")) {
@@ -608,7 +610,17 @@ const COMMANDS: Record<string, Handler> = {
     }
     ctx.vault.requireInit();
     let stopServer = () => {};
-    const server = createJarvisServer({ vaultRoot: ctx.vault.root, fixtures: Boolean(ctx.args.flags.fixtures), now: str(ctx.args.flags, "now"), env: ctx.io.env, onShutdown: () => stopServer() });
+    const restart = () => {
+      // Self-update: free the port, start the new code in the background, then exit.
+      server.closeAllConnections?.();
+      server.close(() => {
+        const bin = fileURLToPath(new URL("../../../bin/jarvis.mjs", import.meta.url));
+        const child = spawn(process.execPath, [bin, "app", "--no-open", "--port", String(port)], { detached: true, stdio: "ignore", windowsHide: true, cwd: path.dirname(path.dirname(bin)) });
+        child.unref();
+        setTimeout(() => process.exit(0), 300);
+      });
+    };
+    const server = createJarvisServer({ vaultRoot: ctx.vault.root, fixtures: Boolean(ctx.args.flags.fixtures), now: str(ctx.args.flags, "now"), env: ctx.io.env, onShutdown: () => stopServer(), onRestart: restart });
     await new Promise<void>((resolve, reject) => {
       server.once("error", (e: NodeJS.ErrnoException) =>
         reject(e.code === "EADDRINUSE" ? new Error(`Port ${port} is busy (an older Jarvis may still be running). Run \`npm run app:windows\` in the jarvis folder to restart it.`) : e),

@@ -159,8 +159,8 @@ describe("jarvis app server: upgrades", () => {
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const st = await get("/api/status");
-    expect(st).toMatchObject({ ok: true, apiVersion: 4 });
-    expect((await get("/api/dashboard")).apiVersion).toBe(4);
+    expect(st).toMatchObject({ ok: true, apiVersion: 5 });
+    expect((await get("/api/dashboard")).apiVersion).toBe(5);
     expect((await post("shutdown", {}, {})).status).toBe(403);
     await post("shutdown");
     await new Promise((r) => setTimeout(r, 100));
@@ -242,5 +242,21 @@ describe("jarvis app server: agents, planning, google", () => {
     expect(tokens).toMatchObject({ access_token: "at", refresh_token: "rt", email: "vadym@example.com" });
     expect(fs.readFileSync(path.join(dir, ".secrets", ".gitignore"), "utf8")).toBe("*\n");
     expect(await (await fetch(base + "/oauth/google/callback?code=abc&state=bogus")).text()).toContain("expired");
+  });
+});
+
+describe("jarvis app server: easy setup", () => {
+  it("saves settings without ever returning secret values", async () => {
+    await cli(["init"]);
+    await start(true);
+    expect((await post("settings", { anthropicKey: "nope" })).status).toBe(400);
+    expect((await post("settings", { calendarLink: "file:///x" })).status).toBe(400);
+    const r = await post("settings", { name: "Vadym", anthropicKey: "sk-ant-test123", calendarLink: "https://calendar.google.com/calendar/ical/x/basic.ics", topics: ["AI", "tennis"], tickers: ["nvda", "bad ticker!"], budget: 500 });
+    expect(r.json.message).toContain("Claude key");
+    const st = await get("/api/settings");
+    expect(st).toMatchObject({ ANTHROPIC_API_KEY: true, JARVIS_CALENDAR_ICS: true, name: "Vadym", topics: ["ai", "tennis"], tickers: ["NVDA"], budget: 500 });
+    expect(JSON.stringify(await get("/api/dashboard"))).not.toContain("sk-ant-test123");
+    expect(fs.readFileSync(path.join(dir, ".env"), "utf8")).toContain("ANTHROPIC_API_KEY=sk-ant-test123");
+    expect(JSON.stringify(new Vault(dir).audit())).not.toContain("sk-ant-test123");
   });
 });

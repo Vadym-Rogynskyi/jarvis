@@ -50,7 +50,17 @@ With `ANTHROPIC_API_KEY` in `<vault>\.env` the agents run on Claude (`ANTHROPIC_
 
 **AI & Tech:** Hacker News top stories + AI and technology headlines (`jarvis tech`). **Markets:** live quotes for your watchlist (`jarvis watch add SPY AAPL NVDA`).
 
-### Connect Google Calendar + Gmail (one-time, about 10 minutes)
+### Easiest setup: ⚙ Settings in the app
+
+Open Jarvis, click ⚙ (or a **Set up** button in "Finish setting up Jarvis") and paste:
+- **City** for weather.
+- **Google Calendar link**: Google Calendar → Settings → your calendar → Integrate calendar → *Secret address in iCal format*. Read-only, no Google Cloud project needed. Several links can be separated by spaces.
+- **Claude API key** from console.anthropic.com for AI agents.
+- **News topics, stocks, monthly budget.**
+
+Values are saved to `<vault>\.env` and take effect immediately; keys are never shown again. **Updates:** Jarvis checks GitHub every few hours and shows "Update now"; one click pulls the new version, installs it and restarts (or ⟳ *Check for updates* in the footer).
+
+### Gmail (advanced): Google OAuth client (one-time, about 10 minutes)
 
 1. Go to https://console.cloud.google.com and create a project (e.g. "Jarvis").
 2. APIs & Services → Library → enable **Google Calendar API** and **Gmail API**.

@@ -7,6 +7,10 @@ import type { CalendarSource, MailSource, NewsSource, SourceStatus, Sources } fr
 import type { Bill, CalendarEvent, MailItem, MarketQuote, NewsItem, Preferences, Weather } from "../memory/schemas";
 import { GoogleNewsRss, OpenMeteoWeather, TechNews } from "./web";
 import { GmailInbox, GoogleCalendar, GoogleClient, MergedCalendar, googleConfig, loadTokens } from "./google";
+import { IcsCalendar } from "./ics";
+
+/** Private iCal links from JARVIS_CALENDAR_ICS (several allowed, separated by spaces or commas). */
+export const icsUrls = (env: NodeJS.ProcessEnv) => (env.JARVIS_CALENDAR_ICS ?? "").split(/[\s,]+/).map((u) => u.trim()).filter((u) => /^(https|webcal):\/\//i.test(u));
 
 /** Planned connectors and the env variable names each will read. Values are never printed. */
 export const INTEGRATIONS = [
@@ -93,8 +97,12 @@ export class DisconnectedNews implements NewsSource {
 export function liveSources(vault: Vault, prefs: Preferences, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): Sources {
   const cfg = googleConfig(env);
   const google = cfg && loadTokens(vault) && env.JARVIS_OFFLINE !== "1" ? new GoogleClient(vault, cfg, fetchImpl) : undefined;
+  let calendar: CalendarSource = new VaultCalendar(vault);
+  const links = icsUrls(env);
+  if (links.length) calendar = new MergedCalendar(calendar, new IcsCalendar(vault, links, prefs.timezone, env, fetchImpl));
+  if (google) calendar = new MergedCalendar(calendar, new GoogleCalendar(google, vault, prefs.timezone));
   return {
-    calendar: google ? new MergedCalendar(new VaultCalendar(vault), new GoogleCalendar(google, vault, prefs.timezone)) : new VaultCalendar(vault),
+    calendar,
     mail: google ? new GmailInbox(google, vault, () => DateTime.now().setZone(prefs.timezone)) : new DisconnectedMail(),
     tech: new TechNews(vault, env),
     news: new GoogleNewsRss(vault, prefs, env),
