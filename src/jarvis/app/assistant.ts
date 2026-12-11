@@ -382,6 +382,12 @@ export class Assistant {
     return this.run({ kind: "countdown.remove", risk: "local_write", summary: `remove countdown "${c.title}"`, payload: { id: c.id }, apply: () => this.vault.save("countdowns", this.vault.list("countdowns").filter((x) => x.id !== c.id)) });
   }
 
+  async setName(name: string): Promise<ActionResult> {
+    const next = structuredClone(this.prefs);
+    next.name = name.trim().slice(0, 40) || next.name;
+    return this.run({ kind: "prefs.name", risk: "local_write", summary: `name ${next.name}`, payload: { name: next.name }, apply: () => { this.vault.savePreferences(next); this.prefs.name = next.name; } });
+  }
+
   // ------------------------------------------------------------------ location
 
   async setLocation(place: string): Promise<{ name: string; result: ActionResult }> {

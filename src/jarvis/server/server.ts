@@ -8,6 +8,7 @@ import { rankTasks } from "../core/priority";
 import { countdownLines, describeRepeat, habitRate, habitStreak, isScheduled } from "../core/life";
 import type { ActionResult } from "../safety/actions";
 import { AGENTS, runAgent, type ChatTurn, type ModelClient } from "../agents/agents";
+import { applyUpdate, checkForUpdate, saveEnvValues, settingsStatus, type SettingKey } from "./settings";
 import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveTokens } from "../integrations/google";
 
 /**
@@ -17,7 +18,7 @@ import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveT
  * server never approves), so other websites can't change your data.
  */
 /** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
-export const API_VERSION = 4;
+export const API_VERSION = 5;
 
 export interface ServerOptions {
   vaultRoot: string;
@@ -27,6 +28,10 @@ export interface ServerOptions {
   env?: NodeJS.ProcessEnv;
   /** Called by POST /api/shutdown (used by `jarvis app` to replace an older running copy). */
   onShutdown?: () => void;
+  /** Called after a successful self-update: restart Jarvis on the new code. */
+  onRestart?: () => void;
+  /** Code folder for self-update (tests point this at a temp repo). */
+  repoDir?: string;
   /** Injected model client (tests). */
   modelClient?: ModelClient;
   /** Injected fetch for Google token exchange (tests). */
@@ -94,6 +99,7 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       tech: await a.sources.tech.headlines().catch(() => []),
       quotes: await a.sources.news.quotes(a.prefs.watchlist.tickers).catch(() => []),
       google: a.googleStatus(),
+      settings: { ...settingsStatus(env), city: a.prefs.location?.name, topics: a.prefs.watchlist.topics, tickers: a.prefs.watchlist.tickers, budget: a.prefs.money.monthlyBudget, name: a.prefs.name },
       ai: { enabled: Boolean(env.ANTHROPIC_API_KEY?.trim()) || Boolean(opts.modelClient), model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5" },
       agents: AGENTS.map(({ id, name, emoji, tagline, starters }) => ({ id, name, emoji, tagline, starters })),
       doneToday,
@@ -152,6 +158,49 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       if (!str("text")) throw new HttpError(400, "Type something to log.");
       return reply(await a.log(str("text")), "Logged");
     }
+    // ----- easy setup + self-update
+    if (route === "GET /settings") return { ...settingsStatus(env), name: a.prefs.name, city: a.prefs.location?.name, topics: a.prefs.watchlist.topics, tickers: a.prefs.watchlist.tickers, budget: a.prefs.money.monthlyBudget };
+    if (route === "POST /settings") {
+      const done: string[] = [];
+      const map: Record<string, SettingKey> = { anthropicKey: "ANTHROPIC_API_KEY", googleClientId: "GOOGLE_CLIENT_ID", googleClientSecret: "GOOGLE_CLIENT_SECRET", calendarLink: "JARVIS_CALENDAR_ICS" };
+      const values: Partial<Record<SettingKey, string>> = {};
+      for (const [field, key] of Object.entries(map)) if (typeof body[field] === "string") values[key] = body[field] as string;
+      if (values.JARVIS_CALENDAR_ICS && !/^(https|webcal):\/\//i.test(values.JARVIS_CALENDAR_ICS.trim())) throw new HttpError(400, "The calendar link should start with https:// (Google Calendar → Settings → your calendar → Secret address in iCal format).");
+      if (values.ANTHROPIC_API_KEY && !/^sk-ant-/.test(values.ANTHROPIC_API_KEY.trim())) throw new HttpError(400, "That doesn't look like a Claude API key (it starts with sk-ant-).");
+      if (Object.keys(values).length) {
+        const changed = saveEnvValues(vault, env, values);
+        await a.run({ kind: "prefs.keys", risk: "local_write", summary: `saved settings: ${changed.join(", ")}`, payload: { keys: changed }, apply: () => undefined });
+        done.push(...changed.map((k) => ({ ANTHROPIC_API_KEY: "Claude key", GOOGLE_CLIENT_ID: "Google client ID", GOOGLE_CLIENT_SECRET: "Google client secret", JARVIS_CALENDAR_ICS: "calendar link" })[k]));
+      }
+      if (str("name")) {
+        await a.setName(str("name"));
+        done.push("name");
+      }
+      if (str("city")) {
+        const { name } = await a.setLocation(str("city"));
+        done.push(`city (${name})`);
+      }
+      if (Array.isArray(body.topics) || Array.isArray(body.tickers)) {
+        const topics = (Array.isArray(body.topics) ? body.topics : []).map(String).map((x) => x.trim().toLowerCase()).filter(Boolean);
+        const tickers = (Array.isArray(body.tickers) ? body.tickers : []).map(String).map((x) => x.trim().toUpperCase()).filter((x) => /^[A-Z.^=-]{1,10}$/.test(x));
+        const next = { ...a.prefs, watchlist: { topics, tickers } };
+        await a.run({ kind: "watch.update", risk: "local_write", summary: "set watchlist", payload: next.watchlist, apply: () => { vault.savePreferences(next); a.prefs.watchlist = next.watchlist; } });
+        done.push("news topics and stocks");
+      }
+      if (body.budget !== undefined && body.budget !== "") {
+        const n = Number(body.budget);
+        await a.setBudget(n > 0 ? n : undefined);
+        done.push("budget");
+      }
+      return { ok: true, message: done.length ? `Saved: ${done.join(", ")}` : "Nothing to change" };
+    }
+    if (route === "GET /update") return checkForUpdate(opts.repoDir);
+    if (route === "POST /update") {
+      const r = await applyUpdate(opts.repoDir);
+      if (r.ok) setTimeout(() => opts.onRestart?.(), 300);
+      return { ok: r.ok, restarting: r.ok && Boolean(opts.onRestart), message: r.ok ? "Updated! Restarting Jarvis…" : "Update didn't finish", log: r.log };
+    }
+
     // ----- agents + planning
     if (route === "POST /ask") {
       if (!str("message")) throw new HttpError(400, "Ask something.");

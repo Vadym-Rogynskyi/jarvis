@@ -114,7 +114,7 @@ describe("safety policy", () => {
     "task.create", "note.create", "commitment.create", "log.create", "task.complete", "task.reopen", "task.snooze",
     "commitment.update", "log.append", "project.create", "project.update", "calendar.local.add", "watch.update",
     "briefing.save", "prefs.pending-reject", "habit.create", "habit.check", "habit.uncheck", "habit.archive", "expense.create",
-    "expense.remove", "prefs.budget", "focus.log", "countdown.create", "countdown.remove", "prefs.location", "review.save", "task.roll",
+    "expense.remove", "prefs.budget", "focus.log", "countdown.create", "countdown.remove", "prefs.location", "review.save", "task.roll", "prefs.keys", "prefs.name",
   ])("built-in %s is a local write (never prompts)", (kind) => {
     expect(policyFor(kind)).toEqual({ risk: "local_write", irreversible: false });
   });
