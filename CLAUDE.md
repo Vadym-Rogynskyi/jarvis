@@ -21,6 +21,7 @@ Two surfaces share this repo:
 - External (L2) actions: typed "yes", irreversible ones twice, queued to `pending.json` when non-interactive. There is no `--yes` flag on purpose.
 - Connectors implement read interfaces in `integrations/types.ts`; writes register an executor in `ExecutorRegistry`. Each needs a fixture twin so tests never hit the network.
 - Life features live in `core/life.ts` (recurrence, habits, money, review: pure). Live web connectors in `integrations/web.ts` (Open-Meteo, Google News RSS) cache in `<vault>/.cache`; tests and smoke set `JARVIS_OFFLINE=1`.
+- Agents: `src/jarvis/agents/agents.ts` (AGENTS + TOOLS + runAgent with injectable ModelClient; offline fallback). Google: `integrations/google.ts` (PKCE loopback OAuth via the app server, tokens in `<vault>/.secrets`, `calendar.create` executor = no reminders, colorId 11 red / 5 yellow). Bump `API_VERSION` in server.ts and `UI_API_VERSION` in ui.html together when the dashboard shape changes.
 - Weekday names mean the next one after today ("thursday" on a Thursday = next week).
 - Windows is the main target: use `path.join`, read with `/\r?\n/`, strip BOM, no shell-specific npm scripts.
 

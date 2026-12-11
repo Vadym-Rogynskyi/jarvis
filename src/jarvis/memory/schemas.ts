@@ -93,11 +93,14 @@ export const BriefingSectionId = z.enum([
   "countdowns",
   "markets",
   "news",
+  "tech",
   "yesterday",
 ]);
 export type BriefingSectionId = z.infer<typeof BriefingSectionId>;
 export const DEFAULT_SECTIONS: BriefingSectionId[] = BriefingSectionId.options;
 /** The section list Phase 1 wrote into preferences.json; such files get upgraded to the new default. */
+/** The default list shipped before the AI & tech section existed; such files are upgraded too. */
+export const PHASE2_SECTIONS = ["weather", "schedule", "priorities", "deadlines", "commitments", "inbox", "bills", "habits", "projects", "money", "countdowns", "markets", "news", "yesterday"];
 export const PHASE1_SECTIONS = ["schedule", "priorities", "deadlines", "commitments", "inbox", "bills", "projects", "markets", "news", "yesterday"];
 
 export const PreferencesSchema = z.object({
@@ -221,6 +224,8 @@ export type MailItem = z.infer<typeof MailItemSchema>;
 export const NewsItemSchema = z.object({
   title: z.string(),
   outlet: z.string(),
+  points: z.number().optional(),
+  comments: z.number().optional(),
   url: z.string().url().optional(),
   publishedAt: ts.optional(),
   topic: z.string().optional(),

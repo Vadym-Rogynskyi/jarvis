@@ -7,6 +7,8 @@ import { parseDay } from "../core/dates";
 import { rankTasks } from "../core/priority";
 import { countdownLines, describeRepeat, habitRate, habitStreak, isScheduled } from "../core/life";
 import type { ActionResult } from "../safety/actions";
+import { AGENTS, runAgent, type ChatTurn, type ModelClient } from "../agents/agents";
+import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveTokens } from "../integrations/google";
 
 /**
  * Local app server: the Jarvis dashboard + a small JSON API over the same vault
@@ -15,7 +17,7 @@ import type { ActionResult } from "../safety/actions";
  * server never approves), so other websites can't change your data.
  */
 /** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
-export const API_VERSION = 3;
+export const API_VERSION = 4;
 
 export interface ServerOptions {
   vaultRoot: string;
@@ -25,6 +27,10 @@ export interface ServerOptions {
   env?: NodeJS.ProcessEnv;
   /** Called by POST /api/shutdown (used by `jarvis app` to replace an older running copy). */
   onShutdown?: () => void;
+  /** Injected model client (tests). */
+  modelClient?: ModelClient;
+  /** Injected fetch for Google token exchange (tests). */
+  fetchImpl?: typeof fetch;
 }
 
 const UI_URL = new URL("./ui.html", import.meta.url);
@@ -37,6 +43,9 @@ class HttpError extends Error {
 
 export function createJarvisServer(opts: ServerOptions): http.Server {
   const vault = new Vault(opts.vaultRoot);
+  const env = opts.env ?? process.env;
+  /** Pending Google sign-ins: state → PKCE verifier (10-minute life). */
+  const oauth = new Map<string, { verifier: string; port: number; at: number }>();
 
   const assistant = (confirmText?: string[]) => {
     const answers = [...(confirmText ?? [])];
@@ -81,6 +90,12 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       focus: { today: a.focusToday(), goal: a.prefs.focus.dailyGoalMin, defaultMinutes: a.prefs.focus.defaultMinutes, sessions: vault.focusSessions().filter((f) => DateTime.fromISO(f.at).setZone(a.prefs.timezone).toISODate() === today) },
       countdowns: countdownLines(vault.list("countdowns"), today),
       location: a.prefs.location?.name,
+      productivity: a.productivity(),
+      tech: await a.sources.tech.headlines().catch(() => []),
+      quotes: await a.sources.news.quotes(a.prefs.watchlist.tickers).catch(() => []),
+      google: a.googleStatus(),
+      ai: { enabled: Boolean(env.ANTHROPIC_API_KEY?.trim()) || Boolean(opts.modelClient), model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5" },
+      agents: AGENTS.map(({ id, name, emoji, tagline, starters }) => ({ id, name, emoji, tagline, starters })),
       doneToday,
       snoozed,
       commitments: vault.list("commitments").filter((c) => c.status === "open"),
@@ -137,6 +152,26 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       if (!str("text")) throw new HttpError(400, "Type something to log.");
       return reply(await a.log(str("text")), "Logged");
     }
+    // ----- agents + planning
+    if (route === "POST /ask") {
+      if (!str("message")) throw new HttpError(400, "Ask something.");
+      const history = Array.isArray(body.history) ? (body.history as ChatTurn[]).filter((t) => t && (t.role === "user" || t.role === "assistant") && typeof t.text === "string") : [];
+      return runAgent({ assistant: a, agentId: str("agent") || undefined, message: str("message"), history, client: opts.modelClient, env });
+    }
+    if (route === "GET /plan") return a.plan();
+    if (route === "POST /plan/apply") {
+      const p = await a.plan();
+      const target = str("target") === "google" ? "google" : "local";
+      if (target === "google" && !a.executors.get("calendar.create")) throw new HttpError(400, "Connect Google first (Connections → Connect Google).");
+      const results = await a.applyPlan(p.blocks, target);
+      const queued = results.filter((r) => r.outcome === "queued").length;
+      return { ok: true, message: target === "google" ? `${queued} block(s) waiting for your approval (Needs approval)` : `Added ${results.length} focus block(s) to your Jarvis calendar` };
+    }
+    if (route === "POST /google/disconnect") {
+      clearTokens(vault);
+      return { ok: true, message: "Google disconnected. Remove access fully at myaccount.google.com/permissions" };
+    }
+
     // ----- life features
     if (route === "GET /review") return a.review(body.last ? 1 : 0);
     if (route === "POST /review") {
@@ -235,6 +270,38 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
     throw new HttpError(404, `Unknown route ${route}`);
   }
 
+  async function googleOAuth(url: URL, req: http.IncomingMessage, res: http.ServerResponse) {
+    const html = (status: number, title: string, body: string) => {
+      res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(page(title, body));
+    };
+    const cfg = googleConfig(env);
+    if (!cfg) return html(400, "Google isn't set up yet", "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the .env file in your Jarvis folder, restart Jarvis, then click Connect Google again.");
+    const port = Number((req.headers.host ?? "").split(":")[1] ?? 4777) || 4777;
+    if (url.pathname === "/oauth/google/start") {
+      const r = newAuthRequest();
+      for (const [k, v] of oauth) if (Date.now() - v.at > 600_000) oauth.delete(k);
+      oauth.set(r.state, { verifier: r.verifier, port, at: Date.now() });
+      res.writeHead(302, { Location: authUrl(cfg, port, r) });
+      return res.end();
+    }
+    if (url.pathname === "/oauth/google/callback") {
+      const state = url.searchParams.get("state") ?? "";
+      const pending = oauth.get(state);
+      oauth.delete(state);
+      if (url.searchParams.get("error")) return html(400, "Google sign-in was cancelled", url.searchParams.get("error") ?? "");
+      if (!pending) return html(400, "Sign-in expired", "Please click Connect Google again.");
+      try {
+        const tokens = await exchangeCode(cfg, pending.port, url.searchParams.get("code") ?? "", pending.verifier, opts.fetchImpl);
+        saveTokens(vault, tokens);
+        return html(200, "Google connected ✓", `Jarvis can now read your calendar and email${tokens.email ? ` (${tokens.email})` : ""}. Calendar changes always wait for your approval. You can close this tab.`);
+      } catch (e) {
+        return html(400, "Google sign-in failed", (e as Error).message);
+      }
+    }
+    return html(404, "Not found", "");
+  }
+
   return http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const send = (status: number, body: string, type: string) => {
@@ -248,6 +315,7 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       if (req.method === "GET" && url.pathname === "/manifest.webmanifest") {
         return send(200, JSON.stringify({ name: "Jarvis", short_name: "Jarvis", start_url: "/", display: "standalone", background_color: "#070b14", theme_color: "#070b14" }), "application/manifest+json");
       }
+      if (req.method === "GET" && url.pathname.startsWith("/oauth/google/")) return googleOAuth(url, req, res);
       if (!url.pathname.startsWith("/api/")) return send(404, "Not found", "text/plain");
 
       const method = req.method ?? "GET";
@@ -276,6 +344,11 @@ export function createJarvisServer(opts: ServerOptions): http.Server {
       send(status, JSON.stringify({ ok: false, error: (e as Error).message }), "application/json; charset=utf-8");
     }
   });
+}
+
+function page(title: string, body: string): string {
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  return `<!DOCTYPE html><meta charset="utf-8"><title>${esc(title)}</title><body style="background:#070b14;color:#e6edf7;font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center;max-width:520px"><h1>${esc(title)}</h1><p style="color:#8fa0b8">${esc(body)}</p><p><a style="color:#22d3ee" href="/">Back to Jarvis</a></p></div>`;
 }
 
 function readBody(req: http.IncomingMessage): Promise<string> {

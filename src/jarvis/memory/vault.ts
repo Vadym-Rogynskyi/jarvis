@@ -13,6 +13,7 @@ import {
   FocusSessionSchema,
   HabitSchema,
   PHASE1_SECTIONS,
+  PHASE2_SECTIONS,
   DEFAULT_SECTIONS,
   NoteSchema,
   PendingActionSchema,
@@ -146,7 +147,7 @@ export class Vault {
     make(FILES.captures, "");
     make(FILES.audit, "");
     make(FILES.focus, "");
-    make(".gitignore", "*.tmp\n.cache/\n");
+    make(".gitignore", "*.tmp\n.cache/\n.secrets/\n.env\n");
     return created;
   }
 
@@ -176,7 +177,9 @@ export class Vault {
     if (!parsed.success) throw new VaultError(FILES.preferences, formatIssues(parsed.error));
     // Vaults made before new briefing sections existed get the new default list.
     const secs = parsed.data.briefing.sections;
-    if (secs.length === PHASE1_SECTIONS.length && secs.every((s, i) => s === PHASE1_SECTIONS[i])) parsed.data.briefing.sections = [...DEFAULT_SECTIONS];
+    for (const old of [PHASE1_SECTIONS, PHASE2_SECTIONS]) {
+      if (secs.length === old.length && secs.every((s, i) => s === old[i])) parsed.data.briefing.sections = [...DEFAULT_SECTIONS];
+    }
     return parsed.data;
   }
 

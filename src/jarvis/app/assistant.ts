@@ -6,6 +6,8 @@ import { parseCapture, slugify, type ParsedCapture } from "../core/capture";
 import { composeBriefing, renderBriefingMarkdown, type Briefing } from "../core/briefing";
 import { fixtureSources, liveSources } from "../integrations/sources";
 import { geocode } from "../integrations/web";
+import { calendarCreateExecutor, GoogleClient, googleConfig, loadTokens } from "../integrations/google";
+import { dayScore, planDay, scoreTrend, type PlanBlock } from "../core/productivity";
 import {
   focusMinutes,
   guessCategory,
@@ -65,7 +67,7 @@ export class Assistant {
     this.mode = opts.mode;
     this.clock = makeClock(this.prefs.timezone, opts.now);
     this.sources = opts.sources ?? (opts.fixtures ? fixtureSources(this.clock.now()) : liveSources(this.vault, this.prefs, opts.env ?? process.env));
-    this.executors = opts.executors ?? defaultExecutors(this.vault, Boolean(opts.fixtures));
+    this.executors = opts.executors ?? defaultExecutors(this.vault, Boolean(opts.fixtures), opts.env ?? process.env);
     this.actx = {
       mode: opts.mode,
       interactive: opts.interactive,
@@ -447,6 +449,59 @@ export class Assistant {
     return { done, focusMin: this.focusToday(), habits, spent, leftover, rolledTo: roll && leftover.length ? tomorrow : undefined, result };
   }
 
+  // ------------------------------------------------------------------ productivity
+
+  productivity(days = 7) {
+    const base = {
+      zone: this.prefs.timezone,
+      tasks: this.vault.list("tasks"),
+      focus: this.vault.focusSessions(),
+      habits: this.vault.list("habits"),
+      commitments: this.vault.list("commitments"),
+      focusGoalMin: this.prefs.focus.dailyGoalMin,
+    };
+    const trend = scoreTrend({ ...base, today: this.today(), days });
+    return { today: dayScore({ ...base, day: this.today() }), trend, average: Math.round(trend.reduce((a, d) => a + d.score, 0) / trend.length) };
+  }
+
+  async plan(day = this.today()) {
+    const z = this.prefs.timezone;
+    const d = DateTime.fromISO(day, { zone: z });
+    const events = await this.sources.calendar.listEvents(d.toISO() as string, d.plus({ days: 1 }).toISO() as string);
+    return planDay({ now: this.now(), day, prefs: this.prefs, tasks: this.vault.list("tasks"), projects: this.vault.list("projects"), events });
+  }
+
+  /**
+   * Put planned blocks on a calendar. "local" writes to calendar.json (L1).
+   * "google" proposes one Google Calendar event per block (L2): confirmed in a terminal, or queued for approval in the app.
+   */
+  async applyPlan(blocks: PlanBlock[], target: "local" | "google"): Promise<ActionResult[]> {
+    const out: ActionResult[] = [];
+    for (const b of blocks) {
+      if (target === "local") {
+        const s = DateTime.fromISO(b.start).setZone(this.prefs.timezone);
+        out.push(await this.addLocalEvent(`▶ ${b.title}`, s.toISODate() as string, s.toFormat("HH:mm"), b.minutes));
+      } else {
+        const s = DateTime.fromISO(b.start).setZone(this.prefs.timezone);
+        out.push(
+          await this.propose(
+            "calendar.create",
+            `add "${b.title}" to Google Calendar ${s.toFormat("ccc HH:mm")}–${DateTime.fromISO(b.end).setZone(this.prefs.timezone).toFormat("HH:mm")}`,
+            { title: b.title, start: b.start, end: b.end, timeZone: this.prefs.timezone, description: `Planned by Jarvis · ${b.why}` },
+            `  Calendar: Google (primary)\n  Title:    ${b.title}\n  When:     ${s.toFormat("cccc LLL d, HH:mm")} (${b.minutes} min)\n  Color:    red (to do) · no reminders`,
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
+  googleStatus(): { configured: boolean; connected: boolean; email?: string } {
+    const cfg = googleConfig(this.opts.env ?? process.env);
+    const t = loadTokens(this.vault);
+    return { configured: Boolean(cfg), connected: Boolean(t), email: t?.email };
+  }
+
   // ------------------------------------------------------------------ local calendar
 
   /** Add an event to calendar.json (your own local calendar; Google comes in Phase 2). */
@@ -495,7 +550,7 @@ export class Assistant {
   // ------------------------------------------------------------------ briefing
 
   sourceStatuses(): SourceStatus[] {
-    return [this.sources.weather.status(), this.sources.calendar.status(), this.sources.mail.status(), this.sources.news.status()];
+    return [this.sources.weather.status(), this.sources.calendar.status(), this.sources.mail.status(), this.sources.news.status(), this.sources.tech.status()];
   }
 
   async briefing(date = this.today()): Promise<Briefing> {
@@ -503,13 +558,14 @@ export class Assistant {
     const day = DateTime.fromISO(date, { zone });
     const yesterday = isoDay(day.minus({ days: 1 }));
     const tasks = this.vault.list("tasks");
-    const [events, mail, bills, news, quotes, weather] = await Promise.all([
+    const [events, mail, bills, news, quotes, weather, tech] = await Promise.all([
       this.sources.calendar.listEvents(day.toISO() as string, day.plus({ days: 1 }).toISO() as string),
       this.sources.mail.needsReply(),
       this.sources.mail.bills(),
       this.sources.news.headlines(this.prefs.watchlist.topics),
       this.sources.news.quotes(this.prefs.watchlist.tickers),
       this.sources.weather.forecast().catch(() => undefined),
+      this.sources.tech.headlines().catch(() => []),
     ]);
     return composeBriefing({
       now: this.now(),
@@ -531,6 +587,7 @@ export class Assistant {
       money: moneySummary(this.vault.list("expenses"), date, this.prefs.money.monthlyBudget),
       countdowns: this.vault.list("countdowns"),
       focusYesterdayMin: focusMinutes(this.vault.focusSessions(), yesterday, zone),
+      tech,
     });
   }
 
@@ -617,9 +674,18 @@ function newProject(slug: string, name: string, at: string): Project {
  * here in Phase 2-3. In fixture mode an "outbox" stands in for sending email: it only
  * appends to `outbox.jsonl` in the vault, so the approval flow can be tried safely.
  */
-export function defaultExecutors(vault: Vault, fixtures: boolean): ExecutorRegistry {
+export function defaultExecutors(vault: Vault, fixtures: boolean, env: NodeJS.ProcessEnv = process.env): ExecutorRegistry {
   const reg = new ExecutorRegistry();
+  const cfg = googleConfig(env);
+  if (!fixtures && cfg && loadTokens(vault)) reg.register("calendar.create", calendarCreateExecutor(new GoogleClient(vault, cfg)));
   if (fixtures) {
+    // Practice stand-in for Google Calendar: approved blocks land in calendar.json.
+    reg.register("calendar.create", (payload) => {
+      const p = payload as { title: string; start: string; end: string };
+      const ev = { id: newId("e"), title: p.title, start: p.start, end: p.end, allDay: false, source: "fixture-google" };
+      vault.upsert("calendar", ev);
+      return { id: ev.id, simulated: true };
+    });
     reg.register("outbox.send", (payload) => {
       fs.appendFileSync(vault.file("outbox.jsonl"), JSON.stringify({ at: new Date().toISOString(), payload }) + "\n", "utf8");
       return { delivered: "outbox.jsonl (simulated)" };
