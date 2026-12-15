@@ -1,3 +1,4 @@
+import { HIST_RANGES, type HistRange } from "../memory/schemas";
 import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
@@ -24,7 +25,7 @@ import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveT
  * server never approves), so other websites can't change your data.
  */
 /** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
-export const API_VERSION = 8;
+export const API_VERSION = 9;
 
 export interface ServerOptions {
   vaultRoot: string;
@@ -389,7 +390,7 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
     // ----- v8 details
     if (method === "GET" && parts[0] === "item" && parts[1] && parts[2]) return a.itemDetail(parts[1], decodeURIComponent(parts[2]));
     if (method === "GET" && parts[0] === "stock" && parts[1]) {
-      const range = ["1mo", "3mo", "6mo", "1y"].includes(str("range")) ? (str("range") as "1mo") : "1mo";
+      const range = (HIST_RANGES as readonly string[]).includes(str("range")) ? (str("range") as HistRange) : "6mo";
       return a.stockDetail(decodeURIComponent(parts[1]), range);
     }
     if (route === "GET /activity") return a.activity({ group: str("group") || undefined, q: str("q") || undefined, limit: Number(body.limit) || 200 });
@@ -444,6 +445,15 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
     }
     if (method === "POST" && parts[0] === "reading" && parts[1] && parts[2] === "done") return reply(await a.markRead(parts[1], body.done !== false), body.done === false ? "Back in the queue" : "Finished 📚");
     if (method === "POST" && parts[0] === "reading" && parts[1] && parts[2] === "remove") return reply(await a.removeReading(parts[1]), "Removed");
+
+    // ----- v9 markets & practice portfolio (simulated: no real money, no broker)
+    if (route === "GET /markets") return a.markets((HIST_RANGES as readonly string[]).includes(str("range")) ? (str("range") as HistRange) : "3mo");
+    if (route === "GET /portfolio") return a.portfolio();
+    if (route === "POST /paper") {
+      const { trade, result } = await a.paperTrade({ symbol: str("symbol"), side: str("side"), qty: Number(body.qty), price: body.price === undefined || body.price === "" ? undefined : Number(body.price), note: str("note") || undefined });
+      return reply(result, `Practice ${trade.side} · ${trade.qty} ${trade.symbol} @ $${trade.price}`);
+    }
+    if (method === "POST" && parts[0] === "paper" && parts[1] && parts[2] === "remove") return reply(await a.paperRemove(parts[1]), "Practice trade removed");
     if (method === "POST" && parts[0] === "tasks" && parts[1] && parts[2] === "move") return reply(await a.moveTask(parts[1], str("day")), `Moved to ${str("day")}`);
 
     // ----- school

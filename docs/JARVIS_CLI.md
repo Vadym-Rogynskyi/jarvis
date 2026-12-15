@@ -89,6 +89,14 @@ Values are saved to `<vault>\.env` and take effect immediately; keys are never s
 
 Jarvis asks only for `calendar.events` and `gmail.readonly`: it can read your calendar and mail, never send, delete or change mail, and every calendar change waits for your approval. Tokens stay in `<vault>\.secrets\google.json` on your PC. Disconnect any time in the app, with `jarvis disconnect google`, or at https://myaccount.google.com/permissions.
 
+## v9: Markets tab, trading charts, practice portfolio
+
+- **Markets tab** (key 5): heat map of every followed ticker (watchlist + club notes + practice holdings) coloured by today's move with sparklines; market breadth, best/worst mover; a performance comparison rebased to 0% (toggle tickers); a watchlist table with trend, RSI, 52-week position and a signal score.
+- **Trading charts** (Markets tab and every stock's detail panel): candlesticks or line, 1M–5Y (weekly bars for 2Y/5Y), SMA 20/50/200, Bollinger bands, recent support/resistance, volume, RSI(14) and MACD(12/26/9) panes, a crosshair with OHLC, volume, RSI and SMA readout. Toggles are remembered.
+- **Technical read**: plain-English description of trend, 50 vs 200, RSI zone, MACD cross, Bollinger %B, volume vs average and ATR, with a -N..+N score. Descriptive only, never buy/sell advice. Pure maths in `core/indicators.ts`.
+- **Practice portfolio**: simulated paper trading with a virtual $10,000. No real money and no broker. Buys/sells at the live quote or a price you type, average-cost P&L (realized and unrealized), allocation donut, today's P&L, trade log. Refuses oversells and trades beyond practice cash. Stored in `paper.json`; `paper.*` is a local write and can be undone.
+- Agents: Researcher gets `markets_overview` and `practice_portfolio`; Money gets `practice_portfolio`.
+
 ## v8: details everywhere
 
 - **Detail panel**: click any task, goal, project, application, stock or player. Tasks get steps (subtasks) with a progress bar, notes, priority, due day/time, estimate, tags, focus time spent, related goals, other tasks in the project and the full history of changes. "✦ Break it down" lets the Planner add the steps.
