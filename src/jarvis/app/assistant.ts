@@ -1,5 +1,6 @@
 import { chartSeries, technicals } from "../core/indicators";
 import { portfolio, rebase, replay, thin } from "../core/portfolio";
+import { ALERT_KINDS, checkAlert, describeAlert, marketRecap, marketSession, trajectory, type AlertKind } from "../core/markets";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -33,7 +34,7 @@ import {
   type ActionContext,
   type ActionResult,
 } from "../safety/actions";
-import type { Goal, HistRange, JournalEntry, PaperTrade, Training, Reading } from "../memory/schemas";
+import type { EquitySnapshot, Goal, HistRange, JournalEntry, PaperTrade, PriceAlert, Training, Reading } from "../memory/schemas";
 import { activity as buildActivity, historyFor, moneyDepth, monthGrid, taskStats, timeProgress } from "../core/details";
 import { goalProgress, insights as buildInsights, journalSummary, search as searchItems, trainingSummary, weekPlan, type SearchHit } from "../core/insights";
 import type { Application, CoachSession, Commitment, Countdown, Expense, Habit, Note, PendingAction, Player, Preferences, Project, StockNote, Task, CalendarEvent } from "../memory/schemas";
@@ -1035,6 +1036,93 @@ export class Assistant {
     return { ...portfolio(trades, quotes), trades: [...trades].reverse().sort((a, b) => b.day.localeCompare(a.day)).slice(0, 40) };
   }
 
+  // ------------------------------------------------------------------ v10: alerts, equity history, market recap (automation)
+
+  alerts(): PriceAlert[] {
+    return [...this.vault.list("alerts")].sort((a, b) => Number(b.active) - Number(a.active) || a.symbol.localeCompare(b.symbol));
+  }
+
+  async addAlert(input: { symbol?: string; kind?: string; value?: number; note?: string }): Promise<{ alert: PriceAlert; result: ActionResult }> {
+    const symbol = (input.symbol ?? "").trim().toUpperCase();
+    if (!/^[A-Z.^=-]{1,10}$/.test(symbol)) throw new Error("Which ticker? (e.g. AAPL)");
+    const kind = (ALERT_KINDS as readonly string[]).includes(input.kind ?? "") ? (input.kind as AlertKind) : undefined;
+    if (!kind) throw new Error("Pick a condition: above, below, move, rsi_above or rsi_below.");
+    const value = Number(input.value);
+    if (!Number.isFinite(value) || value <= 0) throw new Error("Enter a positive number.");
+    if ((kind === "rsi_above" || kind === "rsi_below") && value >= 100) throw new Error("RSI is between 0 and 100.");
+    const at = this.nowIso();
+    const alert: PriceAlert = { id: newId("al"), createdAt: at, updatedAt: at, source: "app", symbol, kind, value, note: input.note?.trim() || undefined, active: true, firedCount: 0 };
+    const result = await this.run({ kind: "alert.add", risk: "local_write", summary: `alert: ${describeAlert(alert)}`, payload: alert, apply: () => this.vault.upsert("alerts", alert) });
+    return { alert, result };
+  }
+
+  async toggleAlert(id: string): Promise<ActionResult> {
+    const a = this.vault.list("alerts").find((x) => x.id === id);
+    if (!a) throw new Error("No such alert.");
+    const next = { ...a, active: !a.active, updatedAt: this.nowIso() };
+    return this.run({ kind: "alert.toggle", risk: "local_write", summary: `${next.active ? "resume" : "pause"} alert ${describeAlert(a)}`, payload: { id }, apply: () => this.vault.upsert("alerts", next) });
+  }
+
+  async removeAlert(id: string): Promise<ActionResult> {
+    const a = this.vault.list("alerts").find((x) => x.id === id);
+    if (!a) throw new Error("No such alert.");
+    return this.run({ kind: "alert.remove", risk: "local_write", summary: `remove alert ${describeAlert(a)}`, payload: { id }, apply: () => this.vault.save("alerts", this.vault.list("alerts").filter((x) => x.id !== id)) });
+  }
+
+  /** Checks every active alert against live quotes and daily RSI. Each alert fires at most once per day. */
+  async checkAlerts(): Promise<{ fired: { alert: PriceAlert; message: string }[]; checked: number }> {
+    const today = this.today();
+    const active = this.vault.list("alerts").filter((a) => a.active);
+    if (!active.length) return { fired: [], checked: 0 };
+    const syms = [...new Set(active.map((a) => a.symbol))];
+    const quotes = await this.sources.news.quotes(syms).catch(() => []);
+    const needRsi = new Set(active.filter((a) => a.kind.startsWith("rsi")).map((a) => a.symbol));
+    const rsiOf = new Map<string, number | undefined>();
+    for (const sym of needRsi) {
+      const h = this.sources.news.history ? await this.sources.news.history(sym, "6mo").catch(() => undefined) : undefined;
+      rsiOf.set(sym, h ? technicals(h.points).rsi : undefined);
+    }
+    const fired: { alert: PriceAlert; message: string }[] = [];
+    for (const a of active) {
+      if (a.lastFiredAt && DateTime.fromISO(a.lastFiredAt).setZone(this.prefs.timezone).toISODate() === today) continue;
+      const q = quotes.find((x) => x.symbol === a.symbol);
+      const msg = checkAlert(a, { price: q?.price, changePct: q?.changePct, rsi: rsiOf.get(a.symbol) });
+      if (!msg) continue;
+      const updated = { ...a, lastFiredAt: this.nowIso(), firedCount: a.firedCount + 1, updatedAt: this.nowIso() };
+      await this.run({ kind: "alert.fired", risk: "local_write", summary: msg, payload: { id: a.id }, apply: () => { this.vault.upsert("alerts", updated); this.vault.appendDaily(today, this.dailyHeading(today), "Markets", `${this.now().toFormat("HH:mm")} 🔔 ${msg}${a.note ? ` (${a.note})` : ""}`); } });
+      fired.push({ alert: updated, message: msg });
+    }
+    return { fired, checked: active.length };
+  }
+
+  /** Records today's practice-portfolio value (replaces an earlier snapshot for the same day). */
+  async snapshotEquity(): Promise<EquitySnapshot | undefined> {
+    if (!this.vault.list("paper").length) return undefined;
+    const pf = await this.portfolio();
+    const day = this.today();
+    const at = this.nowIso();
+    const prev = this.vault.list("equity").find((x) => x.day === day);
+    const snap: EquitySnapshot = { id: prev?.id ?? newId("eq"), createdAt: prev?.createdAt ?? at, updatedAt: at, source: "app", day, total: pf.total, cash: pf.cash, invested: pf.invested, returnPct: pf.returnPct };
+    await this.run({ kind: "equity.snapshot", risk: "local_write", summary: `practice portfolio $${pf.total} on ${day}`, payload: snap, apply: () => this.vault.upsert("equity", snap) });
+    return snap;
+  }
+
+  equityHistory(): EquitySnapshot[] {
+    return [...this.vault.list("equity")].sort((a, b) => a.day.localeCompare(b.day)).slice(-365);
+  }
+
+  /** End-of-day recap written to today's page (Markets section). */
+  async saveMarketRecap(): Promise<{ lines: string[]; result: ActionResult }> {
+    const syms = this.tickers();
+    const quotes = await this.sources.news.quotes(syms).catch(() => []);
+    const pf = this.vault.list("paper").length ? await this.portfolio() : undefined;
+    const today = this.today();
+    const firedToday = this.vault.list("alerts").filter((a) => a.lastFiredAt && DateTime.fromISO(a.lastFiredAt).setZone(this.prefs.timezone).toISODate() === today).map((a) => describeAlert(a));
+    const lines = marketRecap(quotes.map((q) => ({ symbol: q.symbol, price: q.price, changePct: q.changePct })), pf, firedToday);
+    const result = await this.run({ kind: "market.recap", risk: "local_write", summary: `market recap for ${today}`, payload: { lines }, apply: () => { for (const l of lines) this.vault.appendDaily(today, this.dailyHeading(today), "Markets", `📊 ${l}`); } });
+    return { lines, result };
+  }
+
   /** Watchlist overview: quotes, sparkline, range return, technical read, a rebased comparison, and the practice portfolio. */
   async markets(range: HistRange = "3mo") {
     const syms = this.tickers();
@@ -1050,6 +1138,7 @@ export class Assistant {
         const lastClose = pts[pts.length - 1]?.close;
         const note = this.vault.list("stocks").find((x) => x.symbol === sym);
         return {
+          traj: trajectory(pts, 40),
           symbol: sym, name: q?.name, price: q?.price ?? lastClose, changePct: q?.changePct, volume: q?.volume,
           rangePct: first && lastClose ? Math.round(((lastClose - first) / first) * 1000) / 10 : undefined,
           spark: thin(pts.map((p) => p.close), 48), rsi: t.rsi, score: t.score,
@@ -1069,6 +1158,9 @@ export class Assistant {
       best: sorted[0]?.symbol, worst: sorted[sorted.length - 1]?.symbol,
       avgChangePct: withPct.length ? Math.round((withPct.reduce((a, r) => a + (r.changePct ?? 0), 0) / withPct.length) * 100) / 100 : undefined,
       portfolio: await this.portfolio(),
+      session: marketSession(this.now()),
+      alerts: this.alerts().map((x) => ({ ...x, text: describeAlert(x) })),
+      equity: this.equityHistory(),
     };
   }
 
