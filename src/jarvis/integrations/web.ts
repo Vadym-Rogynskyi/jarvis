@@ -1,5 +1,5 @@
 import type { Vault } from "../memory/vault";
-import type { MarketQuote, NewsItem, Preferences, PriceHistory, Weather } from "../memory/schemas";
+import type { HistRange, MarketQuote, NewsItem, Preferences, PriceHistory, Weather } from "../memory/schemas";
 import type { NewsSource, SourceStatus, TechSource, WeatherSource } from "./types";
 
 /**
@@ -189,7 +189,7 @@ export class GoogleNewsRss implements NewsSource {
   async quotes(symbols: string[]): Promise<MarketQuote[]> {
     return yahooQuotes(this.vault, symbols, this.env);
   }
-  async history(symbol: string, range: "1mo" | "3mo" | "6mo" | "1y"): Promise<PriceHistory | undefined> {
+  async history(symbol: string, range: HistRange): Promise<PriceHistory | undefined> {
     return yahooHistory(this.vault, symbol, range, this.env);
   }
 }
@@ -214,22 +214,37 @@ export function parseYahooChart(json: Record<string, unknown>): MarketQuote | un
 }
 
 /** Daily closes from the same chart endpoint (range=1mo|3mo|6mo|1y). */
+type Series = (number | null)[];
+/** Interval Yahoo is asked for: daily bars up to 1y, weekly beyond. */
+export const histInterval = (range: string) => (range === "2y" || range === "5y" ? "1wk" : "1d");
+
 export function parseYahooHistory(json: Record<string, unknown>, range: string): PriceHistory | undefined {
-  const r = (json as { chart?: { result?: { meta?: { symbol?: string; exchangeTimezoneName?: string }; timestamp?: number[]; indicators?: { quote?: { close?: (number | null)[] }[] } }[] } }).chart?.result?.[0];
+  const r = (json as { chart?: { result?: { meta?: { symbol?: string }; timestamp?: number[]; indicators?: { quote?: { open?: Series; high?: Series; low?: Series; close?: Series; volume?: Series }[] } }[] } }).chart?.result?.[0];
   const ts = r?.timestamp ?? [];
-  const closes = r?.indicators?.quote?.[0]?.close ?? [];
+  const q = r?.indicators?.quote?.[0] ?? {};
   if (!r?.meta?.symbol || !ts.length) return undefined;
-  const points = ts.map((t, i) => ({ day: new Date(t * 1000).toISOString().slice(0, 10), close: closes[i] })).filter((p): p is { day: string; close: number } => typeof p.close === "number").map((p) => ({ day: p.day, close: Math.round(p.close * 100) / 100 }));
-  return { symbol: r.meta.symbol, range, points, asOf: new Date().toISOString() };
+  const r2 = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 100) / 100 : undefined);
+  const points: PriceHistory["points"] = [];
+  ts.forEach((t, i) => {
+    const close = r2(q.close?.[i]);
+    if (close === undefined) return;
+    const open = r2(q.open?.[i]), high = r2(q.high?.[i]), low = r2(q.low?.[i]);
+    const vol = q.volume?.[i];
+    const day = new Date(t * 1000).toISOString().slice(0, 10);
+    // Yahoo repeats the live bar with the same day; keep the last one.
+    if (points.length && points[points.length - 1].day === day) points.pop();
+    points.push({ day, close, ...(open !== undefined && { open }), ...(high !== undefined && { high: Math.max(high, close, open ?? close) }), ...(low !== undefined && { low: Math.min(low, close, open ?? close) }), ...(typeof vol === "number" && { volume: vol }) });
+  });
+  return { symbol: r.meta.symbol, range, interval: histInterval(range), points, asOf: new Date().toISOString() };
 }
 
-export async function yahooHistory(vault: Vault, symbol: string, range: "1mo" | "3mo" | "6mo" | "1y", env: NodeJS.ProcessEnv): Promise<PriceHistory | undefined> {
+export async function yahooHistory(vault: Vault, symbol: string, range: HistRange, env: NodeJS.ProcessEnv): Promise<PriceHistory | undefined> {
   const sym = symbol.toUpperCase();
-  const key = `hist-${range}-${sym.replace(/[^A-Z0-9]/g, "_")}`;
+  const key = `hist3-${range}-${sym.replace(/[^A-Z0-9]/g, "_")}`;
   let h = vault.readCache<PriceHistory>(key, 6 * 3600 * 1000);
   if (!h && env.JARVIS_OFFLINE !== "1") {
     try {
-      h = parseYahooHistory(JSON.parse(await getText(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=1d`)), range);
+      h = parseYahooHistory(JSON.parse(await getText(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${histInterval(range)}`)), range);
       if (h) vault.writeCache(key, h);
     } catch {
       /* last known below */

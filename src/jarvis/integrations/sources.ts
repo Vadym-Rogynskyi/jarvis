@@ -4,7 +4,7 @@ import { parseEnv } from "node:util";
 import { DateTime } from "luxon";
 import type { Vault } from "../memory/vault";
 import type { CalendarSource, MailSource, NewsSource, SourceStatus, Sources } from "./types";
-import type { Bill, CalendarEvent, MailItem, MarketQuote, NewsItem, Preferences, Weather } from "../memory/schemas";
+import type { Bill, CalendarEvent, HistRange, MailItem, MarketQuote, NewsItem, Preferences, Weather } from "../memory/schemas";
 import { GoogleNewsRss, OpenMeteoWeather, TechNews } from "./web";
 import { GmailInbox, GoogleCalendar, GoogleClient, MergedCalendar, googleConfig, loadTokens } from "./google";
 import { IcsCalendar } from "./ics";
@@ -141,7 +141,7 @@ export function fixtureSources(now: DateTime): Sources {
     { title: "Sample headline: AI chip demand lifts semiconductor stocks", outlet: "Sample Wire", topic: "ai" },
     { title: "Sample headline: College tennis rankings update", outlet: "Sample Sports", topic: "tennis" },
   ];
-  const quotes: Record<string, [number, number]> = { SPY: [612.4, 0.42], AAPL: [231.1, -0.85], WMT: [98.3, 1.12], NVDA: [181.5, 2.3] };
+  const quotes: Record<string, [number, number]> = { SPY: [612.4, 0.42], AAPL: [231.1, -0.85], WMT: [98.3, 1.12], NVDA: [181.5, 2.3], MSFT: [478.2, 0.64], TSLA: [342.8, -2.41], AMZN: [226.9, 1.05], GOOGL: [196.4, -0.37], META: [702.5, 0.88], QQQ: [528.1, 0.71] };
   const asOf = now.toISO() as string;
   const weather: Weather = {
     place: "Hickory, North Carolina (sample)",
@@ -159,13 +159,32 @@ export function fixtureSources(now: DateTime): Sources {
     }),
   };
   /** Deterministic sample price path ending at today's sample price. */
-  const fakeHistory = (sym: string, n: number) => {
+  /** Deterministic sample OHLC bars (weekdays only; weekly bars for 2y/5y) ending at the fixture quote. */
+  const fakeHistory = (sym: string, range: HistRange) => {
+    const weekly = range === "2y" || range === "5y";
+    const n = { "1mo": 22, "3mo": 64, "6mo": 126, ytd: Math.max(5, Math.round(day.ordinal * 0.69)), "1y": 252, "2y": 104, "5y": 260 }[range];
     const end = quotes[sym]?.[0] ?? 100;
-    let seed = [...sym].reduce((a, c) => a + c.charCodeAt(0), 0);
+    let seed = [...sym].reduce((a, c) => a + c.charCodeAt(0), 0) + n;
     const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280) - 0.5;
-    const pts: number[] = [end];
-    for (let i = 1; i < n; i++) pts.unshift(Math.round(pts[0] * (1 - rnd() * 0.035) * 100) / 100);
-    return pts.map((close, i) => ({ day: day.minus({ days: n - 1 - i }).toISODate() as string, close }));
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    const step = weekly ? 0.07 : 0.032;
+    const days: string[] = [];
+    let d = day;
+    while (days.length < n) {
+      if (weekly) { days.unshift(d.startOf("week").toISODate() as string); d = d.minus({ weeks: 1 }); }
+      else { if (d.weekday <= 5) days.unshift(d.toISODate() as string); d = d.minus({ days: 1 }); }
+    }
+    const closes: number[] = [end];
+    for (let i = 1; i < n; i++) closes.unshift(r2(closes[0] * (1 - (rnd() + 0.02) * step)));
+    const baseVol = 2e6 + (seed % 7) * 1.5e6;
+    return days.map((dd, i) => {
+      const close = closes[i];
+      const open = r2(i ? closes[i - 1] * (1 + rnd() * step * 0.4) : close * (1 + rnd() * step * 0.4));
+      const high = r2(Math.max(open, close) * (1 + Math.abs(rnd()) * step * 0.6));
+      const low = r2(Math.min(open, close) * (1 - Math.abs(rnd()) * step * 0.6));
+      const volume = Math.round(baseVol * (weekly ? 5 : 1) * (1 + Math.abs(close - open) / close * 20 + rnd() * 0.6));
+      return { day: dd, open, high, low, close, volume };
+    });
   };
   return {
     weather: { status: () => fx("Weather", "weather"), forecast: async () => weather },
@@ -193,7 +212,7 @@ export function fixtureSources(now: DateTime): Sources {
             const prevClose = Math.round((price / (1 + changePct / 100)) * 100) / 100;
             return { symbol: s.toUpperCase(), price, changePct, asOf, name: `${s.toUpperCase()} (sample)`, currency: "USD", prevClose, dayHigh: Math.round(price * 1.008 * 100) / 100, dayLow: Math.round(price * 0.991 * 100) / 100, high52: Math.round(price * 1.21 * 100) / 100, low52: Math.round(price * 0.74 * 100) / 100, volume: 41_200_000, exchange: "Sample" };
           }),
-      history: async (symbol: string, range: "1mo" | "3mo" | "6mo" | "1y") => ({ symbol: symbol.toUpperCase(), range, points: fakeHistory(symbol.toUpperCase(), { "1mo": 22, "3mo": 64, "6mo": 126, "1y": 252 }[range]), asOf }),
+      history: async (symbol: string, range: HistRange) => ({ symbol: symbol.toUpperCase(), range, interval: range === "2y" || range === "5y" ? "1wk" : "1d", points: fakeHistory(symbol.toUpperCase(), range), asOf }),
     },
   };
 }

@@ -288,6 +288,18 @@ export const ReadingSchema = z.object({
 });
 export type Reading = z.infer<typeof ReadingSchema>;
 
+/** Practice portfolio trade: simulated, no real money or broker involved. */
+export const PaperTradeSchema = z.object({
+  ...base,
+  symbol: z.string().regex(/^[A-Z.^=-]{1,10}$/),
+  side: z.enum(["buy", "sell"]),
+  qty: z.number().positive(),
+  price: z.number().positive(),
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  note: z.string().optional(),
+});
+export type PaperTrade = z.infer<typeof PaperTradeSchema>;
+
 /** Career: a job / internship application. */
 export const ApplicationSchema = z.object({
   ...base,
@@ -361,7 +373,10 @@ export const MarketQuoteSchema = z.object({
   exchange: z.string().optional(),
 });
 /** Daily closes for a symbol (1 month by default). */
-export const PriceHistorySchema = z.object({ symbol: z.string(), range: z.string(), points: z.array(z.object({ day: z.string(), close: z.number() })), asOf: ts });
+export const HIST_RANGES = ["1mo", "3mo", "6mo", "ytd", "1y", "2y", "5y"] as const;
+export type HistRange = (typeof HIST_RANGES)[number];
+/** Daily bars up to 1y, weekly bars for 2y/5y. open/high/low/volume are optional (older caches have close only). */
+export const PriceHistorySchema = z.object({ symbol: z.string(), range: z.string(), interval: z.string().optional(), points: z.array(z.object({ day: z.string(), open: z.number().optional(), high: z.number().optional(), low: z.number().optional(), close: z.number(), volume: z.number().optional() })), asOf: ts });
 export type PriceHistory = z.infer<typeof PriceHistorySchema>;
 export type MarketQuote = z.infer<typeof MarketQuoteSchema>;
 

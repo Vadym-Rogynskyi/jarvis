@@ -27,17 +27,17 @@ const ALL = [
   "search_notes", "habits_status", "check_habit", "productivity_score", "weekly_review", "money_summary", "log_expense", "set_budget",
   "get_news", "add_countdown", "log_focus", "remember", "suggestions", "school_deadlines", "coaching_status", "log_coaching",
   "stock_notes", "save_stock_note", "applications", "track_application", "update_application",
-  "goals_status", "set_goal", "update_goal", "journal_entry", "log_training", "training_status", "read_later", "week_view", "insights", "search_everything", "move_task", "task_details", "update_task", "stock_detail", "money_depth", "recent_activity",
+  "goals_status", "set_goal", "update_goal", "journal_entry", "log_training", "training_status", "read_later", "week_view", "insights", "search_everything", "move_task", "task_details", "update_task", "stock_detail", "money_depth", "recent_activity", "markets_overview", "practice_portfolio",
 ];
 
 export const AGENTS: AgentDef[] = [
   { id: "chief", name: "Chief of Staff", emoji: "🧭", tagline: "Runs your whole day", brief: "You coordinate everything: tasks, calendar, inbox, habits, money and news. Give a crisp answer and the single best next action.", tools: ALL, webSearch: true, starters: ["What should I focus on right now?", "Give me my day in 5 lines", "What did I promise people?"] },
   { id: "planner", name: "Planner", emoji: "🗓️", tagline: "Time-blocks your day", brief: "You turn tasks into a realistic schedule around calendar events. Protect focus time, put hard work early, keep buffers. Offer to add blocks to the calendar.", tools: ["get_overview", "list_tasks", "list_events", "plan_day", "apply_plan", "add_item", "snooze_task", "complete_task", "productivity_score", "week_view", "move_task", "goals_status", "task_details", "update_task"], starters: ["Plan my day", "What can I fit in this afternoon?", "Move my overdue tasks to tomorrow"] },
   { id: "inbox", name: "Inbox", emoji: "✉️", tagline: "Email triage & replies", brief: "You triage Gmail (read-only). Say what needs a reply first and why, draft short replies in Vadym's voice as text he can copy, and turn emails into tasks or promises. You cannot send email.", tools: ["get_inbox", "add_item", "list_tasks", "get_overview"], starters: ["What emails need a reply?", "Draft a reply to the most important email", "Any bills coming up?"] },
-  { id: "research", name: "Researcher", emoji: "🔎", tagline: "Research & Investment Club", brief: "You research questions on the web and in Vadym's notes, and support his Investment Club research role (stock notes with thesis and target). Cite sources with links, separate facts from opinion, never give personal buy/sell advice, and offer to save key findings as a note or stock note.", tools: ["search_notes", "add_item", "get_news", "stock_notes", "save_stock_note", "remember", "read_later", "search_everything", "stock_detail"], webSearch: true, starters: ["What happened in AI this week?", "Summarize today's tech news", "Research internship deadlines for analytics roles"] },
+  { id: "research", name: "Researcher", emoji: "🔎", tagline: "Research & Investment Club", brief: "You research questions on the web and in Vadym's notes, and support his Investment Club research role (stock notes with thesis and target). Cite sources with links, separate facts from opinion, never give personal buy/sell advice, and offer to save key findings as a note or stock note.", tools: ["search_notes", "add_item", "get_news", "stock_notes", "save_stock_note", "remember", "read_later", "search_everything", "stock_detail", "markets_overview", "practice_portfolio"], webSearch: true, starters: ["How are my watchlist stocks doing?", "What happened in AI this week?", "Summarize today's tech news", "Research internship deadlines for analytics roles"] },
   { id: "coach", name: "Coach", emoji: "🏆", tagline: "Habits, focus & tennis coaching", brief: "You are an honest, upbeat performance coach (Vadym is a former All-American tennis player and a volunteer assistant tennis coach). Use habits, focus, the productivity score and his coaching log (players, sessions). Name one concrete improvement; no fluff. You can plan practices and log coaching sessions.", tools: ["habits_status", "check_habit", "productivity_score", "weekly_review", "log_focus", "list_tasks", "add_item", "coaching_status", "log_coaching", "remember", "goals_status", "set_goal", "update_goal", "journal_entry", "log_training", "training_status", "insights"], starters: ["How was my week?", "Plan a 90-minute practice for my players", "Log today's practice: 90 min serve and return"] },
   { id: "career", name: "Career", emoji: "💼", tagline: "Internships, jobs & school", brief: "You help Vadym (MBA in Business Analytics & IT at Lenoir-Rhyne) land internships and jobs and stay on top of school. Use his application tracker and Canvas deadlines. Be specific: next step, deadline, what to tailor. Track new applications he mentions.", tools: ["applications", "track_application", "update_application", "school_deadlines", "list_tasks", "add_item", "remember"], webSearch: true, starters: ["What applications are due soon?", "What's due on Canvas this week?", "Track: Deloitte analytics intern, deadline Jan 15"] },
-  { id: "money", name: "Money", emoji: "💵", tagline: "Spending, budget, bills", brief: "You track spending against the monthly budget and upcoming bills. Be specific with numbers. You never move money; you only log and advise.", tools: ["money_summary", "money_depth", "log_expense", "set_budget", "get_inbox", "add_item"], starters: ["How much have I spent this month?", "Am I on track with my budget?", "Log $14 lunch"] },
+  { id: "money", name: "Money", emoji: "💵", tagline: "Spending, budget, bills", brief: "You track spending against the monthly budget and upcoming bills. Be specific with numbers. You never move money; you only log and advise.", tools: ["money_summary", "money_depth", "log_expense", "set_budget", "get_inbox", "add_item", "practice_portfolio"], starters: ["How much have I spent this month?", "Am I on track with my budget?", "Log $14 lunch"] },
 ];
 
 export const agentById = (id?: string) => AGENTS.find((a) => a.id === id) ?? AGENTS[0];
@@ -255,12 +255,27 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "stock_detail",
-    description: "Deep look at one ticker: price, day range, 52-week range and position in it, volume, 1-month/3-month return and volatility, the club's thesis, recent headlines.",
-    input_schema: { type: "object", properties: { symbol: { type: "string" }, range: { type: "string", enum: ["1mo", "3mo", "6mo", "1y"] } }, required: ["symbol"] },
+    description: "Deep look at one ticker: price, day range, 52-week range, volume, range return and volatility, technical signals (trend vs 20/50/200-bar averages, RSI, MACD, Bollinger, volume vs average, ATR, support/resistance), the club's thesis, recent headlines. Describe signals; never tell the user to buy or sell.",
+    input_schema: { type: "object", properties: { symbol: { type: "string" }, range: { type: "string", enum: ["1mo", "3mo", "6mo", "ytd", "1y", "2y", "5y"] } }, required: ["symbol"] },
     run: async (a, i) => {
-      const d = await a.stockDetail(s(i.symbol), (["1mo", "3mo", "6mo", "1y"].includes(s(i.range)) ? s(i.range) : "1mo") as "1mo");
-      return { ...d, history: undefined, points: d.history?.points.length };
+      const d = await a.stockDetail(s(i.symbol), (["1mo", "3mo", "6mo", "ytd", "1y", "2y", "5y"].includes(s(i.range)) ? s(i.range) : "6mo") as "6mo");
+      return { ...d, history: undefined, series: undefined, bars: d.history?.points.length, lastBars: d.history?.points.slice(-5) };
     },
+  },
+  {
+    name: "markets_overview",
+    description: "Every followed ticker at once: price, today's move, return over the range, trend, RSI, technical score (-4..+4), position in the 52-week range, club stance; plus market breadth and the best/worst mover. Describe; never tell the user to buy or sell.",
+    input_schema: { type: "object", properties: { range: { type: "string", enum: ["1mo", "3mo", "6mo", "ytd", "1y"] } } },
+    run: async (a, i) => {
+      const m = await a.markets((["1mo", "3mo", "6mo", "ytd", "1y"].includes(s(i.range)) ? s(i.range) : "3mo") as "3mo");
+      return { ...m, rows: m.rows.map(({ spark: _s, ...r }) => r), compare: undefined, portfolio: { total: m.portfolio.total, returnPct: m.portfolio.returnPct } };
+    },
+  },
+  {
+    name: "practice_portfolio",
+    description: "Vadym's SIMULATED practice portfolio (paper trading, $10,000 virtual start, no real money): cash, positions, average cost, P&L, allocation, recent practice trades. Use it to teach and review decisions; it is not his real account.",
+    input_schema: { type: "object", properties: {} },
+    run: async (a) => a.portfolio(),
   },
   {
     name: "money_depth",
@@ -539,7 +554,7 @@ export async function runAgent(opts: {
         let out: unknown;
         try {
           out = tool ? await tool.run(a, (b.input ?? {}) as Record<string, unknown>) : { error: `unknown tool ${String(b.name)}` };
-          if (tool && !tool.name.startsWith("get_") && !["list_tasks", "list_events", "plan_day", "search_notes", "habits_status", "productivity_score", "weekly_review", "money_summary", "suggestions", "school_deadlines", "coaching_status", "stock_notes", "applications", "goals_status", "training_status", "week_view", "insights", "search_everything", "task_details", "stock_detail", "money_depth", "recent_activity"].includes(tool.name)) {
+          if (tool && !tool.name.startsWith("get_") && !["list_tasks", "list_events", "plan_day", "search_notes", "habits_status", "productivity_score", "weekly_review", "money_summary", "suggestions", "school_deadlines", "coaching_status", "stock_notes", "applications", "goals_status", "training_status", "week_view", "insights", "search_everything", "task_details", "stock_detail", "money_depth", "recent_activity", "markets_overview", "practice_portfolio"].includes(tool.name)) {
             actions.push({ tool: tool.name, summary: JSON.stringify(b.input).slice(0, 160) });
           }
         } catch (e) {

@@ -1,3 +1,5 @@
+import { chartSeries, technicals } from "../core/indicators";
+import { portfolio, rebase, replay, thin } from "../core/portfolio";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -31,7 +33,7 @@ import {
   type ActionContext,
   type ActionResult,
 } from "../safety/actions";
-import type { Goal, JournalEntry, Training, Reading } from "../memory/schemas";
+import type { Goal, HistRange, JournalEntry, PaperTrade, Training, Reading } from "../memory/schemas";
 import { activity as buildActivity, historyFor, moneyDepth, monthGrid, taskStats, timeProgress } from "../core/details";
 import { goalProgress, insights as buildInsights, journalSummary, search as searchItems, trainingSummary, weekPlan, type SearchHit } from "../core/insights";
 import type { Application, CoachSession, Commitment, Countdown, Expense, Habit, Note, PendingAction, Player, Preferences, Project, StockNote, Task, CalendarEvent } from "../memory/schemas";
@@ -994,6 +996,82 @@ export class Assistant {
     return { queue: all.filter((r) => r.status === "queue").sort((a, b) => b.createdAt.localeCompare(a.createdAt)), doneThisMonth: all.filter((r) => r.status === "done" && (r.doneAt ?? "").startsWith(month)).length, recentDone: all.filter((r) => r.status === "done").sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? "")).slice(0, 3) };
   }
 
+  // ------------------------------------------------------------------ markets & practice portfolio (simulated)
+
+  /** Every ticker Jarvis follows: watchlist + club notes + practice holdings. */
+  tickers(): string[] {
+    return [...new Set([...this.prefs.watchlist.tickers, ...this.vault.list("stocks").map((x) => x.symbol), ...this.vault.list("paper").map((x) => x.symbol)].map((x) => x.toUpperCase()))].slice(0, 16);
+  }
+
+  /** Simulated trade at the current quote (or a given price). No real money, no broker. */
+  async paperTrade(input: { symbol?: string; side?: string; qty?: number; price?: number; note?: string }): Promise<{ trade: PaperTrade; result: ActionResult }> {
+    const symbol = (input.symbol ?? "").trim().toUpperCase();
+    if (!/^[A-Z.^=-]{1,10}$/.test(symbol)) throw new Error("Which ticker? (e.g. AAPL)");
+    const side = input.side === "sell" ? "sell" : input.side === "buy" ? "buy" : undefined;
+    if (!side) throw new Error("Buy or sell?");
+    const qty = Number(input.qty);
+    if (!Number.isFinite(qty) || qty <= 0 || qty > 1e6) throw new Error("How many shares? (a positive number)");
+    let price = input.price !== undefined && input.price !== null && String(input.price) !== "" ? Number(input.price) : undefined;
+    if (price === undefined) price = (await this.sources.news.quotes([symbol]).catch(() => []))[0]?.price;
+    if (!price || !Number.isFinite(price) || price <= 0) throw new Error(`No price for ${symbol} right now. Enter one.`);
+    const at = this.nowIso();
+    const trade: PaperTrade = { id: newId("pt"), createdAt: at, updatedAt: at, source: "app", symbol, side, qty: Math.round(qty * 10000) / 10000, price: Math.round(price * 100) / 100, day: this.today(), note: input.note?.trim() || undefined };
+    replay([...this.vault.list("paper"), trade]); // throws on oversell / not enough practice cash
+    const result = await this.run({ kind: `paper.${side}`, risk: "local_write", summary: `practice ${side} ${trade.qty} ${symbol} @ $${trade.price}`, payload: trade, apply: () => this.vault.upsert("paper", trade) });
+    return { trade, result };
+  }
+
+  async paperRemove(id: string): Promise<ActionResult> {
+    const all = this.vault.list("paper");
+    const t = all.find((x) => x.id === id);
+    if (!t) throw new Error("No such practice trade.");
+    replay(all.filter((x) => x.id !== id)); // removing a buy that later sells depend on is refused
+    return this.run({ kind: "paper.remove", risk: "local_write", summary: `remove practice ${t.side} ${t.symbol}`, payload: { id }, apply: () => this.vault.save("paper", this.vault.list("paper").filter((x) => x.id !== id)) });
+  }
+
+  async portfolio() {
+    const trades = this.vault.list("paper");
+    const quotes = await this.sources.news.quotes([...new Set(trades.map((t) => t.symbol))]).catch(() => []);
+    return { ...portfolio(trades, quotes), trades: [...trades].reverse().sort((a, b) => b.day.localeCompare(a.day)).slice(0, 40) };
+  }
+
+  /** Watchlist overview: quotes, sparkline, range return, technical read, a rebased comparison, and the practice portfolio. */
+  async markets(range: HistRange = "3mo") {
+    const syms = this.tickers();
+    const quotes = await this.sources.news.quotes(syms).catch(() => []);
+    const hist = this.sources.news.history;
+    const rows = await Promise.all(
+      syms.map(async (sym) => {
+        const hh = hist ? await hist.call(this.sources.news, sym, range).catch(() => undefined) : undefined;
+        const pts = hh?.points ?? [];
+        const q = quotes.find((x) => x.symbol === sym);
+        const t = technicals(pts);
+        const first = pts[0]?.close;
+        const lastClose = pts[pts.length - 1]?.close;
+        const note = this.vault.list("stocks").find((x) => x.symbol === sym);
+        return {
+          symbol: sym, name: q?.name, price: q?.price ?? lastClose, changePct: q?.changePct, volume: q?.volume,
+          rangePct: first && lastClose ? Math.round(((lastClose - first) / first) * 1000) / 10 : undefined,
+          spark: thin(pts.map((p) => p.close), 48), rsi: t.rsi, score: t.score,
+          trend: t.signals.find((x) => x.label === "Trend")?.value, pos52: q?.high52 && q.low52 && q.price && q.high52 > q.low52 ? Math.round(((q.price - q.low52) / (q.high52 - q.low52)) * 100) : undefined,
+          stance: note?.stance, target: note?.target, points: pts,
+        };
+      }),
+    );
+    const compare = rebase(rows.map((r) => ({ symbol: r.symbol, points: thin(r.points, 90) })));
+    const withPct = rows.filter((r) => r.changePct !== undefined);
+    const breadth = { up: withPct.filter((r) => (r.changePct ?? 0) > 0).length, down: withPct.filter((r) => (r.changePct ?? 0) < 0).length, flat: withPct.filter((r) => r.changePct === 0).length };
+    const sorted = [...withPct].sort((a, b) => (b.changePct ?? 0) - (a.changePct ?? 0));
+    return {
+      range, asOf: this.nowIso(),
+      rows: rows.map(({ points: _p, ...r }) => r),
+      compare, breadth,
+      best: sorted[0]?.symbol, worst: sorted[sorted.length - 1]?.symbol,
+      avgChangePct: withPct.length ? Math.round((withPct.reduce((a, r) => a + (r.changePct ?? 0), 0) / withPct.length) * 100) / 100 : undefined,
+      portfolio: await this.portfolio(),
+    };
+  }
+
   // ------------------------------------------------------------------ week planner, insights, search
 
   async moveTask(ref: string, day: string): Promise<ActionResult> {
@@ -1107,7 +1185,7 @@ export class Assistant {
     return { month, cells: monthGrid({ month, zone, events: [...events, ...school.map((e) => ({ ...e, source: "canvas" }))], tasks: this.vault.list("tasks"), extra }) };
   }
 
-  async stockDetail(symbol: string, range: "1mo" | "3mo" | "6mo" | "1y" = "1mo") {
+  async stockDetail(symbol: string, range: HistRange = "6mo") {
     const sym = symbol.toUpperCase();
     const [quote] = await this.sources.news.quotes([sym]).catch(() => []);
     const history = this.sources.news.history ? await this.sources.news.history(sym, range).catch(() => undefined) : undefined;
@@ -1128,6 +1206,8 @@ export class Assistant {
         pos52: quote?.high52 && quote.low52 && quote.high52 > quote.low52 ? Math.round(((quote.price - quote.low52) / (quote.high52 - quote.low52)) * 100) : undefined,
       },
       news: news.slice(0, 5),
+      technicals: technicals(pts),
+      series: chartSeries(pts),
     };
   }
 

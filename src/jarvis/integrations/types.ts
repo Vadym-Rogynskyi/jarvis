@@ -1,4 +1,4 @@
-import type { Bill, CalendarEvent, MailItem, MarketQuote, PriceHistory, NewsItem, Weather } from "../memory/schemas";
+import type { Bill, CalendarEvent, HistRange, MailItem, MarketQuote, PriceHistory, NewsItem, Weather } from "../memory/schemas";
 
 /**
  * Integration contracts. Every connector implements one of these read
@@ -36,7 +36,7 @@ export interface NewsSource {
   headlines(topics: string[]): Promise<NewsItem[]>;
   quotes(symbols: string[]): Promise<MarketQuote[]>;
   /** Daily closes for one symbol. Optional: sources without history return undefined. */
-  history?(symbol: string, range: "1mo" | "3mo" | "6mo" | "1y"): Promise<PriceHistory | undefined>;
+  history?(symbol: string, range: HistRange): Promise<PriceHistory | undefined>;
 }
 
 export interface WeatherSource {
