@@ -90,7 +90,7 @@ describe("life modules", () => {
     expect((await post("stocks", { symbol: "wmt", thesis: "Grocery share gains", stance: "bull", target: 120 })).json.ok).toBe(true);
     expect((await post("applications", { company: "Deloitte", role: "Analytics intern", deadline: "dec 15" })).json.ok).toBe(true);
     const d = await get("dashboard");
-    expect(d.apiVersion).toBe(9);
+    expect(d.apiVersion).toBe(10);
     expect(d.coaching.players[0]).toMatchObject({ name: "Mehetia", sessions: 1 });
     expect(d.coaching.weekMinutes).toBe(90);
     expect(d.stocks[0]).toMatchObject({ symbol: "WMT", stance: "bull", target: 120 });
@@ -205,7 +205,7 @@ describe("v7: goals, journal, training, reading, week, insights, search", () => 
     await start();
     expect((await post("goals", { title: "Land a summer internship", target: "apr 1", milestones: ["Resume", "10 applications"], area: "career" })).json.ok).toBe(true);
     let d = await get("dashboard");
-    expect(d.apiVersion).toBe(9);
+    expect(d.apiVersion).toBe(10);
     const g = d.goals[0];
     expect(g.progress).toMatchObject({ pct: 0, how: "milestones" });
     await post(`goals/${g.id}/update`, { toggle: g.milestones[0].id });
@@ -248,7 +248,7 @@ describe("v8: details everywhere", () => {
     expect(d.item).toMatchObject({ notes: "Use the NPV table", estimateMin: 90 });
     expect(d.history.length).toBeGreaterThanOrEqual(3);
     const dash = await get("dashboard");
-    expect(dash.apiVersion).toBe(9);
+    expect(dash.apiVersion).toBe(10);
     expect(dash.taskStats.subtasksOpen).toBe(1);
     expect(dash.time.year).toBeGreaterThan(90);
     expect((await get("activity?group=Tasks")).items[0].kind).toBe("task.update");
@@ -304,5 +304,63 @@ describe("v9: trading charts", () => {
     expect((await get("portfolio")).positions).toHaveLength(0);
     const audit = fs.readFileSync(path.join(dir, "audit.jsonl"), "utf8");
     expect(audit).toMatch(/paper\.buy/);
+  });
+});
+
+describe("v10: market automation", () => {
+  const startFx = async (now: string) => {
+    const env = { JARVIS_OFFLINE: "1", JARVIS_BACKUP_DIR: backups } as unknown as NodeJS.ProcessEnv;
+    server = createJarvisServer({ vaultRoot: dir, now, env, notifier: notifier as never, fixtures: true, phoneBind: "127.0.0.1" });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  };
+
+  it("checks alerts during market hours once a day, and validates input", async () => {
+    await startFx("2026-12-10T10:15");
+    expect((await post("alerts", { symbol: "AAPL", kind: "above", value: 1, note: "test" })).status).toBe(200);
+    await post("alerts", { symbol: "NVDA", kind: "below", value: 1 });
+    expect((await post("alerts", { symbol: "AAPL", kind: "sideways", value: 1 })).status).toBeGreaterThanOrEqual(400);
+    expect((await post("alerts", { symbol: "AAPL", kind: "rsi_above", value: 120 })).status).toBeGreaterThanOrEqual(400);
+    const fired = await server.jarvis.tick();
+    expect(fired.filter((k) => k.startsWith("alert:"))).toHaveLength(1);
+    expect(notifier.toast).toHaveBeenCalledWith("🔔 Jarvis price alert", expect.stringMatching(/AAPL is at \$[\d.]+, above your \$1\.00 line/));
+    const alerts = await get("alerts");
+    expect(alerts.find((x: { symbol: string }) => x.symbol === "AAPL").firedCount).toBe(1);
+    // same day: no repeat
+    expect((await server.jarvis.tick()).filter((k) => k.startsWith("alert:"))).toHaveLength(0);
+    // pause → toggle works
+    const id = alerts.find((x: { symbol: string }) => x.symbol === "NVDA").id;
+    await post(`alerts/${id}/toggle`);
+    expect((await get("alerts")).find((x: { id: string }) => x.id === id).active).toBe(false);
+    await post(`alerts/${id}/remove`);
+    expect(await get("alerts")).toHaveLength(1);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-10.md"), "utf8");
+    expect(page).toMatch(/## Markets[\s\S]*🔔 AAPL is at/);
+  });
+
+  it("saves the close recap and a portfolio snapshot once, after 4:05 pm ET", async () => {
+    await startFx("2026-12-10T16:20");
+    await post("watch", { tickers: ["AAPL", "NVDA"] });
+    await post("paper", { symbol: "AAPL", side: "buy", qty: 3 });
+    const fired = await server.jarvis.tick();
+    expect(fired).toContain("close:2026-12-10");
+    expect(notifier.toast).toHaveBeenCalledWith("📊 Market close", expect.stringMatching(/^Watchlist (up|down)/));
+    expect((await get("equity"))).toHaveLength(1);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-10.md"), "utf8");
+    expect(page).toMatch(/📊 Watchlist/);
+    expect(page).toMatch(/📊 Practice portfolio/);
+    expect((await server.jarvis.tick())).not.toContain("close:2026-12-10");
+    const m = await get("markets?range=3mo");
+    expect(m.session.state).toBe("after");
+    expect(m.rows[0].traj.length).toBeGreaterThan(10);
+    expect(m.equity).toHaveLength(1);
+  });
+
+  it("does nothing market-related on weekends", async () => {
+    await startFx("2026-12-12T16:20");
+    await post("watch", { tickers: ["AAPL"] });
+    await post("alerts", { symbol: "AAPL", kind: "above", value: 1 });
+    const fired = await server.jarvis.tick();
+    expect(fired.some((k) => k.startsWith("alert:") || k.startsWith("close:"))).toBe(false);
   });
 });

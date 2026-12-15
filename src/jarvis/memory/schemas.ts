@@ -300,6 +300,23 @@ export const PaperTradeSchema = z.object({
 });
 export type PaperTrade = z.infer<typeof PaperTradeSchema>;
 
+/** Price / move / RSI alert, checked by the scheduler while markets are open. Reminds only; never trades. */
+export const PriceAlertSchema = z.object({
+  ...base,
+  symbol: z.string().regex(/^[A-Z.^=-]{1,10}$/),
+  kind: z.enum(["above", "below", "move", "rsi_above", "rsi_below"]),
+  value: z.number().positive(),
+  note: z.string().optional(),
+  active: z.boolean().default(true),
+  lastFiredAt: z.string().optional(),
+  firedCount: z.number().int().nonnegative().default(0),
+});
+export type PriceAlert = z.infer<typeof PriceAlertSchema>;
+
+/** End-of-day value of the practice portfolio (one per trading day). */
+export const EquitySnapshotSchema = z.object({ ...base, day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), total: z.number(), cash: z.number(), invested: z.number(), returnPct: z.number() });
+export type EquitySnapshot = z.infer<typeof EquitySnapshotSchema>;
+
 /** Career: a job / internship application. */
 export const ApplicationSchema = z.object({
   ...base,

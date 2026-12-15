@@ -25,7 +25,7 @@ import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveT
  * server never approves), so other websites can't change your data.
  */
 /** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
-export const API_VERSION = 9;
+export const API_VERSION = 10;
 
 export interface ServerOptions {
   vaultRoot: string;
@@ -454,6 +454,21 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
       return reply(result, `Practice ${trade.side} · ${trade.qty} ${trade.symbol} @ $${trade.price}`);
     }
     if (method === "POST" && parts[0] === "paper" && parts[1] && parts[2] === "remove") return reply(await a.paperRemove(parts[1]), "Practice trade removed");
+    // ----- v10 alerts, equity history, recap
+    if (route === "GET /alerts") return a.alerts();
+    if (route === "POST /alerts") {
+      const { alert, result } = await a.addAlert({ symbol: str("symbol"), kind: str("kind"), value: Number(body.value), note: str("note") || undefined });
+      return reply(result, `Alert set · ${alert.symbol}`);
+    }
+    if (method === "POST" && parts[0] === "alerts" && parts[1] && parts[2] === "toggle") return reply(await a.toggleAlert(parts[1]), "Alert updated");
+    if (method === "POST" && parts[0] === "alerts" && parts[1] && parts[2] === "remove") return reply(await a.removeAlert(parts[1]), "Alert removed");
+    if (route === "POST /alerts/check") return a.checkAlerts();
+    if (route === "GET /equity") return a.equityHistory();
+    if (route === "POST /markets/recap") {
+      const { lines, result } = await a.saveMarketRecap();
+      await a.snapshotEquity();
+      return { ...(await reply(result, "Recap saved to today's page")), lines };
+    }
     if (method === "POST" && parts[0] === "tasks" && parts[1] && parts[2] === "move") return reply(await a.moveTask(parts[1], str("day")), `Moved to ${str("day")}`);
 
     // ----- school

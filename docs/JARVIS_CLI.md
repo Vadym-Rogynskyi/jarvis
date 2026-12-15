@@ -89,6 +89,14 @@ Values are saved to `<vault>\.env` and take effect immediately; keys are never s
 
 Jarvis asks only for `calendar.events` and `gmail.readonly`: it can read your calendar and mail, never send, delete or change mail, and every calendar change waits for your approval. Tokens stay in `<vault>\.secrets\google.json` on your PC. Disconnect any time in the app, with `jarvis disconnect google`, or at https://myaccount.google.com/permissions.
 
+## v10: 3D/4D views and market autopilot
+
+- **Market galaxy · 4D** (Markets tab): every ticker is a planet in a 3D box. x = return over the range, y = RSI, z = volatility, and the 4th dimension is time: ▶ Play replays the whole range with trails. Drag to rotate, ＋/－ to zoom, hover for details, click a planet to open its chart. Pure maths in `core/markets.ts#trajectory`.
+- **Your day in 3D** (Today): a 24-hour dial with events as walls (height = length), timed tasks as beacons, to-dos orbiting a core that fills as you finish them, daylight from sunrise to sunset, and a live "now" hand.
+- **Autopilot** (runs from `jarvis app`): price / daily-move / RSI alerts checked every 5 minutes while the US market is open (Windows notification + a line in today's page, at most once a day per alert); after the 4:00 pm ET close, a recap is saved to today's page and the practice portfolio's value is recorded, so a value-over-time chart grows by itself. Market status pill shows open / pre-market / after hours and the countdown.
+- Alerts can also be set by the Researcher ("alert me if NVDA drops below 170"). Alerts never trade.
+- Tiny dependency-free 3D engine in `ui.html` (`scene3d`): canvas projection, drag/zoom, pauses off-screen, respects reduced motion.
+
 ## v9: Markets tab, trading charts, practice portfolio
 
 - **Markets tab** (key 5): heat map of every followed ticker (watchlist + club notes + practice holdings) coloured by today's move with sparklines; market breadth, best/worst mover; a performance comparison rebased to 0% (toggle tickers); a watchlist table with trend, RSI, 52-week position and a signal score.
