@@ -1,4 +1,5 @@
 import { HIST_RANGES, type HistRange } from "../memory/schemas";
+import { ROUTINE_TEMPLATES } from "../core/routines";
 import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
@@ -25,7 +26,7 @@ import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveT
  * server never approves), so other websites can't change your data.
  */
 /** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
-export const API_VERSION = 10;
+export const API_VERSION = 11;
 
 export interface ServerOptions {
   vaultRoot: string;
@@ -83,7 +84,8 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
     });
   };
   const notifier = opts.notifier ?? systemNotifier(env);
-  const scheduler = createScheduler({ assistant: () => assistant(), notifier });
+  const askAgent = async (agent: string, message: string) => (await runAgent({ assistant: assistant(), agentId: agent, message, client: opts.modelClient, env })).reply;
+  const scheduler = createScheduler({ assistant: () => assistant(), notifier, askAgent });
 
   async function dashboard() {
     const a = assistant();
@@ -131,7 +133,7 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
       applications: vault.list("applications").sort((x, y) => (x.deadline ?? "9999").localeCompare(y.deadline ?? "9999")),
       undo: vault.lastUndoLabel(),
       goals: a.goals(),
-      moneyDepth: a.moneyDepth(),
+      moneyDepth: a.moneyDepth(), xp: a.xp(), autopilot: a.autopilotFeed(8), routinesCount: a.vault.list("routines").filter((r) => r.enabled).length,
       taskStats: a.taskStats(),
       time: a.timeProgress(),
       journal: a.journalSummary(),
@@ -464,6 +466,20 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
     if (method === "POST" && parts[0] === "alerts" && parts[1] && parts[2] === "remove") return reply(await a.removeAlert(parts[1]), "Alert removed");
     if (route === "POST /alerts/check") return a.checkAlerts();
     if (route === "GET /equity") return a.equityHistory();
+    // ----- v11 routines, XP, autopilot feed
+    if (route === "GET /routines") return { routines: a.routines(), templates: ROUTINE_TEMPLATES };
+    if (route === "POST /routines") {
+      const { routine, result } = await a.addRoutine({ name: str("name"), icon: str("icon") || undefined, trigger: body.trigger as never, action: body.action as never });
+      return reply(result, `Routine added · ${routine.name}`);
+    }
+    if (method === "POST" && parts[0] === "routines" && parts[1] && parts[2] === "toggle") return reply(await a.toggleRoutine(parts[1]), "Routine updated");
+    if (method === "POST" && parts[0] === "routines" && parts[1] && parts[2] === "remove") return reply(await a.removeRoutine(parts[1]), "Routine removed");
+    if (method === "POST" && parts[0] === "routines" && parts[1] && parts[2] === "run") {
+      const { message, result } = await a.runRoutine(parts[1], "manual", askAgent);
+      return reply(result, message);
+    }
+    if (route === "GET /xp") return a.xp();
+    if (route === "GET /autopilot") return a.autopilotFeed();
     if (route === "POST /markets/recap") {
       const { lines, result } = await a.saveMarketRecap();
       await a.snapshotEquity();

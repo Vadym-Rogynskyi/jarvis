@@ -89,6 +89,16 @@ Values are saved to `<vault>\.env` and take effect immediately; keys are never s
 
 Jarvis asks only for `calendar.events` and `gmail.readonly`: it can read your calendar and mail, never send, delete or change mail, and every calendar change waits for your approval. Tokens stay in `<vault>\.secrets\google.json` on your PC. Disconnect any time in the app, with `jarvis disconnect google`, or at https://myaccount.google.com/permissions.
 
+## v11: HUD, routines, levels
+
+- **J.A.R.V.I.S. HUD** (◉ in the header, or press **H**; Esc closes): full-screen animated arc reactor. Its rings show the day elapsed, tasks done, habits and level progress; there's a live clock with a seconds ring and a typed greeting. Panels show next up (live countdown), priorities, autopilot, weather, markets and money. 🔊 reads it aloud. Respects reduced motion.
+- **Routines** (Plan tab, or ask the Planner "every Sunday at 6 pm, save my weekly review"): "when X, do Y" automations run by `jarvis app`, each at most once a day.
+  - Triggers: every day, weekdays, weekly, after market close, rain tomorrow ≥ N%, N+ overdue tasks.
+  - Actions: add a task (kept verbatim, due today), write on today's page, Windows notification, save weekly review, save briefing, ask an agent (answer saved to today's page).
+  - Seven one-click templates. Local actions only: a routine can never email, book, buy or delete.
+- **Autopilot feed** (Today): everything Jarvis did by itself (routines, alerts, recaps, snapshots, backups).
+- **Level & streak** (Today) and **Achievements** (Insights): XP from real, applied actions (finishing tasks, habits, journal, training, focus, reviews, practice trades…), levels with titles, day streaks, a 7-day XP chart and 18 achievements with progress bars. Pure maths in `core/xp.ts`.
+
 ## v10: 3D/4D views and market autopilot
 
 - **Market galaxy · 4D** (Markets tab): every ticker is a planet in a 3D box. x = return over the range, y = RSI, z = volatility, and the 4th dimension is time: ▶ Play replays the whole range with trails. Drag to rotate, ＋/－ to zoom, hover for details, click a planet to open its chart. Pure maths in `core/markets.ts#trajectory`.

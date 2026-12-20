@@ -19,7 +19,7 @@ import {
   GoalSchema,
   JournalSchema,
   TrainingSchema,
-  ReadingSchema, PaperTradeSchema, PriceAlertSchema, EquitySnapshotSchema,
+  ReadingSchema, PaperTradeSchema, PriceAlertSchema, EquitySnapshotSchema, RoutineSchema,
   PHASE1_SECTIONS,
   PHASE2_SECTIONS,
   DEFAULT_SECTIONS,
@@ -94,6 +94,7 @@ export const FILES = {
   paper: "paper.json",
   alerts: "alerts.json",
   equity: "equity.json",
+  routines: "routines.json",
   focus: "focus.jsonl",
   cacheDir: ".cache",
   reviewsDir: "reviews",
@@ -124,6 +125,7 @@ export const COLLECTIONS = {
   paper: PaperTradeSchema,
   alerts: PriceAlertSchema,
   equity: EquitySnapshotSchema,
+  routines: RoutineSchema,
 } as const;
 export type CollectionName = keyof typeof COLLECTIONS;
 export type CollectionItem<N extends CollectionName> = z.infer<(typeof COLLECTIONS)[N]>;

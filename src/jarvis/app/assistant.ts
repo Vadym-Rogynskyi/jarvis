@@ -1,5 +1,7 @@
 import { chartSeries, technicals } from "../core/indicators";
 import { portfolio, rebase, replay, thin } from "../core/portfolio";
+import { ACTIONS, TRIGGERS, describeAction, describeTrigger, type RoutineCtx } from "../core/routines";
+import { xpSummary } from "../core/xp";
 import { ALERT_KINDS, checkAlert, describeAlert, marketRecap, marketSession, trajectory, type AlertKind } from "../core/markets";
 import fs from "node:fs";
 import os from "node:os";
@@ -34,7 +36,8 @@ import {
   type ActionContext,
   type ActionResult,
 } from "../safety/actions";
-import type { EquitySnapshot, Goal, HistRange, JournalEntry, PaperTrade, PriceAlert, Training, Reading } from "../memory/schemas";
+import type { EquitySnapshot, Routine, Goal, HistRange, JournalEntry, PaperTrade, PriceAlert, Training, Reading } from "../memory/schemas";
+import { RoutineSchema } from "../memory/schemas";
 import { activity as buildActivity, historyFor, moneyDepth, monthGrid, taskStats, timeProgress } from "../core/details";
 import { goalProgress, insights as buildInsights, journalSummary, search as searchItems, trainingSummary, weekPlan, type SearchHit } from "../core/insights";
 import type { Application, CoachSession, Commitment, Countdown, Expense, Habit, Note, PendingAction, Player, Preferences, Project, StockNote, Task, CalendarEvent } from "../memory/schemas";
@@ -1121,6 +1124,100 @@ export class Assistant {
     const lines = marketRecap(quotes.map((q) => ({ symbol: q.symbol, price: q.price, changePct: q.changePct })), pf, firedToday);
     const result = await this.run({ kind: "market.recap", risk: "local_write", summary: `market recap for ${today}`, payload: { lines }, apply: () => { for (const l of lines) this.vault.appendDaily(today, this.dailyHeading(today), "Markets", `📊 ${l}`); } });
     return { lines, result };
+  }
+
+  // ------------------------------------------------------------------ v11: routines (automation), XP, autopilot feed
+
+  routines(): (Routine & { when: string; does: string })[] {
+    return this.vault.list("routines").map((r) => ({ ...r, when: describeTrigger(r.trigger), does: describeAction(r.action) })).sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name));
+  }
+
+  async addRoutine(input: { name?: string; icon?: string; trigger?: Partial<Routine["trigger"]>; action?: Partial<Routine["action"]> }): Promise<{ routine: Routine; result: ActionResult }> {
+    const name = (input.name ?? "").trim();
+    if (!name) throw new Error("Give the routine a name.");
+    const tt = input.trigger?.type;
+    if (!tt || !(TRIGGERS as readonly string[]).includes(tt)) throw new Error("Pick when it should run.");
+    const at = input.action?.type;
+    if (!at || !(ACTIONS as readonly string[]).includes(at)) throw new Error("Pick what it should do.");
+    if (["task", "note", "notify", "agent"].includes(at) && !input.action?.text?.trim()) throw new Error("Say what to add, write, notify or ask.");
+    if (input.trigger?.time && !/^\d{1,2}:\d{2}$/.test(input.trigger.time)) throw new Error("Time looks like 18:30.");
+    const now = this.nowIso();
+    const routine = RoutineSchema.parse({ id: newId("rt"), createdAt: now, updatedAt: now, source: "app", name, icon: input.icon, enabled: true, trigger: { ...input.trigger, type: tt }, action: { ...input.action, type: at, text: input.action?.text?.trim() || undefined }, runCount: 0 });
+    const result = await this.run({ kind: "routine.create", risk: "local_write", summary: `routine "${name}": ${describeTrigger(routine.trigger)} → ${describeAction(routine.action)}`, payload: routine, apply: () => this.vault.upsert("routines", routine) });
+    return { routine, result };
+  }
+
+  async toggleRoutine(id: string): Promise<ActionResult> {
+    const r = this.vault.list("routines").find((x) => x.id === id);
+    if (!r) throw new Error("No such routine.");
+    const next = { ...r, enabled: !r.enabled, updatedAt: this.nowIso() };
+    return this.run({ kind: "routine.toggle", risk: "local_write", summary: `${next.enabled ? "resume" : "pause"} routine "${r.name}"`, payload: { id }, apply: () => this.vault.upsert("routines", next) });
+  }
+
+  async removeRoutine(id: string): Promise<ActionResult> {
+    const r = this.vault.list("routines").find((x) => x.id === id);
+    if (!r) throw new Error("No such routine.");
+    return this.run({ kind: "routine.remove", risk: "local_write", summary: `remove routine "${r.name}"`, payload: { id }, apply: () => this.vault.save("routines", this.vault.list("routines").filter((x) => x.id !== id)) });
+  }
+
+  /** Context the scheduler needs to decide which routines are due. */
+  async routineContext(marketClosedToday: boolean): Promise<RoutineCtx> {
+    const today = this.today();
+    const wx = this.vault.list("routines").some((r) => r.enabled && r.trigger.type === "rain_tomorrow") ? await this.sources.weather.forecast().catch(() => undefined) : undefined;
+    const tomorrow = this.now().plus({ days: 1 }).toISODate();
+    return {
+      now: this.now(),
+      rainTomorrowPct: wx?.days.find((d) => d.day === tomorrow)?.rainPct,
+      overdueCount: this.vault.list("tasks").filter((t) => t.status === "open" && t.due !== undefined && t.due < today).length,
+      marketClosedToday,
+    };
+  }
+
+  /** Runs one routine now. `askAgent` is injected by the server (model client + env live there). */
+  async runRoutine(id: string, reason = "manual", askAgent?: (agent: string, message: string) => Promise<string>): Promise<{ routine: Routine; message: string; result: ActionResult }> {
+    const r = this.vault.list("routines").find((x) => x.id === id);
+    if (!r) throw new Error("No such routine.");
+    const today = this.today();
+    const text = r.action.text ?? r.name;
+    let message = "";
+    let pageLines: string[] = [];
+    switch (r.action.type) {
+      case "task": {
+        // Kept verbatim (no date parsing, so "Plan tomorrow's top 3" stays intact), due today.
+        const at = this.nowIso();
+        const t: Task = { id: newId("t"), createdAt: at, updatedAt: at, source: "routine", title: text, status: "open", priority: "normal", due: today, tags: ["autopilot"], people: [] };
+        await this.run({ kind: "task.create", risk: "local_write", summary: `routine task: "${text}"`, payload: t, apply: () => this.vault.upsert("tasks", t) });
+        message = `Added task: ${text}`;
+        break;
+      }
+      case "note": { pageLines = [text]; message = `Noted: ${text}`; break; }
+      case "notify": { message = text; break; }
+      case "review": { const rv = this.review(); await this.saveReview(rv); message = "Weekly review saved"; break; }
+      case "briefing": { await this.saveBriefing(await this.briefing()); message = "Today's briefing saved"; break; }
+      case "agent": {
+        const reply = askAgent ? await askAgent(r.action.agent ?? "research", text).catch((e) => `(agent unavailable: ${(e as Error).message})`) : "(agents need the Jarvis app running)";
+        pageLines = [`**${r.name}**`, ...reply.split(/\r?\n/).filter((l) => l.trim()).slice(0, 25)];
+        message = `${r.name}: answer saved to today's page`;
+        break;
+      }
+    }
+    const updated = { ...r, lastRunAt: this.nowIso(), runCount: r.runCount + 1, lastResult: message.slice(0, 200), updatedAt: this.nowIso() };
+    const result = await this.run({ kind: "routine.run", risk: "local_write", summary: `${r.icon ? r.icon + " " : ""}${r.name}: ${message}${reason !== "manual" ? ` (${reason})` : ""}`, payload: { id, reason }, apply: () => {
+      this.vault.upsert("routines", updated);
+      for (const l of pageLines) this.vault.appendDaily(today, this.dailyHeading(today), "Autopilot", l);
+    } });
+    return { routine: updated, message, result };
+  }
+
+  xp() {
+    const zone = this.prefs.timezone;
+    return xpSummary(this.vault.audit(), this.today(), (iso) => DateTime.fromISO(iso).setZone(zone).toISODate() ?? iso.slice(0, 10), { routines: this.vault.list("routines").length });
+  }
+
+  /** What Jarvis did on its own: routine runs, alerts, recaps, snapshots, saved briefings and backups. */
+  autopilotFeed(limit = 25) {
+    const kinds = new Set(["routine.run", "alert.fired", "market.recap", "equity.snapshot", "briefing.save", "backup.create", "review.save", "digest.save"]);
+    return this.vault.audit().filter((e) => kinds.has(e.kind) && e.outcome === "applied").slice(-limit).reverse().map((e) => ({ at: e.at, kind: e.kind, summary: e.summary }));
   }
 
   /** Watchlist overview: quotes, sparkline, range return, technical read, a rebased comparison, and the practice portfolio. */

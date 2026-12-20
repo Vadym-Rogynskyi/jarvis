@@ -3,6 +3,7 @@ import type { Assistant } from "../app/assistant";
 import { renderBriefingMarkdown, type Briefing } from "../core/briefing";
 import type { Notifier } from "../integrations/notify";
 import { marketSession } from "../core/markets";
+import { routineDue } from "../core/routines";
 
 /**
  * Proactive Jarvis: runs every minute while the app is open (it starts with Windows).
@@ -11,11 +12,14 @@ import { marketSession } from "../core/markets";
  *    address if you switched that on in Settings); catches up until noon if the PC was asleep
  *  - an evening wrap-up nudge, and a weekly folder backup
  *  - price/RSI alerts every 5 min during US market hours; a recap + practice-portfolio snapshot after the close
+ *  - user routines ("when X, do Y"), each at most once a day
  * Each nudge fires once (remembered in the vault cache).
  */
 export interface SchedulerDeps {
   assistant: () => Assistant;
   notifier: Notifier;
+  /** Lets "agent" routines ask an agent (the server owns the model client and env). */
+  askAgent?: (agent: string, message: string) => Promise<string>;
 }
 
 const SENT = "scheduler-sent";
@@ -91,6 +95,20 @@ export function createScheduler(deps: SchedulerDeps) {
         const { lines } = await a.saveMarketRecap();
         await toast("📊 Market close", lines[0] ?? "Recap saved to today's page");
       });
+    }
+
+    // Routines (v11): user automations, each at most once a day; local actions only.
+    const routines = a.vault.list("routines").filter((r) => r.enabled);
+    if (routines.length) {
+      const ctx = await a.routineContext(Boolean(sent[`close:${nyDay}`]) && ny.weekday <= 5);
+      for (const r of routines) {
+        const why = routineDue(r, ctx);
+        if (!why) continue;
+        await once(`routine:${r.id}:${a.today()}`, async () => {
+          const { message } = await a.runRoutine(r.id, why, deps.askAgent);
+          await toast(`${r.icon ?? "⚙"} ${r.name}`, message);
+        });
+      }
     }
 
     // Weekly backup.

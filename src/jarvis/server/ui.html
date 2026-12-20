@@ -704,6 +704,55 @@
   .eqsvg { display: block; max-width: 100%; height: auto; }
   .orbitcard { margin-bottom: 16px; }
   @media (max-width: 760px) { .orbitcard h2 .meta, .mkgx-hint { display: none; } }
+  /* ---- v11: HUD, level, autopilot, achievements, routines ---- */
+  .hud { position: fixed; inset: 0; z-index: 90; display: none; color: #e0faff; font-variant-numeric: tabular-nums; }
+  .hud.open { display: block; animation: hudin .5s ease; } @keyframes hudin { from { opacity: 0; transform: scale(1.03); } }
+  .hud canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hudui { position: absolute; inset: 0; pointer-events: none; padding: 22px 28px; }
+  .hudui button, .hudui .hpanel { pointer-events: auto; }
+  .htop { display: flex; justify-content: space-between; align-items: flex-start; }
+  .hbrand { font-size: 22px; font-weight: 800; letter-spacing: .5em; color: #a5f3fc; text-shadow: 0 0 18px rgba(34,211,238,.8); }
+  .hsub { font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: rgba(165,243,252,.6); margin-top: 4px; }
+  .hbtns { display: flex; gap: 8px; } .hb { font: inherit; font-weight: 700; font-size: 13px; color: #a5f3fc; background: rgba(8,47,73,.55); border: 1px solid rgba(34,211,238,.5); border-radius: 10px; padding: 8px 14px; cursor: pointer; backdrop-filter: blur(6px); }
+  .hb:hover { background: rgba(14,116,144,.6); box-shadow: 0 0 18px rgba(34,211,238,.45); }
+  .htype { position: absolute; left: 50%; transform: translateX(-50%); top: 74px; width: min(860px, 92vw); text-align: center; font-size: 14px; color: #cffafe; letter-spacing: .02em; text-shadow: 0 0 10px rgba(34,211,238,.6); min-height: 20px; }
+  .hcol { position: absolute; top: 120px; width: min(300px, 26vw); display: flex; flex-direction: column; gap: 14px; } .hcol.left { left: 28px; } .hcol.right { right: 28px; }
+  .hpanel { position: relative; background: linear-gradient(135deg, rgba(8,47,73,.55), rgba(2,6,23,.55)); border: 1px solid rgba(34,211,238,.28); border-radius: 6px; padding: 12px 14px; backdrop-filter: blur(6px); animation: hpin .7s cubic-bezier(.2,.8,.2,1) both; }
+  .hcol .hpanel:nth-child(2) { animation-delay: .12s; } .hcol .hpanel:nth-child(3) { animation-delay: .24s; } @keyframes hpin { from { opacity: 0; transform: translateY(12px); } }
+  .hpanel .hcb { position: absolute; width: 12px; height: 12px; border-color: #67e8f9; border-style: solid; } .hcb.htl { top: -1px; left: -1px; border-width: 2px 0 0 2px; } .hcb.hbr { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+  .htitle { font-size: 10.5px; font-weight: 800; letter-spacing: .3em; color: #67e8f9; margin-bottom: 6px; }
+  .hbig { font-size: 20px; font-weight: 750; color: #ecfeff; } .hbig.up { color: #34d399; } .hbig.down { color: #fb7185; }
+  .hmeta { font-size: 12px; color: rgba(207,250,254,.7); margin-top: 2px; }
+  .hudrow { display: flex; gap: 8px; align-items: baseline; font-size: 13px; padding: 3px 0; border-top: 1px solid rgba(34,211,238,.12); } .hudrow:first-of-type { border-top: 0; }
+  .hudrow b { color: #67e8f9; font-size: 11px; } .hudrow span { flex: 1; } .hudrow em { font-style: normal; font-size: 11px; color: rgba(207,250,254,.6); } .hudrow.small { font-size: 12px; }
+  .hticker { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11.5px; margin-top: 6px; } .hticker .up, .hpanel .up { color: #34d399; } .hticker .down, .hpanel .down { color: #fb7185; }
+  .hudbar { height: 6px; border-radius: 99px; background: rgba(148,163,184,.2); overflow: hidden; margin-top: 8px; } .hudbar i { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #a78bfa); box-shadow: 0 0 10px #22d3ee; }
+  .hudbar.wide { width: min(340px, 40vw); margin: 0; }
+  .hbottom { position: absolute; bottom: 22px; left: 28px; right: 28px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hlvl { display: flex; align-items: center; gap: 12px; font-size: 12px; letter-spacing: .12em; } .hlvl b { color: #a78bfa; font-size: 15px; text-shadow: 0 0 10px #a78bfa; } .hstreak { color: #fdba74; }
+  .hlegend { display: flex; gap: 14px; font-size: 11px; color: rgba(207,250,254,.7); } .hlegend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; background: var(--c); box-shadow: 0 0 6px var(--c); }
+  @media (max-width: 900px) { .hcol { position: static; width: auto; margin-top: 12px; } .hudui { overflow-y: auto; padding: 16px; } .hcol.left { margin-top: 62vh; } .htype { top: 66px; font-size: 12.5px; } .hbottom { position: static; margin-top: 14px; } .hlegend { display: none; } .hbrand { font-size: 15px; letter-spacing: .3em; } .hsub { font-size: 9px; letter-spacing: .12em; } .hb { padding: 6px 10px; } .hbl { display: none; } .htype { top: 92px; } }
+  .hudbtn { color: #67e8f9; text-shadow: 0 0 10px rgba(34,211,238,.8); }
+  .lvlgrid { margin-bottom: 16px; }
+  .lvltop { display: flex; align-items: center; gap: 16px; } .lvlmid { flex: 1; min-width: 0; }
+  .lvlbadge { width: 66px; height: 66px; border-radius: 18px; display: grid; place-items: center; align-content: center; background: linear-gradient(135deg, #7c3aed, #22d3ee); box-shadow: 0 8px 28px rgba(124,58,237,.45); color: #fff; flex: none; }
+  .lvlbadge b { font-size: 26px; line-height: 1; } .lvlbadge span { font-size: 9px; letter-spacing: .2em; font-weight: 700; opacity: .85; }
+  .lvlname { font-weight: 800; font-size: 18px; } .xpbar { height: 10px; border-radius: 99px; background: var(--track); overflow: hidden; margin: 6px 0 4px; } .xpbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #a78bfa, #22d3ee); box-shadow: 0 0 12px rgba(167,139,250,.7); transition: width 1s var(--ease); }
+  .lvlstreak { display: grid; text-align: center; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); } .lvlstreak b { font-size: 20px; } .lvlstreak span { font-size: 11px; color: var(--muted); } .lvlstreak.on { border-color: rgba(251,146,60,.5); box-shadow: 0 0 22px rgba(251,146,60,.18) inset; }
+  .xpweek { display: flex; gap: 8px; align-items: flex-end; height: 86px; margin: 12px 0 6px; } .xpd { flex: 1; display: grid; justify-items: center; align-content: end; gap: 3px; font-size: 10.5px; color: var(--dim); position: relative; height: 100%; }
+  .xpd i { width: 100%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #a78bfa, rgba(34,211,238,.6)); } .xpd.today i { box-shadow: 0 0 14px rgba(167,139,250,.8); } .xpd em { font-style: normal; position: absolute; top: 0; font-size: 10px; color: var(--muted); }
+  .lvlfoot { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; font-weight: 600; }
+  .aphead { font-weight: 700; margin-bottom: 6px; } .aprow { display: flex; gap: 10px; padding: 7px 2px; border-top: 1px solid var(--line); font-size: 13px; } .aprow:first-child { border-top: 0; } .api { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--panel-2); flex: none; }
+  .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .bdg { border: 1px solid var(--line); border-radius: 14px; padding: 12px; text-align: center; opacity: .55; filter: grayscale(.8); transition: transform .2s var(--ease); } .bdg:hover { transform: translateY(-2px); }
+  .bdg.got { opacity: 1; filter: none; border-color: rgba(251,191,36,.45); background: radial-gradient(circle at 50% 0, rgba(251,191,36,.14), transparent 70%); box-shadow: 0 6px 24px rgba(251,191,36,.12); }
+  .bdg .bi { font-size: 30px; } .bdg .bt { font-weight: 800; margin: 4px 0 2px; } .bdg .bp { height: 5px; border-radius: 99px; background: var(--track); overflow: hidden; margin: 8px 0 4px; } .bdg .bp i { display: block; height: 100%; background: linear-gradient(90deg, #fbbf24, #f97316); }
+  .rtcard { margin-bottom: 16px; } .rtpls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .rtpl { display: inline-flex; gap: 6px; align-items: center; font: inherit; font-size: 12.5px; padding: 6px 10px; border-radius: 999px; border: 1px dashed rgba(34,211,238,.45); background: transparent; color: var(--text); cursor: pointer; } .rtpl:hover { background: var(--panel-2); border-style: solid; } .rtpl em { font-style: normal; color: #22d3ee; font-weight: 800; }
+  .rtrow { display: flex; gap: 12px; align-items: center; padding: 9px 4px; border-top: 1px solid var(--line); } .rtrow.off { opacity: .5; } .rticon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--panel-2); font-size: 17px; flex: none; }
+  .sw { position: relative; width: 38px; height: 22px; flex: none; cursor: pointer; } .sw input { opacity: 0; width: 0; height: 0; position: absolute; } .sw i { position: absolute; inset: 0; border-radius: 99px; background: var(--track); transition: background .2s; }
+  .sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); } .sw input:checked + i { background: linear-gradient(90deg, #22d3ee, #8b5cf6); } .sw input:checked + i::after { transform: translateX(16px); }
+  .rtform { margin-top: 12px; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .card { opacity: 1; transform: none; } }
 </style>
 </head>
@@ -722,6 +771,7 @@
       <button class="undo" id="undoBtn" title="Undo (Ctrl+Z)" style="display:none">↶ Undo</button>
       <div class="wx" id="wx" title="Weather"></div>
       <div class="clock"><div class="t" id="clock">--:--</div><div class="d" id="date"></div></div>
+      <button class="gear hudbtn" id="hudBtn" title="J.A.R.V.I.S. HUD (H)">◉</button>
       <button class="gear" id="themeBtn" title="Theme: auto / dark / light">🌗</button>
       <button class="gear" id="gearBtn" title="Settings">⚙</button>
       <div class="ring" title="How much of your workday has passed">
@@ -766,6 +816,10 @@
     <section class="card setupcard" id="setupCard" style="display:none;margin-bottom:16px"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Finish setting up Jarvis<span class="grow"></span><span class="count" id="setupCount"></span></h2><div id="setupSteps"></div></section>
     <section class="hero" id="hero"></section>
     <div class="stats" id="stats"></div>
+    <div class="grid two lvlgrid">
+      <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>Level &amp; streak<span class="grow"></span><button class="linkbtn" onclick="setTab('insights')">achievements →</button></h2><div id="lvl"></div></section>
+      <section class="card"><h2><span class="dot" style="background:#22d3ee;box-shadow:0 0 10px #22d3ee"></span>Autopilot<span class="grow"></span><button class="linkbtn" onclick="setTab('plan')">routines →</button></h2><div class="aphead" id="apHead"></div><div id="apFeed"></div></section>
+    </div>
     <section class="card orbitcard"><h2><span class="dot" style="background:#f97316;box-shadow:0 0 10px #f97316"></span>Your day in 3D<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">24-hour dial · drag to rotate · Ctrl+scroll to zoom · the orange hand is now</span></h2><div id="orbitHost"></div></section>
     <div class="grid">
       <div class="col">
@@ -816,6 +870,21 @@
 
   <!-- PLAN -->
   <main class="view" data-view="plan">
+    <section class="card rtcard"><h2><span class="dot" style="background:#22d3ee;box-shadow:0 0 10px #22d3ee"></span>Routines · Jarvis on autopilot<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">each runs at most once a day · local actions only, never email or money</span></h2>
+      <div class="rtpls" id="rtTpl"></div>
+      <div id="rtList"></div>
+      <div class="inline open ptform rtform">
+        <input id="rtName" placeholder="Routine name" style="flex:1 1 160px" />
+        <select id="rtTrig" style="flex:0 1 170px"><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekly">Every week on…</option><option value="market_close">After market close</option><option value="rain_tomorrow">If rain tomorrow</option><option value="overdue">If tasks overdue</option></select>
+        <select id="rtDay" style="flex:0 1 90px;display:none"><option value="1">Mon</option><option value="2">Tue</option><option value="3">Wed</option><option value="4">Thu</option><option value="5">Fri</option><option value="6">Sat</option><option value="7" selected>Sun</option></select>
+        <input id="rtTime" type="time" value="18:00" style="flex:0 1 110px" />
+        <input id="rtThr" placeholder="Rain %" inputmode="numeric" style="flex:0 1 110px;display:none" />
+        <select id="rtAct" style="flex:0 1 170px"><option value="notify">→ Notify me</option><option value="task">→ Add a task</option><option value="note">→ Write on today's page</option><option value="review">→ Save weekly review</option><option value="briefing">→ Save briefing</option><option value="agent">→ Ask an agent</option></select>
+        <select id="rtAgent" style="flex:0 1 130px;display:none"><option value="research">Researcher</option><option value="planner">Planner</option><option value="money">Money</option><option value="coach">Coach</option></select>
+        <input id="rtText" placeholder="Notification text" style="flex:2 1 220px" />
+        <button class="btn" id="rtAdd">Add routine</button>
+      </div>
+    </section>
     <section class="card statscard"><h2><span class="dot" style="background:#f472b6;box-shadow:0 0 10px #f472b6"></span>Your workload<span class="grow"></span><span class="meta" id="tsMeta" style="text-transform:none;letter-spacing:0"></span></h2><div id="taskStats"></div></section>
     <section class="card weekcard"><h2><span class="dot"></span>Your week<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">Drag a task to another day to move it</span></h2><div class="weekgrid" id="weekgrid"></div></section>
     <section class="card monthcard"><h2><span class="dot" style="background:#60a5fa;box-shadow:0 0 10px #60a5fa"></span><span id="mTitle">Month</span><span class="grow"></span><button class="mini" id="mPrev">‹</button><button class="mini" id="mToday">Today</button><button class="mini" id="mNext">›</button></h2>
@@ -969,6 +1038,7 @@
   <!-- INSIGHTS -->
   <main class="view" data-view="insights">
     <div class="itiles" id="itiles"></div>
+    <section class="card"><h2><span class="dot" style="background:#fbbf24;box-shadow:0 0 10px #fbbf24"></span>Achievements<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">earned from what you actually get done</span></h2><div class="badges" id="badges"></div></section>
     <div class="grid">
       <div class="col" style="grid-column: span 2">
         <section class="card"><h2><span class="dot" style="background:#f472b6;box-shadow:0 0 10px #f472b6"></span>12 weeks of days<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">daily score · darker = stronger</span></h2><div id="heat"></div></section>
@@ -1021,6 +1091,7 @@
 <div class="toasts" id="toasts"></div>
 <div class="modal" id="modal"><div class="dialog" id="dialog"></div></div>
 
+<div class="hud" id="hud" aria-hidden="true" role="dialog" aria-label="Jarvis HUD"><canvas id="hudCv"></canvas><div class="hudui" id="hudUi"></div></div>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -1697,13 +1768,13 @@ function renderSources() {
 }
 
 function render() {
-  applyTheme(); moveInd(); renderHero(); try { maybeOrbit(); } catch (e) { console.warn(e); } renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
+  applyTheme(); moveInd(); renderHero(); try { maybeOrbit(); } catch (e) { console.warn(e); } renderLevel(); renderAutopilot(); if (HUD.on) buildHudPanels(); renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
   renderHeader(); renderSetup(); renderProductivity(); renderTech(); renderGoogle(); if ($("drawer").classList.contains("open")) renderChat(); renderWeather(); renderHabits(); renderCountdowns(); renderMoney(); renderWeek(); renderFocus(); renderTimeline(); renderTasks(); renderPromises(); renderPending(); renderProjects(); renderDeadlines(); renderWorld(); renderFeed(); renderNotes(); renderSources();
   tickClock(); checkReminders(); paintBell();
   $("synced").textContent = "Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-const UI_API_VERSION = 10;
+const UI_API_VERSION = 11;
 function fatal(title, message, hint) {
   $("app").replaceChildren(h("div", { class: "setup" }, h("div", { class: "orb", style: "margin:0 auto 18px" }), h("h1", {}, title), h("p", { class: "sub" }, message), hint, h("p", {}, h("button", { class: "btn", onclick: () => location.reload() }, "Try again"))));
 }
@@ -1852,6 +1923,7 @@ function setTab(id, scroll = true) {
   if (id === "history") loadHistory();
   if (id === "plan") loadMonth();
   if (id === "markets") loadMarkets();
+  if (id === "plan") loadRoutines();
   if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 document.querySelectorAll("#tabs button[data-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
@@ -3131,10 +3203,170 @@ $("alAdd").addEventListener("click", addAlert);
 const ORB = { sig: "" };
 function maybeOrbit() { const sig = JSON.stringify([(D.events || []).map((e) => e.id + e.start), (D.tasks || []).map((t) => t.id + t.due + t.dueTime + t.status), (D.doneToday || []).length, D.today]); if (sig !== ORB.sig || !$("orbitHost").firstChild) { ORB.sig = sig; renderDayOrbit(); } }
 
+// ---------- v11: J.A.R.V.I.S. HUD (full-screen, canvas) ----------
+const HUD = { on: false, raf: 0, t0: 0, stars: [], speak: 0, typed: 0 };
+function openHud() {
+  if (!D) return;
+  HUD.on = true; HUD.t0 = performance.now(); HUD.typed = 0;
+  const el = $("hud"); el.classList.add("open"); el.setAttribute("aria-hidden", "false");
+  try { localStorage.setItem("jarvis.hudSeen", "1"); } catch {}
+  buildHudPanels(); hudLoop();
+}
+function closeHud() { HUD.on = false; cancelAnimationFrame(HUD.raf); HUD.raf = 0; $("hud").classList.remove("open"); $("hud").setAttribute("aria-hidden", "true"); try { speechSynthesis.cancel(); } catch {} HUD.speak = 0; }
+const hudPanel = (cls, title, ...kids) => h("div", { class: "hpanel " + cls }, h("i", { class: "hcb htl" }), h("i", { class: "hcb hbr" }), h("div", { class: "htitle" }, title), ...kids);
+function buildHudPanels() {
+  const tasks = (D.tasks || []).filter((t) => t.status !== "done").slice(0, 4);
+  const now = Date.now();
+  const nextEv = (D.events || []).filter((e) => !e.allDay && new Date(e.end || e.start).getTime() > now).sort((a, b) => a.start.localeCompare(b.start))[0];
+  const wx = D.weather && D.weather.current, wd = D.weather && D.weather.days && D.weather.days[0];
+  const q = D.quotes || [], avg = q.length ? q.reduce((a, x) => a + (x.changePct || 0), 0) / q.length : null;
+  const best = q.slice().sort((a, b) => (b.changePct || 0) - (a.changePct || 0))[0];
+  const m = D.money || {}, x = D.xp || {};
+  const greet = (D.briefing && D.briefing.greeting) || "Hello.";
+  const lines = [greet, (D.briefing && D.briefing.headline) || "", nextEv ? "Next: " + nextEv.title + " at " + new Date(nextEv.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "." : "Nothing else on the calendar today.", x.level ? "Level " + x.level + " " + x.title + " · " + x.streak + "-day streak." : ""].filter(Boolean);
+  HUD.lines = lines;
+  fill("hudUi",
+    h("div", { class: "htop" }, h("div", {}, h("div", { class: "hbrand" }, "J.A.R.V.I.S."), h("div", { class: "hsub" }, new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }) + " · all systems online")),
+      h("div", { class: "hbtns" }, h("button", { class: "hb", onclick: hudBrief, title: "Read my briefing aloud" }, "🔊", h("span", { class: "hbl" }, " Brief me")), h("button", { class: "hb", onclick: closeHud, title: "Close (Esc)" }, "✕"))),
+    h("div", { class: "htype", id: "hudType" }),
+    h("div", { class: "hcol left" },
+      hudPanel("", "NEXT UP", nextEv ? [h("div", { class: "hbig" }, nextEv.title), h("div", { class: "hmeta", id: "hudCount", "data-at": nextEv.start }, ""), nextEv.location ? h("div", { class: "hmeta" }, "📍 " + nextEv.location) : null] : h("div", { class: "hmeta" }, "Calendar clear")),
+      hudPanel("", "PRIORITIES", tasks.length ? tasks.map((t, i) => h("div", { class: "hudrow" }, h("b", {}, "0" + (i + 1)), h("span", {}, t.title), t.due ? h("em", {}, rel(t.due)) : null)) : h("div", { class: "hmeta" }, "Nothing open. Enjoy it.")),
+      hudPanel("", "AUTOPILOT", (D.autopilot || []).slice(0, 3).map((a) => h("div", { class: "hudrow small" }, h("span", {}, a.summary.length > 60 ? a.summary.slice(0, 59) + "…" : a.summary))), !(D.autopilot || []).length ? h("div", { class: "hmeta" }, (D.routinesCount || 0) + " routines armed") : null)),
+    h("div", { class: "hcol right" },
+      hudPanel("", "ATMOSPHERE", wx ? [h("div", { class: "hbig" }, WX(wx.code) + " " + Math.round(wx.temp) + "°"), h("div", { class: "hmeta" }, WXW(wx.code) + (wd ? " · H " + Math.round(wd.max) + "° L " + Math.round(wd.min) + "°" : "") + (wd && wd.rainPct != null ? " · rain " + wd.rainPct + "%" : ""))] : h("div", { class: "hmeta" }, "No weather")),
+      hudPanel("", "MARKETS", q.length ? [h("div", { class: "hbig " + (avg >= 0 ? "up" : "down") }, (avg >= 0 ? "▲ " : "▼ ") + Math.abs(avg).toFixed(2) + "%"), h("div", { class: "hmeta" }, "watchlist average · best " + best.symbol + " " + fmtPct(best.changePct)), h("div", { class: "hticker" }, q.slice(0, 6).map((z) => h("span", { class: (z.changePct || 0) >= 0 ? "up" : "down" }, z.symbol + " " + fmtPct(z.changePct))))] : h("div", { class: "hmeta" }, "No tickers yet")),
+      hudPanel("", "FINANCE", [h("div", { class: "hbig" }, "$" + Math.round(m.total || 0).toLocaleString("en-US")), h("div", { class: "hmeta" }, "spent this month" + (m.budget ? " of $" + m.budget.toLocaleString("en-US") : "")), m.budget ? h("div", { class: "hudbar" }, h("i", { style: "width:" + Math.min(100, (m.total / m.budget) * 100) + "%" })) : null])),
+    h("div", { class: "hbottom" }, h("div", { class: "hlvl" }, h("b", {}, "LV " + (x.level || 1)), h("span", {}, (x.title || "Rookie").toUpperCase()), h("div", { class: "hudbar wide" }, h("i", { style: "width:" + (x.pct || 0) + "%" })), h("span", {}, (x.into || 0) + " / " + (x.need || 0) + " XP"), h("span", { class: "hstreak" }, "🔥 " + (x.streak || 0))),
+      h("div", { class: "hlegend" }, ["#22d3ee", "#34d399", "#fbbf24", "#a78bfa"].map((c, i) => h("span", { style: "--c:" + c }, ["day elapsed", "tasks done", "habits", "level"][i])))));
+}
+function hudBrief() {
+  if (!("speechSynthesis" in window)) return toast("Voice isn't available in this browser", "err");
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(HUD.lines.join(" ")); u.rate = 1.02; u.pitch = 0.95;
+  u.onboundary = () => (HUD.speak = 1); u.onend = u.onerror = () => (HUD.speak = 0);
+  HUD.speak = 1; speechSynthesis.speak(u);
+}
+function hudLoop() {
+  const cv = $("hudCv"); if (!HUD.on) return;
+  const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; HUD.stars = Array.from({ length: Math.round(W * H / 9000) }, () => ({ x: Math.random() * W, y: Math.random() * H, z: Math.random(), s: Math.random() * 0.3 + 0.05 })); }
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const t = (performance.now() - HUD.t0) / 1000, cx = W / 2, cy = H * 0.5, R = Math.min(W, H) * (W < 700 ? 0.33 : 0.27);
+  const boot = Math.min(1, t / 1.6), ease = 1 - Math.pow(1 - boot, 3);
+  // background
+  const bg = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, Math.max(W, H) * 0.75); bg.addColorStop(0, "#071a2b"); bg.addColorStop(1, "#02060d");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (const s of HUD.stars) { s.y -= s.s * (RM ? 0 : 1); if (s.y < 0) { s.y = H; s.x = Math.random() * W; } ctx.fillStyle = "rgba(125,211,252," + (0.15 + s.z * 0.5) + ")"; ctx.fillRect(s.x, s.y, 1 + s.z, 1 + s.z); }
+  // grid floor lines
+  ctx.strokeStyle = "rgba(34,211,238,.05)"; ctx.lineWidth = 1;
+  for (let gx = -10; gx <= 10; gx++) { ctx.beginPath(); ctx.moveTo(cx + gx * 40, H); ctx.lineTo(cx + gx * 160, H * 0.62); ctx.stroke(); }
+  // data
+  const nowD = new Date(), dayPct = (nowD.getHours() * 60 + nowD.getMinutes()) / 1440;
+  const done = (D.doneToday || []).length, open = (D.tasks || []).filter((x) => x.status !== "done" && x.due && x.due <= D.today).length, taskPct = done + open ? done / (done + open) : 0;
+  const hb = (D.habits || []).filter((x) => x.today), habitPct = hb.length ? hb.filter((x) => x.done).length / hb.length : 0;
+  const lvlPct = ((D.xp && D.xp.pct) || 0) / 100;
+  ctx.save(); ctx.translate(cx, cy); ctx.lineCap = "round";
+  const glow = (c, b) => { ctx.shadowColor = c; ctx.shadowBlur = b; };
+  // outer tick ring
+  ctx.rotate(t * 0.05);
+  for (let i = 0; i < 120; i++) { const a = (i / 120) * Math.PI * 2, maj = i % 10 === 0; ctx.strokeStyle = maj ? "rgba(103,232,249,.8)" : "rgba(103,232,249,.28)"; ctx.lineWidth = maj ? 2 : 1; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * 1.28 * ease, Math.sin(a) * R * 1.28 * ease); ctx.lineTo(Math.cos(a) * R * (maj ? 1.36 : 1.32) * ease, Math.sin(a) * R * (maj ? 1.36 : 1.32) * ease); ctx.stroke(); }
+  ctx.rotate(-t * 0.05);
+  // dashed counter-rotating ring
+  ctx.save(); ctx.rotate(-t * 0.18); ctx.setLineDash([R * 0.08, R * 0.05]); ctx.strokeStyle = "rgba(34,211,238,.35)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, R * 1.2 * ease, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
+  // data rings
+  const rings = [[1.08, dayPct, "#22d3ee"], [0.96, taskPct, "#34d399"], [0.84, habitPct, "#fbbf24"], [0.72, lvlPct, "#a78bfa"]];
+  rings.forEach(([rr, p, c], i) => {
+    ctx.strokeStyle = "rgba(148,163,184,.12)"; ctx.lineWidth = R * 0.045; ctx.beginPath(); ctx.arc(0, 0, R * rr, 0, Math.PI * 2); ctx.stroke();
+    glow(c, 18); ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(0, 0, R * rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p * ease); ctx.stroke(); ctx.shadowBlur = 0;
+    const a = -Math.PI / 2 + Math.PI * 2 * p * ease; if (p > 0.03 && p < 0.92) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(Math.cos(a) * R * rr, Math.sin(a) * R * rr, R * 0.018, 0, Math.PI * 2); ctx.fill(); }
+    ctx.font = "700 " + Math.max(10, R * 0.045) + "px Inter, Segoe UI, sans-serif"; ctx.fillStyle = c; ctx.textAlign = "right"; ctx.fillText(Math.round(p * 100) + "%", -R * 0.03, -R * rr + R * 0.016); ctx.textAlign = "start";
+    void i;
+  });
+  // rotating triangles
+  for (let k = 0; k < 3; k++) { const a = t * 0.6 + (k * Math.PI * 2) / 3; ctx.save(); ctx.rotate(a); ctx.fillStyle = "rgba(103,232,249,.9)"; ctx.beginPath(); ctx.moveTo(R * 1.43, 0); ctx.lineTo(R * 1.5, -R * 0.03); ctx.lineTo(R * 1.5, R * 0.03); ctx.fill(); ctx.restore(); }
+  // core
+  const pulse = 1 + Math.sin(t * 2.2) * 0.03 + (HUD.speak ? Math.random() * 0.09 : 0);
+  const core = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.58 * pulse);
+  core.addColorStop(0, "rgba(224,250,255,.95)"); core.addColorStop(0.22, "rgba(103,232,249,.75)"); core.addColorStop(0.55, "rgba(14,116,144,.35)"); core.addColorStop(1, "rgba(2,6,13,0)");
+  ctx.fillStyle = core; ctx.beginPath(); ctx.arc(0, 0, R * 0.58 * pulse * ease, 0, Math.PI * 2); ctx.fill();
+  // reactor segments
+  ctx.save(); ctx.rotate(t * 0.35); glow("#67e8f9", 12);
+  for (let k = 0; k < 10; k++) { ctx.strokeStyle = "rgba(186,240,255,.7)"; ctx.lineWidth = R * 0.03; ctx.beginPath(); ctx.arc(0, 0, R * 0.46, (k / 10) * Math.PI * 2 + 0.06, ((k + 1) / 10) * Math.PI * 2 - 0.06); ctx.stroke(); }
+  ctx.restore(); ctx.shadowBlur = 0;
+  // sweep
+  if (!RM) { ctx.save(); ctx.rotate(t * 1.1); const sw = ctx.createLinearGradient(0, 0, R * 1.25, 0); sw.addColorStop(0, "rgba(103,232,249,0)"); sw.addColorStop(1, "rgba(103,232,249,.25)"); ctx.fillStyle = sw; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * 1.25, -0.25, 0); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  // clock
+  ctx.fillStyle = "#ecfeff"; ctx.textAlign = "center"; glow("#22d3ee", 22);
+  ctx.font = "800 " + Math.round(R * 0.3) + "px Inter, Segoe UI, sans-serif"; ctx.fillText(nowD.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, ""), 0, R * 0.08);
+  ctx.shadowBlur = 0; ctx.font = "600 " + Math.round(R * 0.06) + "px Inter, Segoe UI, sans-serif"; ctx.fillStyle = "rgba(165,243,252,.85)";
+  ctx.fillText((nowD.getHours() < 12 ? "AM" : "PM") + " · " + String(nowD.getSeconds()).padStart(2, "0") + "s", 0, R * 0.2); ctx.textAlign = "start";
+  // seconds ring
+  ctx.strokeStyle = "rgba(236,254,255,.85)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, R * 0.38, -Math.PI / 2, -Math.PI / 2 + (nowD.getSeconds() / 60 + nowD.getMilliseconds() / 60000) * Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  // typing greeting
+  const full = (HUD.lines || []).join("   ·   ");
+  HUD.typed = Math.min(full.length, Math.floor(t * 38));
+  const ty = $("hudType"); if (ty && ty.dataset.n !== String(HUD.typed)) { ty.dataset.n = HUD.typed; ty.textContent = full.slice(0, HUD.typed) + (HUD.typed < full.length || Math.floor(t * 2) % 2 ? "▌" : ""); }
+  const cd = $("hudCount"); if (cd) { const ms = new Date(cd.dataset.at).getTime() - Date.now(); cd.textContent = ms > 0 ? "in " + (ms > 3600e3 ? Math.floor(ms / 3600e3) + "h " : "") + Math.floor((ms % 3600e3) / 60e3) + "m " + String(Math.floor((ms % 60e3) / 1000)).padStart(2, "0") + "s" : "happening now"; }
+  HUD.raf = requestAnimationFrame(hudLoop);
+}
+
+// ---------- v11: level card, autopilot feed, achievements ----------
+function renderLevel() {
+  const x = D.xp; if (!x || !$("lvl")) return;
+  const mx = Math.max(10, ...x.week.map((d) => d.xp));
+  fill("lvl",
+    h("div", { class: "lvltop" }, h("div", { class: "lvlbadge" }, h("b", {}, x.level), h("span", {}, "LEVEL")), h("div", { class: "lvlmid" }, h("div", { class: "lvlname" }, x.title), h("div", { class: "xpbar" }, h("i", { style: "width:" + x.pct + "%" })), h("div", { class: "meta" }, x.into + " / " + x.need + " XP to level " + (x.level + 1) + " · " + x.xp.toLocaleString("en-US") + " total")),
+      h("div", { class: "lvlstreak" + (x.streak ? " on" : "") }, h("b", {}, "🔥 " + x.streak), h("span", {}, "day streak"), h("span", { class: "meta" }, "best " + x.bestStreak))),
+    h("div", { class: "xpweek" }, x.week.map((d) => h("div", { class: "xpd" + (d.day === D.today ? " today" : "") }, h("i", { style: "height:" + Math.max(3, (d.xp / mx) * 54) + "px" }), h("span", {}, new Date(d.day + "T12:00:00").toLocaleDateString("en-US", { weekday: "narrow" })), h("em", {}, d.xp || "")))),
+    h("div", { class: "lvlfoot" }, h("span", {}, "+" + x.today + " XP today"), h("span", {}, "🏅 " + x.earned + "/" + x.badges.length + " achievements"), x.next ? h("span", { class: "meta" }, "Next: " + x.next.icon + " " + x.next.title + " " + x.next.progress + "/" + x.next.target) : null));
+  renderAchievements();
+}
+function renderAchievements() {
+  const x = D.xp; if (!x || !$("badges")) return;
+  fill("badges", x.badges.map((b) => h("div", { class: "bdg" + (b.earned ? " got" : ""), title: b.desc },
+    h("div", { class: "bi" }, b.icon), h("div", { class: "bt" }, b.title), h("div", { class: "meta" }, b.desc),
+    h("div", { class: "bp" }, h("i", { style: "width:" + Math.round((b.progress / b.target) * 100) + "%" })), h("div", { class: "meta" }, b.earned ? "Unlocked" : b.progress + " / " + b.target))));
+}
+const AP_ICON = { "routine.run": "⚙", "alert.fired": "🔔", "market.recap": "📊", "equity.snapshot": "📈", "briefing.save": "☀", "backup.create": "🗄", "review.save": "🗓", "digest.save": "📰" };
+function renderAutopilot() {
+  if (!$("apFeed")) return;
+  const f = D.autopilot || [], today = f.filter((a) => a.at.slice(0, 10) === D.today).length;
+  fill("apHead", h("span", {}, today ? "Jarvis did " + today + " thing" + (today === 1 ? "" : "s") + " for you today" : "Standing by"), h("span", { class: "meta", style: "margin-left:8px" }, (D.routinesCount || 0) + " routines armed"));
+  fill("apFeed", f.length ? f.map((a) => h("div", { class: "aprow" }, h("span", { class: "api" }, AP_ICON[a.kind] || "•"), h("div", { class: "body" }, h("div", {}, a.summary), h("div", { class: "meta" }, new Date(a.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))))) : h("div", { class: "meta" }, "Nothing automatic yet. Add a routine in Plan → Routines and Jarvis will start working on its own."));
+}
+
+// ---------- v11: routines ----------
+const RT = { data: null };
+async function loadRoutines() { try { RT.data = await api("routines"); renderRoutines(); } catch (e) { fill("rtList", h("div", { class: "empty" }, "⚠ " + e.message)); } }
+function renderRoutines() {
+  const d = RT.data; if (!d) return;
+  const have = new Set(d.routines.map((r) => r.name));
+  fill("rtTpl", d.templates.filter((t) => !have.has(t.name)).map((t) => h("button", { class: "rtpl", title: "Add this routine", onclick: () => addRoutineTpl(t) }, h("span", {}, t.icon), h("b", {}, t.name), h("em", {}, "+"))));
+  fill("rtList", d.routines.length ? d.routines.map((r) => h("div", { class: "rtrow" + (r.enabled ? "" : " off") },
+    h("div", { class: "rticon" }, r.icon || "⚙"), h("div", { class: "body" }, h("div", { class: "title" }, r.name), h("div", { class: "meta" }, r.when + " → " + r.does), h("div", { class: "meta" }, r.runCount ? "ran " + r.runCount + "× · last " + new Date(r.lastRunAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) + (r.lastResult ? " · " + r.lastResult : "") : "hasn't run yet")),
+    h("label", { class: "sw", title: r.enabled ? "On" : "Off" }, h("input", { type: "checkbox", checked: r.enabled ? "" : null, onchange: () => rtAct(r.id, "toggle") }), h("i", {})),
+    h("button", { class: "linkbtn", onclick: () => rtAct(r.id, "run") }, "run now"), h("button", { class: "x", title: "Remove", onclick: () => rtAct(r.id, "remove") }, "×"))) : h("div", { class: "meta" }, "No routines yet. Tap a template above or build your own below."));
+}
+async function rtAct(id, what) { try { const r = await api("routines/" + id + "/" + what, {}); toast(r.message, "ok"); await loadRoutines(); load(); } catch (e) { toast(e.message, "err"); } }
+async function addRoutineTpl(t) { try { const r = await api("routines", t); toast(r.message, "ok"); await loadRoutines(); load(); } catch (e) { toast(e.message, "err"); } }
+function rtFormSync() { const t = $("rtTrig").value, a = $("rtAct").value; $("rtDay").style.display = t === "weekly" ? "" : "none"; $("rtTime").style.display = t === "market_close" ? "none" : ""; $("rtThr").style.display = t === "rain_tomorrow" || t === "overdue" ? "" : "none"; $("rtThr").placeholder = t === "overdue" ? "How many overdue" : "Rain %"; $("rtText").style.display = ["review", "briefing"].includes(a) ? "none" : ""; $("rtText").placeholder = a === "agent" ? "Question for the agent" : a === "task" ? "Task to add" : a === "note" ? "Line for today's page" : "Notification text"; $("rtAgent").style.display = a === "agent" ? "" : "none"; }
+async function addRoutineForm() {
+  const trig = { type: $("rtTrig").value, time: $("rtTime").value || undefined, weekday: $("rtTrig").value === "weekly" ? Number($("rtDay").value) : undefined, threshold: $("rtThr").value ? Number($("rtThr").value) : undefined };
+  const act = { type: $("rtAct").value, text: $("rtText").value.trim() || undefined, agent: $("rtAct").value === "agent" ? $("rtAgent").value : undefined };
+  try { const r = await api("routines", { name: $("rtName").value.trim(), trigger: trig, action: act }); toast(r.message, "ok"); $("rtName").value = ""; $("rtText").value = ""; await loadRoutines(); load(); } catch (e) { toast(e.message, "err"); }
+}
+
+$("hudBtn").addEventListener("click", openHud);
+$("rtAdd").addEventListener("click", addRoutineForm);
+["rtTrig", "rtAct"].forEach((id) => $(id).addEventListener("change", rtFormSync)); rtFormSync();
+
 // ---------- keys, refresh ----------
 document.addEventListener("keydown", (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("palette").classList.contains("open") ? closePalette() : openPalette(); return; }
+  if (e.key === "Escape" && HUD.on) { closeHud(); return; }
   if (e.key === "Escape") { close(); closeTalk(); closePalette(); closeDetail(); $("drawer").classList.remove("open"); document.activeElement.blur(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") { e.preventDefault(); openDrawer(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); undo(); return; }
@@ -3142,6 +3374,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "/") { e.preventDefault(); $("cap").focus(); }
   else if (/^[1-8]$/.test(e.key)) setTab(TABS[+e.key - 1]);
   else if (e.key === "?") showHelp();
+  else if (e.key.toLowerCase() === "h") (HUD.on ? closeHud() : openHud());
   else if (e.key.toLowerCase() === "t") openTalk();
   else if (e.key.toLowerCase() === "f") { setTab("today", false); $("fstart").click(); }
   else if (e.key.toLowerCase() === "p") { setTab("plan"); planDay(); }
