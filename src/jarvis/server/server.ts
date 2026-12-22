@@ -26,7 +26,7 @@ import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveT
  * server never approves), so other websites can't change your data.
  */
 /** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
-export const API_VERSION = 12;
+export const API_VERSION = 13;
 
 export interface ServerOptions {
   vaultRoot: string;
@@ -133,6 +133,7 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
       applications: vault.list("applications").sort((x, y) => (x.deadline ?? "9999").localeCompare(y.deadline ?? "9999")),
       undo: vault.lastUndoLabel(),
       goals: a.goals(),
+      nudges: a.nudges({ habits: habits.map((h) => ({ id: h.id, name: h.name, today: isScheduled(h, today), done: h.log.includes(today), streak: habitStreak(h, today) })), events: events.filter((e) => DateTime.fromISO(e.start).setZone(a.prefs.timezone).toISODate() === today) }),
       moneyDepth: a.moneyDepth(), xp: a.xp(), autopilot: a.autopilotFeed(8), routinesCount: a.vault.list("routines").filter((r) => r.enabled).length,
       taskStats: a.taskStats(),
       time: a.timeProgress(),
@@ -480,6 +481,13 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
     }
     if (route === "GET /xp") return a.xp();
     if (route === "GET /wrapped") return a.wrapped();
+    if (route === "POST /nudges/reschedule") {
+      const to: "today" | "tomorrow" | "next week" = str("to") === "tomorrow" ? "tomorrow" : str("to") === "next week" ? "next week" : "today";
+      const ids = Array.isArray(body.ids) ? (body.ids as unknown[]).map(String) : [];
+      if (!ids.length) throw new HttpError(400, "No tasks given.");
+      const { moved, day } = await a.rescheduleTasks(ids, to);
+      return { ok: true, message: moved ? `Moved ${moved} task${moved === 1 ? "" : "s"} to ${to === "next week" ? day : to}` : "Already there", moved };
+    }
     if (route === "POST /wrapped/save") {
       const { lines, result } = await a.saveWrapped();
       return { ...reply(result, "Wrapped saved to today's page"), lines };

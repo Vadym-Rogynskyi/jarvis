@@ -90,7 +90,7 @@ describe("life modules", () => {
     expect((await post("stocks", { symbol: "wmt", thesis: "Grocery share gains", stance: "bull", target: 120 })).json.ok).toBe(true);
     expect((await post("applications", { company: "Deloitte", role: "Analytics intern", deadline: "dec 15" })).json.ok).toBe(true);
     const d = await get("dashboard");
-    expect(d.apiVersion).toBe(12);
+    expect(d.apiVersion).toBe(13);
     expect(d.coaching.players[0]).toMatchObject({ name: "Mehetia", sessions: 1 });
     expect(d.coaching.weekMinutes).toBe(90);
     expect(d.stocks[0]).toMatchObject({ symbol: "WMT", stance: "bull", target: 120 });
@@ -205,7 +205,7 @@ describe("v7: goals, journal, training, reading, week, insights, search", () => 
     await start();
     expect((await post("goals", { title: "Land a summer internship", target: "apr 1", milestones: ["Resume", "10 applications"], area: "career" })).json.ok).toBe(true);
     let d = await get("dashboard");
-    expect(d.apiVersion).toBe(12);
+    expect(d.apiVersion).toBe(13);
     const g = d.goals[0];
     expect(g.progress).toMatchObject({ pct: 0, how: "milestones" });
     await post(`goals/${g.id}/update`, { toggle: g.milestones[0].id });
@@ -248,7 +248,7 @@ describe("v8: details everywhere", () => {
     expect(d.item).toMatchObject({ notes: "Use the NPV table", estimateMin: 90 });
     expect(d.history.length).toBeGreaterThanOrEqual(3);
     const dash = await get("dashboard");
-    expect(dash.apiVersion).toBe(12);
+    expect(dash.apiVersion).toBe(13);
     expect(dash.taskStats.subtasksOpen).toBe(1);
     expect(dash.time.year).toBeGreaterThan(90);
     expect((await get("activity?group=Tasks")).items[0].kind).toBe("task.update");
@@ -426,6 +426,22 @@ describe("v11: routines, XP, autopilot", () => {
     expect(w.persona.title).toBeTruthy();
     expect(w.perDay).toHaveLength(7);
     expect((await post("wrapped/save")).status).toBe(200);
+  });
+
+  it("shows nudges with one-tap fixes and tidies up overdue tasks automatically", async () => {
+    await startFx("2026-12-13T07:05");
+    await post("capture", { text: "Old thing due 2026-12-01" });
+    await post("capture", { text: "Another old thing due 2026-12-05" });
+    const d = await get("dashboard");
+    const n = d.nudges.find((x: { id: string }) => x.id === "overdue");
+    expect(n.action.ids.length).toBe(2);
+    expect((await post("nudges/reschedule", { ids: [], to: "today" })).status).toBe(400);
+    const r = await post("nudges/reschedule", { ids: [n.action.ids[0]], to: "tomorrow" });
+    expect(r.json.moved).toBe(1);
+    await post("routines", { name: "Morning tidy-up", icon: "🧹", trigger: { type: "daily", time: "07:00" }, action: { type: "tidy" } });
+    await server.jarvis.tick();
+    expect(notifier.toast).toHaveBeenCalledWith("🧹 Morning tidy-up", "Tidied up: moved 1 overdue task to today");
+    expect((await get("dashboard")).nudges.some((x: { id: string }) => x.id === "overdue")).toBe(false);
   });
 
   it("runs agent routines through the injected agent and saves the answer", async () => {

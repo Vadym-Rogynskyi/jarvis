@@ -298,3 +298,9 @@ The minimum risk per action kind is fixed in `safety/actions.ts` (`POLICY`); a c
 - Scheduled morning brief by email to vadymclaude@gmail.com (Windows Task Scheduler or a worker).
 - A Telegram or SMS bridge and a voice loop.
 - The web app reads the same vault.
+
+## v13 — Jarvis noticed, Mission Map, skins
+- **Jarvis noticed** (Today): Jarvis spots problems (overdue tasks, too much due today, a habit streak about to break, spending pace over budget, goals behind schedule, stale tasks, free time to focus) and offers a one-tap fix for each.
+- **Morning tidy-up** routine: every morning overdue tasks move to today automatically.
+- **Mission Map** (Insights): goals, projects and tasks as a 3D constellation around you, grouped by area; goals show a progress ring, tasks orbit their project. Drag to rotate, click to open.
+- **Skins** (🎨 in the header): Jarvis, Arc Reactor, Aurora, Neon Tokyo, Sunset, Stark Gold, Matrix (with digital rain). Remembered per browser.

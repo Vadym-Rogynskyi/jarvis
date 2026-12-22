@@ -3,6 +3,7 @@ import { portfolio, rebase, replay, thin } from "../core/portfolio";
 import { ACTIONS, TRIGGERS, describeAction, describeTrigger, type RoutineCtx } from "../core/routines";
 import { xpSummary } from "../core/xp";
 import { weeklyWrapped, wrappedLines, type Wrapped } from "../core/wrapped";
+import { nudges } from "../core/nudges";
 import { ALERT_KINDS, checkAlert, describeAlert, marketRecap, marketSession, trajectory, type AlertKind } from "../core/markets";
 import fs from "node:fs";
 import os from "node:os";
@@ -1203,6 +1204,12 @@ export class Assistant {
         message = p.blocks.length ? `Day planned: ${p.blocks.length} blocks, first at ${fmt(p.blocks[0].start)}` : "Nothing to plan today";
         break;
       }
+      case "tidy": {
+        const overdue = this.vault.list("tasks").filter((t) => t.status === "open" && t.due !== undefined && t.due < today);
+        const { moved } = await this.rescheduleTasks(overdue.map((t) => t.id), "today");
+        message = moved ? `Tidied up: moved ${moved} overdue task${moved === 1 ? "" : "s"} to today` : "Nothing overdue: already tidy";
+        break;
+      }
       case "wrapped": {
         pageLines = wrappedLines(this.wrapped());
         message = pageLines[0].replace(/\*\*/g, "");
@@ -1222,6 +1229,36 @@ export class Assistant {
       for (const l of pageLines) this.vault.appendDaily(today, this.dailyHeading(today), section, l);
     } });
     return { routine: updated, message, result };
+  }
+
+  /** "Jarvis noticed": things that need attention now, with one-tap fixes. */
+  nudges(view: { habits: { id: string; name: string; today: boolean; done: boolean; streak: number }[]; events: { start: string; end?: string; allDay?: boolean }[] }) {
+    const now = this.now();
+    const nowMs = now.toMillis();
+    const next = view.events.filter((e) => !e.allDay && Date.parse(e.start) > nowMs).sort((a, b) => a.start.localeCompare(b.start))[0];
+    const inEvent = view.events.some((e) => !e.allDay && Date.parse(e.start) <= nowMs && e.end && Date.parse(e.end) > nowMs);
+    const m = this.money();
+    return nudges({
+      today: this.today(), hour: now.hour, dayOfMonth: now.day, daysInMonth: now.daysInMonth ?? 30,
+      tasks: this.vault.list("tasks"), habits: view.habits, money: { total: m.total, budget: m.budget },
+      goals: this.goals().map((g) => ({ id: g.id, title: g.title, targetDay: g.targetDay, pct: g.progress.pct, createdAt: g.createdAt })),
+      focusToday: this.focusToday(), focusGoal: this.prefs.focus.dailyGoalMin,
+      freeNowMin: inEvent ? 0 : next && DateTime.fromISO(next.start).hasSame(now, "day") ? Math.round((Date.parse(next.start) - nowMs) / 60000) : undefined,
+    });
+  }
+
+  /** One-tap fix: move several tasks to today / tomorrow / next Monday. */
+  async rescheduleTasks(ids: string[], to: "today" | "tomorrow" | "next week"): Promise<{ moved: number; day: string }> {
+    const now = this.now();
+    const day = to === "today" ? this.today() : to === "tomorrow" ? (now.plus({ days: 1 }).toISODate() as string) : (now.plus({ days: 8 - now.weekday }).toISODate() as string);
+    let moved = 0;
+    for (const id of ids.slice(0, 50)) {
+      const t = this.vault.list("tasks").find((x) => x.id === id && x.status === "open");
+      if (!t || t.due === day) continue;
+      await this.moveTask(id, day);
+      moved++;
+    }
+    return { moved, day };
   }
 
   /** Weekly Wrapped for the 7 days ending today. */

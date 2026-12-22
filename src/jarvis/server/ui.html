@@ -790,10 +790,31 @@
   .wcard-g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .wcard-g b { display: block; font-size: 22px; } .wcard-g span { font-size: 12px; opacity: .75; }
   .wbtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; } .wbtn { font: inherit; font-weight: 700; color: #0f172a; background: #fff; border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer; } .wbtn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,.3); }
   @media (max-width: 600px) { .wgrid { grid-template-columns: repeat(2, 1fr); } .wcard-g { grid-template-columns: repeat(2, 1fr); } }
+  /* ---- v13: nudges, mission map, skins ---- */
+  .nudgecard { margin-bottom: 16px; } .nudges { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 10px; }
+  .nudge { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); animation: wup .5s var(--ease) both; animation-delay: var(--d); }
+  .nudge.warn { border-color: rgba(251,146,60,.45); background: linear-gradient(135deg, rgba(251,146,60,.12), transparent 70%), var(--panel-2); }
+  .nudge.good { border-color: rgba(52,211,153,.4); background: linear-gradient(135deg, rgba(52,211,153,.10), transparent 70%), var(--panel-2); }
+  .nudge .nicon { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; background: rgba(255,255,255,.06); flex: none; }
+  .nudge .body { flex: 1; min-width: 0; } .nudge .title { font-weight: 700; } .nudge .btn.small { white-space: nowrap; padding: 7px 12px; font-size: 12.5px; }
+  .skinwrap { position: relative; } .skinmenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; display: none; min-width: 190px; padding: 6px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(18px); box-shadow: 0 20px 50px rgba(0,0,0,.4); }
+  .skinmenu.open { display: grid; gap: 2px; animation: wup .25s var(--ease) both; }
+  .skinopt { display: flex; align-items: center; gap: 10px; font: inherit; font-size: 13px; color: var(--text); background: transparent; border: 0; border-radius: 10px; padding: 8px 10px; cursor: pointer; text-align: left; }
+  .skinopt:hover, .skinopt.on { background: var(--panel-2); } .skinopt.on { font-weight: 700; } .skinopt i { width: 22px; height: 22px; border-radius: 7px; flex: none; box-shadow: 0 0 10px rgba(255,255,255,.15); }
+  .mxcv { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: .22; display: none; }
+  body.skin-arc    { --cyan: #38bdf8; --violet: #0ea5e9; --a1: #0c4a6e; --a2: #075985; --a3: #0e7490; }
+  body.skin-aurora { --cyan: #34d399; --violet: #a78bfa; --a1: #065f46; --a2: #4c1d95; --a3: #0f766e; }
+  body.skin-neon   { --cyan: #f0abfc; --violet: #ec4899; --a1: #831843; --a2: #1e1b4b; --a3: #0e7490; }
+  body.skin-sunset { --cyan: #fb923c; --violet: #f43f5e; --a1: #9a3412; --a2: #9f1239; --a3: #4c1d95; }
+  body.skin-stark  { --cyan: #fbbf24; --violet: #dc2626; --a1: #7f1d1d; --a2: #78350f; --a3: #1c1917; }
+  body.skin-matrix { --cyan: #4ade80; --violet: #16a34a; --a1: #052e16; --a2: #14532d; --a3: #022c22; }
+  body.skin-arc:not(.light) { --bg: #020814; } body.skin-stark:not(.light) { --bg: #0c0806; } body.skin-matrix:not(.light) { --bg: #010a04; } body.skin-neon:not(.light) { --bg: #0a0514; }
+  body.skin-matrix .card, body.skin-matrix .stat { border-color: rgba(74,222,128,.22); } body.skin-stark .card { border-color: rgba(251,191,36,.18); } body.skin-neon .card { border-color: rgba(236,72,153,.22); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .card { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
+<canvas class="mxcv" id="mxCv" aria-hidden="true"></canvas>
 <div class="aurora"><span></span><span></span><span></span></div>
 <div class="grain"></div>
 
@@ -809,6 +830,7 @@
       <div class="wx" id="wx" title="Weather"></div>
       <div class="clock"><div class="t" id="clock">--:--</div><div class="d" id="date"></div></div>
       <button class="gear hudbtn" id="hudBtn" title="J.A.R.V.I.S. HUD (H)">◉</button>
+      <div class="skinwrap"><button class="gear" id="skinBtn" title="Skins">🎨</button><div class="skinmenu" id="skinMenu"></div></div>
       <button class="gear" id="themeBtn" title="Theme: auto / dark / light">🌗</button>
       <button class="gear" id="gearBtn" title="Settings">⚙</button>
       <div class="ring" title="How much of your workday has passed">
@@ -852,6 +874,7 @@
   <main class="view on" data-view="today">
     <section class="card setupcard" id="setupCard" style="display:none;margin-bottom:16px"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Finish setting up Jarvis<span class="grow"></span><span class="count" id="setupCount"></span></h2><div id="setupSteps"></div></section>
     <div class="skyhero"><canvas class="skycv" id="skyCv" aria-hidden="true"></canvas><span class="skylbl" id="skyLbl"></span><section class="hero" id="hero"></section></div>
+    <section class="card nudgecard" id="nudgeWrap"><h2><span class="dot" style="background:#f97316;box-shadow:0 0 10px #f97316"></span>Jarvis noticed<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">one tap to fix</span></h2><div class="nudges" id="nudges"></div></section>
     <div class="stats" id="stats"></div>
     <div class="grid two lvlgrid">
       <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>Level &amp; streak<span class="grow"></span><button class="linkbtn" onclick="openWrapped()">🎬 Weekly Wrapped</button><button class="linkbtn" onclick="setTab('insights')">achievements →</button></h2><div id="lvl"></div></section>
@@ -1076,6 +1099,7 @@
   <main class="view" data-view="insights">
     <div class="itiles" id="itiles"></div>
     <section class="card"><h2><span class="dot" style="background:#fbbf24;box-shadow:0 0 10px #fbbf24"></span>Achievements<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">earned from what you actually get done</span></h2><div class="badges" id="badges"></div></section>
+    <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>Mission map<span class="grow"></span><span class="meta mkgx-hint" style="text-transform:none;letter-spacing:0">goals & projects by area · tasks orbit their project · drag to rotate · click to open</span></h2><div id="mmHost"></div></section>
     <div class="grid">
       <div class="col" style="grid-column: span 2">
         <section class="card"><h2><span class="dot" style="background:#f472b6;box-shadow:0 0 10px #f472b6"></span>12 weeks of days<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">daily score · darker = stronger</span></h2><div id="heat"></div></section>
@@ -1806,13 +1830,13 @@ function renderSources() {
 }
 
 function render() {
-  applyTheme(); moveInd(); renderHero(); try { maybeOrbit(); } catch (e) { console.warn(e); } renderLevel(); renderAutopilot(); if (HUD.on) buildHudPanels(); renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
+  applyTheme(); moveInd(); renderHero(); try { maybeOrbit(); } catch (e) { console.warn(e); } renderLevel(); renderAutopilot(); renderNudges(); if (tab === "insights") renderMissionMap(); if (HUD.on) buildHudPanels(); renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
   renderHeader(); renderSetup(); renderProductivity(); renderTech(); renderGoogle(); if ($("drawer").classList.contains("open")) renderChat(); renderWeather(); renderHabits(); renderCountdowns(); renderMoney(); renderWeek(); renderFocus(); renderTimeline(); renderTasks(); renderPromises(); renderPending(); renderProjects(); renderDeadlines(); renderWorld(); renderFeed(); renderNotes(); renderSources();
   tickClock(); checkReminders(); paintBell();
   $("synced").textContent = "Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-const UI_API_VERSION = 12;
+const UI_API_VERSION = 13;
 function fatal(title, message, hint) {
   $("app").replaceChildren(h("div", { class: "setup" }, h("div", { class: "orb", style: "margin:0 auto 18px" }), h("h1", {}, title), h("p", { class: "sub" }, message), hint, h("p", {}, h("button", { class: "btn", onclick: () => location.reload() }, "Try again"))));
 }
@@ -1962,6 +1986,7 @@ function setTab(id, scroll = true) {
   if (id === "plan") loadMonth();
   if (id === "markets") loadMarkets();
   if (id === "plan") loadRoutines();
+  if (id === "insights") requestAnimationFrame(renderMissionMap);
   if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 document.querySelectorAll("#tabs button[data-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
@@ -3563,6 +3588,131 @@ function saveWrappedImage() {
 $("wrapClose").addEventListener("click", (e) => { e.stopPropagation(); closeWrapped(); });
 $("wrap").addEventListener("click", (e) => { if (e.target.closest("button")) return; const r = $("wrap").getBoundingClientRect(); showSlide(e.clientX - r.left < r.width / 3 ? WR.i - 1 : WR.i + 1); });
 startSky();
+
+// ---------- v13: "Jarvis noticed" (nudges with one-tap fixes) ----------
+function renderNudges() {
+  const list = (D && D.nudges) || [];
+  if (!$("nudges")) return;
+  $("nudgeWrap").style.display = list.length && !(list.length === 1 && list[0].id === "clear" && $("nudgeWrap").dataset.hideClear) ? "" : "none";
+  fill("nudges", list.map((n, k) => h("div", { class: "nudge " + n.tone, style: "--d:" + k * 0.07 + "s" },
+    h("div", { class: "nicon" }, n.icon), h("div", { class: "body" }, h("div", { class: "title" }, n.title), h("div", { class: "meta" }, n.detail)),
+    n.action ? h("button", { class: "btn small" + (n.tone === "warn" ? "" : " ghost"), onclick: (e) => runNudge(n, e.currentTarget) }, n.action.label) : null)));
+}
+async function runNudge(n, btn) {
+  const a = n.action; if (!a) return;
+  btn.disabled = true;
+  try {
+    if (a.type === "reschedule") { const r = await api("nudges/reschedule", { ids: a.ids, to: a.to }); toast(r.message, "ok"); }
+    else if (a.type === "habit_check") { const r = await api("habits/" + a.id + "/check", {}); toast(r.message || "Checked off ✅", "ok"); }
+    else if (a.type === "start_focus") {
+      setTab("today", false);
+      if (!F.running) { F.total = F.left = a.minutes * 60; F.custom = true; if (a.taskId && $("ftask").querySelector('option[value="' + a.taskId + '"]')) $("ftask").value = a.taskId; saveF(); drawFocus(); $("fstart").click(); }
+      $("focusCard").scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "center" });
+      btn.disabled = false; return;
+    } else if (a.type === "open") { setTab(a.tab); btn.disabled = false; return; }
+    await load();
+  } catch (e) { toast(e.message, "err"); btn.disabled = false; }
+}
+
+// ---------- v13: Mission Map (goals, projects and tasks as a 3D constellation) ----------
+const MM = { sc: null, sig: "" };
+const AREA_COL = { school: "#60a5fa", tennis: "#34d399", coaching: "#34d399", finance: "#fbbf24", money: "#fbbf24", career: "#f472b6", health: "#fb7185", personal: "#a78bfa", club: "#22d3ee", work: "#f97316" };
+const areaCol = (a) => AREA_COL[a] || ["#22d3ee", "#a78bfa", "#f472b6", "#fbbf24", "#34d399", "#60a5fa"][[...(a || "x")].reduce((s, c) => s + c.charCodeAt(0), 0) % 6];
+function renderMissionMap() {
+  const host = $("mmHost"); if (!host || !D) return;
+  const goals = (D.goals || []).filter((g) => g.status !== "done"), projects = (D.projects || []).filter((p) => p.status === "active"), tasks = (D.tasks || []).filter((t) => t.status === "open");
+  const sig = JSON.stringify([goals.map((g) => g.id + g.progress.pct), projects.map((p) => p.slug + p.open), tasks.length]);
+  if (sig === MM.sig && host.firstChild) return; MM.sig = sig;
+  const areas = [...new Set([...goals.map((g) => g.area || "personal"), ...projects.map((p) => p.area || "personal")])];
+  if (!areas.length && !tasks.length) return fill("mmHost", h("div", { class: "empty" }, "Add a goal or a project and your mission map lights up."));
+  const nodes = [], links = [];
+  const nA = Math.max(1, areas.length);
+  areas.forEach((a, ai) => {
+    const ang = (ai / nA) * Math.PI * 2, col = areaCol(a);
+    nodes.push({ kind: "area", label: a.toUpperCase(), col, pos: [Math.cos(ang) * 1.25, -0.55, Math.sin(ang) * 1.25] });
+    const mine = [...projects.filter((p) => (p.area || "personal") === a).map((p) => ({ kind: "project", id: p.slug, label: p.name, col, size: 0.05 + Math.min(0.05, (p.open || 0) * 0.008), sub: (p.open || 0) + " open" + (p.deadline ? " · due " + p.deadline : "") })),
+      ...goals.filter((g) => (g.area || "personal") === a).map((g) => ({ kind: "goal", id: g.id, label: g.title, col, size: 0.06, pct: g.progress.pct, sub: g.progress.pct + "% · " + (g.progress.label || "") }))];
+    mine.forEach((n, k) => {
+      const spread = (k - (mine.length - 1) / 2) * 0.42, r = 0.95 + (k % 2) * 0.18, a2 = ang + spread / r;
+      n.pos = [Math.cos(a2) * r, 0.15 + (k % 3) * 0.22 - 0.1, Math.sin(a2) * r]; nodes.push(n); links.push([nodes.length - 1, 0, col]);
+    });
+  });
+  // tasks orbit their project, the rest drift in an outer belt
+  const belt = [];
+  tasks.slice(0, 80).forEach((t, k) => {
+    const parent = nodes.find((n) => n.kind === "project" && n.id === t.project);
+    const node = { kind: "task", id: t.id, label: t.title, col: t.priority === "urgent" || t.priority === "high" ? "#fb7185" : t.due && t.due < D.today ? "#fbbf24" : "#e2e8f0", sub: (t.priority || "normal") + (t.due ? " · due " + t.due : ""), parent, phase: k * 1.7, orbit: 0.16 + (k % 3) * 0.04 };
+    if (!parent) { node.belt = belt.length; belt.push(node); }
+    nodes.push(node);
+  });
+  const tip = h("div", { class: "gxtip" }), wrap = h("div", { class: "gxwrap" });
+  fill("mmHost", wrap, h("div", { class: "tleg" }, h("span", { style: "--c:#fff" }, "you"), h("span", { style: "--c:#a78bfa" }, "goals (ring = progress)"), h("span", { style: "--c:#60a5fa" }, "projects"), h("span", { style: "--c:#fb7185" }, "high-priority tasks"), h("span", { style: "--c:#fbbf24" }, "overdue"), h("span", { style: "--c:#e2e8f0" }, "other tasks")), tip);
+  let shown = [];
+  MM.sc = scene3d(wrap, (ctx, cam, t, W, H, hover) => {
+    const txt = cssVar("--text", "#e6edf7"), tt = t / 1000;
+    // area index: areas live at index 0..nA-1 in nodes order? find their positions
+    const P = nodes.map((n) => {
+      if (n.kind === "task") {
+        if (n.parent) { const a = tt * 0.5 + n.phase, p = n.parent.pos; return [p[0] + Math.cos(a) * n.orbit, p[1] + Math.sin(a * 1.3) * 0.06, p[2] + Math.sin(a) * n.orbit]; }
+        const a = tt * 0.06 + (n.belt / Math.max(1, belt.length)) * Math.PI * 2; return [Math.cos(a) * 1.7, -0.05 + Math.sin(a * 3) * 0.08, Math.sin(a) * 1.7];
+      }
+      return n.pos;
+    });
+    // center: you
+    const c = cam.proj(0, 0, 0);
+    // links from each area's planets to the center, and planets to area markers
+    nodes.forEach((n, i) => { if (n.kind === "project" || n.kind === "goal") { const a = cam.proj(...P[i]); ctx.strokeStyle = n.col; ctx.globalAlpha = 0.28; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(a.x, a.y); ctx.stroke(); ctx.globalAlpha = 1; } });
+    // belt ring
+    ctx.strokeStyle = "rgba(148,163,184,.18)"; ctx.setLineDash([3, 6]); ctx.beginPath(); for (let k = 0; k <= 64; k++) { const a = (k / 64) * Math.PI * 2, p = cam.proj(Math.cos(a) * 1.7, -0.05, Math.sin(a) * 1.7); k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke(); ctx.setLineDash([]);
+    const items = nodes.map((n, i) => ({ n, p: cam.proj(...P[i]) })).sort((a, b) => b.p.z - a.p.z);
+    shown = items;
+    glowBall(ctx, c.x, c.y, c.s * 0.09 * (1 + 0.04 * Math.sin(tt * 2)), "#7c3aed");
+    ctx.fillStyle = "#fff"; ctx.font = "800 " + Math.max(10, c.s * 0.045) + "px Inter, Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText("YOU", c.x, c.y + c.s * 0.016); ctx.textAlign = "start";
+    let near = null; if (hover) for (const it of items) { if (it.n.kind === "area") continue; const d = Math.hypot(hover.x - it.p.x, hover.y - it.p.y); if (d < 16 && (!near || d < near.d)) near = { ...it, d }; }
+    for (const { n, p } of items) {
+      if (n.kind === "area") { ctx.font = "800 10.5px Inter, Segoe UI, sans-serif"; ctx.fillStyle = n.col; ctx.globalAlpha = 0.85; ctx.textAlign = "center"; ctx.fillText(n.label, p.x, p.y); ctx.textAlign = "start"; ctx.globalAlpha = 1; continue; }
+      const r = n.kind === "task" ? Math.max(2.5, p.s * 0.014) : Math.max(6, p.s * n.size);
+      glowBall(ctx, p.x, p.y, r, n.col, n.kind === "task" ? 0.85 : 1);
+      if (n.kind === "goal") { ctx.strokeStyle = "rgba(255,255,255,.2)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, r + 5, 0, 6.283); ctx.stroke(); ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.arc(p.x, p.y, r + 5, -Math.PI / 2, -Math.PI / 2 + (n.pct / 100) * 6.283); ctx.stroke(); }
+      if (n.kind !== "task") { ctx.font = "700 11.5px Inter, Segoe UI, sans-serif"; ctx.fillStyle = txt; ctx.textAlign = "center"; ctx.fillText(n.label.length > 26 ? n.label.slice(0, 25) + "…" : n.label, p.x, p.y - r - 8); ctx.textAlign = "start"; }
+    }
+    if (near) { tip.style.display = "block"; tip.style.left = Math.min(W - 200, near.p.x + 12) + "px"; tip.style.top = Math.max(0, near.p.y - 18) + "px"; tip.replaceChildren(h("b", {}, near.n.label), h("div", { class: "meta" }, near.n.kind + " · " + (near.n.sub || "")), h("div", { class: "meta" }, "click to open")); } else tip.style.display = "none";
+  }, { label: "3D mission map", animate: true, yaw: -0.4, pitch: 0.55, scale: (w) => (w < 560 ? 0.3 : 0.27), height: (w) => Math.max(340, Math.min(540, Math.round(w * 0.5))),
+    onClick: (pt) => { const hit = shown.find((it) => it.n.kind !== "area" && Math.hypot(pt.x - it.p.x, pt.y - it.p.y) < 16); if (hit) openDetail(hit.n.kind, hit.n.id); } });
+}
+
+// ---------- v13: skins ----------
+const SKINS = [["jarvis", "Jarvis", "#22d3ee", "#8b5cf6"], ["arc", "Arc Reactor", "#38bdf8", "#0ea5e9"], ["aurora", "Aurora", "#34d399", "#a78bfa"], ["neon", "Neon Tokyo", "#f0abfc", "#ec4899"], ["sunset", "Sunset", "#fb923c", "#f43f5e"], ["stark", "Stark Gold", "#fbbf24", "#dc2626"], ["matrix", "Matrix", "#4ade80", "#16a34a"]];
+let SKIN = "jarvis";
+try { SKIN = localStorage.getItem("jarvis.skin") || "jarvis"; } catch {}
+function applySkin(id) {
+  SKIN = SKINS.some((s) => s[0] === id) ? id : "jarvis";
+  SKINS.forEach((s) => document.body.classList.toggle("skin-" + s[0], s[0] === SKIN && SKIN !== "jarvis"));
+  try { localStorage.setItem("jarvis.skin", SKIN); } catch {}
+  matrixRain(SKIN === "matrix");
+  if ($("skinMenu")) fill("skinMenu", SKINS.map(([k, name, a, b]) => h("button", { class: "skinopt" + (k === SKIN ? " on" : ""), onclick: (e) => { e.stopPropagation(); applySkin(k); toast("Skin: " + name, "ok"); } }, h("i", { style: "background:linear-gradient(135deg," + a + "," + b + ")" }), name)));
+}
+let MX = 0;
+function matrixRain(on) {
+  const cv = $("mxCv");
+  if (!on) { cancelAnimationFrame(MX); MX = 0; cv.style.display = "none"; return; }
+  cv.style.display = "block"; if (MX || RM) return;
+  const chars = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ0123456789JARVIS$%#".split("");
+  let cols = [], last = 0;
+  const step = (t) => {
+    MX = requestAnimationFrame(step);
+    if (t - last < 55 || document.hidden) return; last = t;
+    const W = innerWidth, H = innerHeight, fs = 16, ctx = cv.getContext("2d");
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cols = Array.from({ length: Math.ceil(W / fs) }, () => Math.random() * -50); }
+    ctx.fillStyle = "rgba(1,10,4,.10)"; ctx.fillRect(0, 0, W, H); ctx.font = fs + "px monospace";
+    cols.forEach((y, i) => { ctx.fillStyle = Math.random() < 0.04 ? "#d1fae5" : "#22c55e"; ctx.fillText(chars[(Math.random() * chars.length) | 0], i * fs, y * fs); cols[i] = y * fs > H && Math.random() > 0.975 ? 0 : y + 1; });
+  };
+  MX = requestAnimationFrame(step);
+}
+
+$("skinBtn").addEventListener("click", (e) => { e.stopPropagation(); $("skinMenu").classList.toggle("open"); });
+document.addEventListener("click", () => $("skinMenu").classList.remove("open"));
+applySkin(SKIN);
 
 // ---------- keys, refresh ----------
 document.addEventListener("keydown", (e) => {
