@@ -5,8 +5,8 @@
  */
 import type { DateTime } from "luxon";
 
-export const TRIGGERS = ["daily", "weekdays", "weekly", "market_close", "rain_tomorrow", "overdue"] as const;
-export const ACTIONS = ["task", "note", "notify", "review", "briefing", "agent", "plan_day", "wrapped", "tidy"] as const;
+export const TRIGGERS = ["daily", "weekdays", "weekly", "market_close", "rain_tomorrow", "overdue", "monthly"] as const;
+export const ACTIONS = ["task", "note", "notify", "review", "briefing", "agent", "plan_day", "wrapped", "tidy", "rewind"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 export type ActionType = (typeof ACTIONS)[number];
 
@@ -14,7 +14,7 @@ export type RoutineLike = {
   id: string;
   name: string;
   enabled: boolean;
-  trigger: { type: TriggerType; time?: string; weekday?: number; threshold?: number };
+  trigger: { type: TriggerType; time?: string; weekday?: number; threshold?: number; monthday?: number };
   action: { type: ActionType; text?: string; agent?: string };
   lastRunAt?: string;
 };
@@ -46,6 +46,7 @@ export function describeTrigger(t: RoutineLike["trigger"]): string {
     case "market_close": return "After the US market closes";
     case "rain_tomorrow": return `If rain tomorrow is ${t.threshold ?? 50}%+ (checked at ${fmtTime(t.time ?? "20:00")})`;
     case "overdue": return `If ${t.threshold ?? 1}+ tasks are overdue (checked at ${fmtTime(t.time ?? "09:00")})`;
+    case "monthly": return `Every month on day ${t.monthday ?? 1} at ${fmtTime(t.time ?? "09:00")}`;
   }
 }
 
@@ -61,6 +62,7 @@ export function describeAction(a: RoutineLike["action"]): string {
     case "plan_day": return "plan my day around my events and save it";
     case "wrapped": return "make my Weekly Wrapped and save it";
     case "tidy": return "move overdue tasks to today";
+    case "rewind": return "save my year-so-far Rewind";
   }
 }
 
@@ -77,6 +79,7 @@ export function routineDue(r: RoutineLike, c: RoutineCtx): string | undefined {
     case "weekly": return c.now.weekday === (r.trigger.weekday ?? 7) && at("18:00") ? "scheduled" : undefined;
     case "market_close": return c.marketClosedToday ? "market closed" : undefined;
     case "rain_tomorrow": return at("20:00") && (c.rainTomorrowPct ?? 0) >= (r.trigger.threshold ?? 50) ? `rain ${c.rainTomorrowPct}% tomorrow` : undefined;
+    case "monthly": return c.now.day === (r.trigger.monthday ?? 1) && at("09:00") ? "scheduled" : undefined;
     case "overdue": return at("09:00") && c.overdueCount >= (r.trigger.threshold ?? 1) ? `${c.overdueCount} overdue` : undefined;
   }
 }
@@ -92,5 +95,6 @@ export const ROUTINE_TEMPLATES: { name: string; icon: string; trigger: RoutineLi
   { name: "Morning briefing saved", icon: "☀", trigger: { type: "weekdays", time: "07:30" }, action: { type: "briefing" } },
   { name: "Morning auto-plan", icon: "🧭", trigger: { type: "weekdays", time: "07:45" }, action: { type: "plan_day" } },
   { name: "Morning tidy-up", icon: "🧹", trigger: { type: "daily", time: "07:00" }, action: { type: "tidy" } },
+  { name: "Monthly Rewind", icon: "🎆", trigger: { type: "monthly", monthday: 1, time: "09:00" }, action: { type: "rewind" } },
   { name: "Sunday Wrapped", icon: "🎬", trigger: { type: "weekly", weekday: 7, time: "20:00" }, action: { type: "wrapped" } },
 ];

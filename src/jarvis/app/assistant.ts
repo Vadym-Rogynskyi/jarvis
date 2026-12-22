@@ -2,7 +2,7 @@ import { chartSeries, technicals } from "../core/indicators";
 import { portfolio, rebase, replay, thin } from "../core/portfolio";
 import { ACTIONS, TRIGGERS, describeAction, describeTrigger, type RoutineCtx } from "../core/routines";
 import { xpSummary } from "../core/xp";
-import { weeklyWrapped, wrappedLines, type Wrapped } from "../core/wrapped";
+import { weeklyWrapped, wrappedLines, yearWrapped, yearLines, type Wrapped, type YearWrapped } from "../core/wrapped";
 import { nudges } from "../core/nudges";
 import { ALERT_KINDS, checkAlert, describeAlert, marketRecap, marketSession, trajectory, type AlertKind } from "../core/markets";
 import fs from "node:fs";
@@ -1210,6 +1210,11 @@ export class Assistant {
         message = moved ? `Tidied up: moved ${moved} overdue task${moved === 1 ? "" : "s"} to today` : "Nothing overdue: already tidy";
         break;
       }
+      case "rewind": {
+        pageLines = yearLines(this.yearWrapped());
+        message = pageLines[0].replace(/\*\*/g, "");
+        break;
+      }
       case "wrapped": {
         pageLines = wrappedLines(this.wrapped());
         message = pageLines[0].replace(/\*\*/g, "");
@@ -1225,7 +1230,7 @@ export class Assistant {
     const updated = { ...r, lastRunAt: this.nowIso(), runCount: r.runCount + 1, lastResult: message.slice(0, 200), updatedAt: this.nowIso() };
     const result = await this.run({ kind: "routine.run", risk: "local_write", summary: `${r.icon ? r.icon + " " : ""}${r.name}: ${message}${reason !== "manual" ? ` (${reason})` : ""}`, payload: { id, reason }, apply: () => {
       this.vault.upsert("routines", updated);
-      const section = r.action.type === "plan_day" ? "Plan" : r.action.type === "wrapped" ? "Wrapped" : "Autopilot";
+      const section = r.action.type === "plan_day" ? "Plan" : r.action.type === "wrapped" ? "Wrapped" : r.action.type === "rewind" ? "Rewind" : "Autopilot";
       for (const l of pageLines) this.vault.appendDaily(today, this.dailyHeading(today), section, l);
     } });
     return { routine: updated, message, result };
@@ -1270,6 +1275,22 @@ export class Assistant {
     });
   }
 
+  /** Year Rewind for a calendar year (default: this year, up to today). */
+  yearWrapped(year?: number): YearWrapped {
+    const zone = this.prefs.timezone;
+    return yearWrapped({
+      entries: this.vault.audit(), expenses: this.vault.list("expenses"), equity: this.vault.list("equity"), today: this.today(), year,
+      dayOf: (iso) => DateTime.fromISO(iso).setZone(zone).toISODate() ?? iso.slice(0, 10), hourOf: (iso) => DateTime.fromISO(iso).setZone(zone).hour,
+    });
+  }
+
+  async saveYear(year?: number): Promise<{ lines: string[]; result: ActionResult }> {
+    const lines = yearLines(this.yearWrapped(year));
+    const today = this.today();
+    const result = await this.run({ kind: "wrapped.year", risk: "local_write", summary: `Year Rewind saved to ${today}`, payload: { lines }, apply: () => { for (const l of lines) this.vault.appendDaily(today, this.dailyHeading(today), "Rewind", l); } });
+    return { lines, result };
+  }
+
   async saveWrapped(): Promise<{ lines: string[]; result: ActionResult }> {
     const lines = wrappedLines(this.wrapped());
     const today = this.today();
@@ -1284,7 +1305,7 @@ export class Assistant {
 
   /** What Jarvis did on its own: routine runs, alerts, recaps, snapshots, saved briefings and backups. */
   autopilotFeed(limit = 25) {
-    const kinds = new Set(["routine.run", "alert.fired", "market.recap", "equity.snapshot", "briefing.save", "backup.create", "review.save", "digest.save", "wrapped.save"]);
+    const kinds = new Set(["routine.run", "alert.fired", "market.recap", "equity.snapshot", "briefing.save", "backup.create", "review.save", "digest.save", "wrapped.save", "wrapped.year"]);
     return this.vault.audit().filter((e) => kinds.has(e.kind) && e.outcome === "applied").slice(-limit).reverse().map((e) => ({ at: e.at, kind: e.kind, summary: e.summary }));
   }
 

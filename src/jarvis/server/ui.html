@@ -810,6 +810,33 @@
   body.skin-matrix { --cyan: #4ade80; --violet: #16a34a; --a1: #052e16; --a2: #14532d; --a3: #022c22; }
   body.skin-arc:not(.light) { --bg: #020814; } body.skin-stark:not(.light) { --bg: #0c0806; } body.skin-matrix:not(.light) { --bg: #010a04; } body.skin-neon:not(.light) { --bg: #0a0514; }
   body.skin-matrix .card, body.skin-matrix .stat { border-color: rgba(74,222,128,.22); } body.skin-stark .card { border-color: rgba(251,191,36,.18); } body.skin-neon .card { border-color: rgba(236,72,153,.22); }
+  /* ---- v14: Year Rewind, Zen mode ---- */
+  .rwban { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 16px 18px; border-radius: 20px; color: #fff; background: linear-gradient(120deg, #4c1d95, #be185d 45%, #0e7490); background-size: 200% 200%; animation: wgrad 10s ease infinite; box-shadow: 0 16px 50px rgba(124,58,237,.35); }
+  .rwban .rwtxt { flex: 1; display: grid; gap: 2px; position: relative; } .rwban .rwtxt b { font-size: 17px; } .rwban .rwtxt span { opacity: .85; font-size: 13px; }
+  .rwban .btn { position: relative; background: #fff; color: #0f172a; } .rwban .x { position: relative; color: #fff; }
+  .rwfx { position: absolute; inset: 0; pointer-events: none; } .rwfx i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fde68a; box-shadow: 0 0 12px #fde68a; animation: rwpop 3.2s ease-out infinite; }
+  .rwfx i:nth-child(1) { left: 62%; top: 30%; } .rwfx i:nth-child(2) { left: 74%; top: 60%; animation-delay: .7s; background: #f0abfc; box-shadow: 0 0 12px #f0abfc; } .rwfx i:nth-child(3) { left: 84%; top: 25%; animation-delay: 1.4s; } .rwfx i:nth-child(4) { left: 52%; top: 70%; animation-delay: 2.1s; background: #67e8f9; box-shadow: 0 0 12px #67e8f9; } .rwfx i:nth-child(5) { left: 92%; top: 55%; animation-delay: 2.6s; }
+  @keyframes rwpop { 0% { transform: scale(.2); opacity: 0; } 15% { opacity: 1; } 100% { transform: scale(5); opacity: 0; } }
+  .rwyear { font-size: clamp(90px, 22vw, 220px); font-weight: 900; line-height: .9; letter-spacing: -.06em; background: linear-gradient(90deg, #67e8f9, #f0abfc, #fde68a, #67e8f9); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: rwshine 6s linear infinite; filter: drop-shadow(0 10px 40px rgba(240,171,252,.35)); }
+  @keyframes rwshine { to { background-position: 300% 0; } }
+  .rwwide { width: min(980px, 94vw); } .rw3d { margin: 6px auto 0; border-radius: 20px; overflow: hidden; }
+  .rwbars { width: min(620px, 90vw); gap: 6px; }
+  .rwheat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; justify-content: center; margin: 18px auto 6px; width: min(940px, 92vw); }
+  .rwcell { display: block; width: clamp(6px, 1.55vw, 17px); aspect-ratio: 1; border-radius: 3px; background: rgba(253,230,138,var(--a)); box-shadow: 0 0 6px rgba(253,230,138,calc(var(--a) * .6)); }
+  .rwcell.pad { visibility: hidden; } .rwcell.fut { background: rgba(255,255,255,.05); box-shadow: none; }
+  .wslide.on .rwcell { animation: rwcin .4s ease both; animation-delay: var(--d); } @keyframes rwcin { from { opacity: 0; transform: scale(.2); } }
+  .rwcats { display: grid; gap: 8px; margin: 22px auto 0; width: min(380px, 86vw); } .rwcats div { display: flex; justify-content: space-between; padding: 10px 16px; border-radius: 14px; background: rgba(255,255,255,.12); font-size: 18px; }
+  .wslide.on .rwcats div { animation: wup .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
+  .zenov { position: fixed; inset: 0; z-index: 96; display: none; background: #03050d; color: #fff; } .zenov.open { display: block; animation: hudin .5s ease; }
+  .zenov canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .zui { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; padding-top: 4vh; }
+  .zbreath { font-size: 13px; font-weight: 700; letter-spacing: .4em; text-transform: uppercase; opacity: .7; margin-bottom: 6px; }
+  .ztime { font-size: clamp(64px, 12vw, 128px); font-weight: 200; letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-shadow: 0 0 40px rgba(103,232,249,.35); }
+  .ztask { font-size: 18px; opacity: .8; margin-top: 4px; max-width: 80vw; }
+  .zctl { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .zbtn { font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 10px 18px; cursor: pointer; backdrop-filter: blur(8px); }
+  .zbtn:hover { background: rgba(255,255,255,.2); } select.zbtn { width: auto; margin: 0; } select.zbtn option { color: #0f172a; }
+  @media (max-width: 600px) { .rwban { flex-wrap: wrap; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .card { opacity: 1; transform: none; } }
 </style>
 </head>
@@ -874,10 +901,11 @@
   <main class="view on" data-view="today">
     <section class="card setupcard" id="setupCard" style="display:none;margin-bottom:16px"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Finish setting up Jarvis<span class="grow"></span><span class="count" id="setupCount"></span></h2><div id="setupSteps"></div></section>
     <div class="skyhero"><canvas class="skycv" id="skyCv" aria-hidden="true"></canvas><span class="skylbl" id="skyLbl"></span><section class="hero" id="hero"></section></div>
+    <section class="rwban" id="rwBan" style="display:none"><div class="rwfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="rwtxt"><b>🎆 Your Year Rewind is ready</b><span>Your whole year in numbers, pixels and a 3D helix, story style.</span></div><button class="btn" id="rwBanGo">Watch it ▶</button><button class="x" id="rwBanX" title="Hide">×</button></section>
     <section class="card nudgecard" id="nudgeWrap"><h2><span class="dot" style="background:#f97316;box-shadow:0 0 10px #f97316"></span>Jarvis noticed<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">one tap to fix</span></h2><div class="nudges" id="nudges"></div></section>
     <div class="stats" id="stats"></div>
     <div class="grid two lvlgrid">
-      <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>Level &amp; streak<span class="grow"></span><button class="linkbtn" onclick="openWrapped()">🎬 Weekly Wrapped</button><button class="linkbtn" onclick="setTab('insights')">achievements →</button></h2><div id="lvl"></div></section>
+      <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>Level &amp; streak<span class="grow"></span><button class="linkbtn" onclick="openWrapped()">🎬 Weekly Wrapped</button><button class="linkbtn" onclick="openRewind()">🎆 Year Rewind</button><button class="linkbtn" onclick="setTab('insights')">achievements →</button></h2><div id="lvl"></div></section>
       <section class="card"><h2><span class="dot" style="background:#22d3ee;box-shadow:0 0 10px #22d3ee"></span>Autopilot<span class="grow"></span><button class="linkbtn" onclick="setTab('plan')">routines →</button></h2><div class="aphead" id="apHead"></div><div id="apFeed"></div></section>
     </div>
     <section class="card orbitcard"><h2><span class="dot" style="background:#f97316;box-shadow:0 0 10px #f97316"></span>Your day in 3D<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">24-hour dial · drag to rotate · Ctrl+scroll to zoom · the orange hand is now</span></h2><div id="orbitHost"></div></section>
@@ -908,7 +936,7 @@
             <div>
               <div class="seg" id="fpresets"><button data-m="15">15</button><button data-m="25">25</button><button data-m="50">50</button><button data-m="90">90</button></div>
               <select id="ftask"><option value="">What are you working on?</option></select>
-              <div style="display:flex;gap:8px"><button class="btn" id="fstart">Start</button><button class="btn ghost" id="freset">Reset</button><select id="fsound" title="Focus sound" style="margin:0;flex:1"><option value="">🔇 No sound</option><option value="brown">🌊 Brown noise</option><option value="rain">🌧 Rain</option><option value="waves">🏖 Waves</option></select></div>
+              <div style="display:flex;gap:8px"><button class="btn" id="fstart">Start</button><button class="btn ghost" id="freset">Reset</button><button class="btn ghost" id="zenBtn" title="Zen mode (Z): full-screen focus">🧘</button><select id="fsound" title="Focus sound" style="margin:0;flex:1"><option value="">🔇 No sound</option><option value="brown">🌊 Brown noise</option><option value="rain">🌧 Rain</option><option value="waves">🏖 Waves</option></select></div>
               <div class="meta" style="margin-top:10px" id="fgoal"></div>
               <div class="bar"><i id="fgoalbar"></i></div>
             </div>
@@ -935,11 +963,11 @@
       <div id="rtList"></div>
       <div class="inline open ptform rtform">
         <input id="rtName" placeholder="Routine name" style="flex:1 1 160px" />
-        <select id="rtTrig" style="flex:0 1 170px"><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekly">Every week on…</option><option value="market_close">After market close</option><option value="rain_tomorrow">If rain tomorrow</option><option value="overdue">If tasks overdue</option></select>
+        <select id="rtTrig" style="flex:0 1 170px"><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekly">Every week on…</option><option value="market_close">After market close</option><option value="rain_tomorrow">If rain tomorrow</option><option value="overdue">If tasks overdue</option><option value="monthly">Monthly on the 1st</option></select>
         <select id="rtDay" style="flex:0 1 90px;display:none"><option value="1">Mon</option><option value="2">Tue</option><option value="3">Wed</option><option value="4">Thu</option><option value="5">Fri</option><option value="6">Sat</option><option value="7" selected>Sun</option></select>
         <input id="rtTime" type="time" value="18:00" style="flex:0 1 110px" />
         <input id="rtThr" placeholder="Rain %" inputmode="numeric" style="flex:0 1 110px;display:none" />
-        <select id="rtAct" style="flex:0 1 170px"><option value="notify">→ Notify me</option><option value="task">→ Add a task</option><option value="note">→ Write on today's page</option><option value="review">→ Save weekly review</option><option value="briefing">→ Save briefing</option><option value="agent">→ Ask an agent</option></select>
+        <select id="rtAct" style="flex:0 1 170px"><option value="notify">→ Notify me</option><option value="task">→ Add a task</option><option value="note">→ Write on today's page</option><option value="review">→ Save weekly review</option><option value="briefing">→ Save briefing</option><option value="agent">→ Ask an agent</option><option value="plan_day">→ Plan my day</option><option value="tidy">→ Tidy overdue tasks</option><option value="wrapped">→ Weekly Wrapped</option><option value="rewind">→ Year Rewind</option></select>
         <select id="rtAgent" style="flex:0 1 130px;display:none"><option value="research">Researcher</option><option value="planner">Planner</option><option value="money">Money</option><option value="coach">Coach</option></select>
         <input id="rtText" placeholder="Notification text" style="flex:2 1 220px" />
         <button class="btn" id="rtAdd">Add routine</button>
@@ -1153,6 +1181,8 @@
 <div class="modal" id="modal"><div class="dialog" id="dialog"></div></div>
 
 <div class="wrapd" id="wrap" aria-hidden="true" role="dialog" aria-label="Weekly Wrapped"><div class="wprog" id="wrapProg"></div><button class="wclose" id="wrapClose" title="Close (Esc)">✕</button><div class="wstage" id="wrapStage"></div></div>
+<div class="zenov" id="zen" aria-hidden="true" role="dialog" aria-label="Zen focus mode"><canvas id="zenCv"></canvas><div class="zui"><div class="zbreath" id="zenBreath">breathe in</div><div class="ztime" id="zenTime">25:00</div><div class="ztask" id="zenTask"></div>
+  <div class="zctl"><button class="zbtn" id="zenGo">Start focus</button><select class="zbtn" id="zenSnd" title="Sound"><option value="">🔇 Silence</option><option value="brown">🌊 Brown noise</option><option value="rain">🌧 Rain</option><option value="waves">🏖 Waves</option></select><button class="zbtn" id="zenX" title="Exit (Esc)">Exit</button></div></div></div>
 <div class="hud" id="hud" aria-hidden="true" role="dialog" aria-label="Jarvis HUD"><canvas id="hudCv"></canvas><div class="hudui" id="hudUi"></div></div>
 <script>
 "use strict";
@@ -1830,13 +1860,13 @@ function renderSources() {
 }
 
 function render() {
-  applyTheme(); moveInd(); renderHero(); try { maybeOrbit(); } catch (e) { console.warn(e); } renderLevel(); renderAutopilot(); renderNudges(); if (tab === "insights") renderMissionMap(); if (HUD.on) buildHudPanels(); renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
+  applyTheme(); moveInd(); renderHero(); try { maybeOrbit(); } catch (e) { console.warn(e); } renderLevel(); renderAutopilot(); renderNudges(); renderRewindBanner(); if (tab === "insights") renderMissionMap(); if (HUD.on) buildHudPanels(); renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
   renderHeader(); renderSetup(); renderProductivity(); renderTech(); renderGoogle(); if ($("drawer").classList.contains("open")) renderChat(); renderWeather(); renderHabits(); renderCountdowns(); renderMoney(); renderWeek(); renderFocus(); renderTimeline(); renderTasks(); renderPromises(); renderPending(); renderProjects(); renderDeadlines(); renderWorld(); renderFeed(); renderNotes(); renderSources();
   tickClock(); checkReminders(); paintBell();
   $("synced").textContent = "Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-const UI_API_VERSION = 13;
+const UI_API_VERSION = 14;
 function fatal(title, message, hint) {
   $("app").replaceChildren(h("div", { class: "setup" }, h("div", { class: "orb", style: "margin:0 auto 18px" }), h("h1", {}, title), h("p", { class: "sub" }, message), hint, h("p", {}, h("button", { class: "btn", onclick: () => location.reload() }, "Try again"))));
 }
@@ -2501,6 +2531,9 @@ function commands() {
   const c = (icon, title, run, kw = "") => ({ group: "Commands", icon, title, run, kw });
   return [
     ...TABS.map((t, i) => c(["☀", "🗓", "🎾", "📈", "📰", "📊", "🕘"][i], "Go to " + t[0].toUpperCase() + t.slice(1), () => setTab(t), "tab open " + (i + 1))),
+    c("🎆", "Year Rewind", openRewind, "year review wrapped 2026 recap"),
+    c("🎬", "Weekly Wrapped", openWrapped, "week recap story"),
+    c("🧘", "Zen focus mode", openZen, "fullscreen calm breathe"),
     c("▶", "Start a focus session", () => { setTab("today", false); if (!F.running) $("fstart").click(); }, "pomodoro timer"),
     c("✦", "Plan my day", () => { setTab("plan"); planDay(); }, "schedule"),
     c("🗣", "Talk to Jarvis", openTalk, "voice speak"),
@@ -3414,9 +3447,9 @@ function renderRoutines() {
 }
 async function rtAct(id, what) { try { const r = await api("routines/" + id + "/" + what, {}); toast(r.message, "ok"); await loadRoutines(); load(); } catch (e) { toast(e.message, "err"); } }
 async function addRoutineTpl(t) { try { const r = await api("routines", t); toast(r.message, "ok"); await loadRoutines(); load(); } catch (e) { toast(e.message, "err"); } }
-function rtFormSync() { const t = $("rtTrig").value, a = $("rtAct").value; $("rtDay").style.display = t === "weekly" ? "" : "none"; $("rtTime").style.display = t === "market_close" ? "none" : ""; $("rtThr").style.display = t === "rain_tomorrow" || t === "overdue" ? "" : "none"; $("rtThr").placeholder = t === "overdue" ? "How many overdue" : "Rain %"; $("rtText").style.display = ["review", "briefing"].includes(a) ? "none" : ""; $("rtText").placeholder = a === "agent" ? "Question for the agent" : a === "task" ? "Task to add" : a === "note" ? "Line for today's page" : "Notification text"; $("rtAgent").style.display = a === "agent" ? "" : "none"; }
+function rtFormSync() { const t = $("rtTrig").value, a = $("rtAct").value; $("rtDay").style.display = t === "weekly" ? "" : "none"; $("rtTime").style.display = t === "market_close" ? "none" : ""; $("rtThr").style.display = t === "rain_tomorrow" || t === "overdue" ? "" : "none"; $("rtThr").placeholder = t === "overdue" ? "How many overdue" : "Rain %"; $("rtText").style.display = ["review", "briefing", "plan_day", "tidy", "wrapped", "rewind"].includes(a) ? "none" : ""; $("rtText").placeholder = a === "agent" ? "Question for the agent" : a === "task" ? "Task to add" : a === "note" ? "Line for today's page" : "Notification text"; $("rtAgent").style.display = a === "agent" ? "" : "none"; }
 async function addRoutineForm() {
-  const trig = { type: $("rtTrig").value, time: $("rtTime").value || undefined, weekday: $("rtTrig").value === "weekly" ? Number($("rtDay").value) : undefined, threshold: $("rtThr").value ? Number($("rtThr").value) : undefined };
+  const trig = { type: $("rtTrig").value, time: $("rtTime").value || undefined, weekday: $("rtTrig").value === "weekly" ? Number($("rtDay").value) : undefined, threshold: $("rtThr").value ? Number($("rtThr").value) : undefined, monthday: $("rtTrig").value === "monthly" ? 1 : undefined };
   const act = { type: $("rtAct").value, text: $("rtText").value.trim() || undefined, agent: $("rtAct").value === "agent" ? $("rtAgent").value : undefined };
   try { const r = await api("routines", { name: $("rtName").value.trim(), trigger: trig, action: act }); toast(r.message, "ok"); $("rtName").value = ""; $("rtText").value = ""; await loadRoutines(); load(); } catch (e) { toast(e.message, "err"); }
 }
@@ -3564,6 +3597,7 @@ function showSlide(i) {
   [...$("wrapStage").children].forEach((el, k) => el.classList.toggle("on", k === WR.i));
   [...$("wrapProg").children].forEach((el, k) => { el.className = k < WR.i ? "done" : k === WR.i ? "cur" : ""; });
   const cur = $("wrapStage").children[WR.i];
+  const inner = cur.firstChild; if (inner && inner._onShow) inner._onShow();
   cur.querySelectorAll(".wbig").forEach((el) => { if (el._n !== undefined) wrapCount(el, el._n, 1100, el._fmt); });
   if (WR.i < WR.slides.length - 1) WR.timer = setTimeout(() => showSlide(WR.i + 1), RM ? 7000 : 4800);
 }
@@ -3714,11 +3748,126 @@ $("skinBtn").addEventListener("click", (e) => { e.stopPropagation(); $("skinMenu
 document.addEventListener("click", () => $("skinMenu").classList.remove("open"));
 applySkin(SKIN);
 
+// ---------- v14: Year Rewind ----------
+const RWMON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WDN = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+async function openRewind() {
+  try { WR.data = await api("wrapped/year"); } catch (e) { return toast(e.message, "err"); }
+  WR.i = 0; buildRewind(); $("wrap").classList.add("open"); $("wrap").setAttribute("aria-hidden", "false"); showSlide(0);
+}
+function rwHeat(y) {
+  const mx = Math.max(1, ...y.days.map((d) => d.xp));
+  const lead = (new Date(y.days[0].day + "T12:00:00Z").getUTCDay() + 6) % 7;
+  const cells = [...Array.from({ length: lead }, () => h("i", { class: "rwcell pad" })),
+    ...y.days.map((d, k) => h("i", { class: "rwcell" + (d.future ? " fut" : ""), title: d.day + ": " + d.xp + " XP, " + d.done + " done", style: "--a:" + (d.xp ? 0.35 + 0.65 * Math.sqrt(d.xp / mx) : 0.08) + ";--d:" + (k * 0.0035).toFixed(3) + "s" }))];
+  return h("div", { class: "rwheat" }, cells);
+}
+function rwHelix(host, y) {
+  const mx = Math.max(1, ...y.days.map((d) => d.xp)), N = y.days.length;
+  const pos = y.days.map((d, i) => { const a = (i / N) * Math.PI * 2 * 3, r = 1.05; return [Math.cos(a) * r, (i / N - 0.5) * 1.9, Math.sin(a) * r]; });
+  const col = (d) => { const k = Math.sqrt(d.xp / mx); return k > 0.7 ? "#fde68a" : k > 0.45 ? "#f472b6" : "#67e8f9"; };
+  scene3d(host, (ctx, cam, t) => {
+    const reveal = RM ? N : Math.min(N, Math.floor((t / 1000) * 160));
+    ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 0; i < reveal; i++) { const p = cam.proj(...pos[i]); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke();
+    const items = []; for (let i = 0; i < reveal; i++) items.push({ d: y.days[i], p: cam.proj(...pos[i]) });
+    items.sort((a, b) => b.p.z - a.p.z);
+    for (const { d, p } of items) {
+      if (d.future) { ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.beginPath(); ctx.arc(p.x, p.y, 1.3, 0, 6.283); ctx.fill(); continue; }
+      if (!d.xp) { ctx.fillStyle = "rgba(148,163,184,.45)"; ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, 6.283); ctx.fill(); continue; }
+      glowBall(ctx, p.x, p.y, Math.max(3, p.s * (0.016 + 0.034 * Math.sqrt(d.xp / mx))), col(d));
+    }
+    RWMON.forEach((m, k) => { const i = y.days.findIndex((d) => d.day.slice(5, 7) === String(k + 1).padStart(2, "0")); if (i >= 0 && i < reveal) { const [x, yy, z] = pos[i]; text3(ctx, cam, [x * 1.22, yy, z * 1.22], m, "rgba(255,255,255,.8)", 11); } });
+  }, { label: "3D helix of your year", animate: true, yaw: -0.5, pitch: 0.3, scale: (w) => (w < 560 ? 0.34 : 0.3), height: (w) => Math.max(320, Math.min(520, Math.round(innerHeight * 0.55))) });
+}
+function buildRewind() {
+  const y = WR.data, mxM = Math.max(1, ...y.months.map((m) => m.tasks));
+  const big = (n, fmt) => { const el = h("div", { class: "wbig" }, "0"); el._n = n; el._fmt = fmt; return el; };
+  const helix = h("div", { class: "rw3d" }); const helixSl = h("div", { class: "wsl rwwide" }, h("div", { class: "wkick" }, "YOUR YEAR IN 3D"), helix, h("div", { class: "wsub" }, "Every glowing point is a day you showed up. Drag to spin."));
+  helixSl._onShow = () => { if (!helix.firstChild) rwHelix(helix, y); };
+  WR.slides = [
+    { bg: "g8", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "JARVIS PRESENTS"), h("div", { class: "rwyear" }, String(y.year)), h("div", { class: "wh2" }, "Rewind"), h("div", { class: "wsub" }, "Your year, in numbers and light")) },
+    { bg: "g2", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THIS YEAR YOU WERE"), h("div", { class: "wh1 persona" }, y.persona.title), h("div", { class: "wsub" }, y.persona.line)) },
+    { bg: "g3", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THINGS YOU FINISHED"), big(y.tasksDone), h("div", { class: "wsub" }, "tasks done, month by month"),
+      h("div", { class: "wbars rwbars" }, y.months.map((m, k) => h("div", { class: "wkbar", style: "--h:" + Math.max(3, (m.tasks / mxM) * 100) + "%;--d:" + k * 0.06 + "s" }, h("i"), h("span", {}, RWMON[k].slice(0, 1)))))) },
+    { bg: "g5", el: h("div", { class: "wsl rwwide" }, h("div", { class: "wkick" }, "YOUR YEAR IN PIXELS"), rwHeat(y), h("div", { class: "wsub" }, y.activeDays + " active days out of " + y.elapsedDays + " · longest streak " + y.longestStreak + " days" + (y.currentStreak ? " · current " + y.currentStreak : ""))) },
+    { bg: "g1", el: helixSl },
+    { bg: "g4", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "YOUR PEAKS"), h("div", { class: "wh2" }, y.bestMonth && y.bestMonth.xp ? new Date(y.year, y.bestMonth.month - 1, 1).toLocaleDateString("en-US", { month: "long" }) : "–"), h("div", { class: "wsub" }, "was your strongest month" + (y.bestMonth && y.bestMonth.xp ? ": " + y.bestMonth.xp + " XP" : "")),
+      h("div", { class: "wh2 small" }, y.peakWeekday ? WDN[y.peakWeekday] + "s · " + hrName(y.peakHour) : "–"), h("div", { class: "wsub" }, "is when you get the most done"),
+      y.bestDay && y.bestDay.xp ? h("div", { class: "wsub", style: "margin-top:18px" }, "Best single day: " + new Date(y.bestDay.day + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" }) + " (" + y.bestDay.xp + " XP)") : null) },
+    { bg: "g5", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THE GRIND"), h("div", { class: "wgrid" }, [["⚡", y.xp, "XP earned"], ["🎯", Math.round(y.focusMin / 60), "hours of focus"], ["✅", y.habits, "habit check-ins"], ["✍", y.journal, "journal entries"], ["🎾", y.training, "training sessions"], ["🤖", y.automations, "autopilot runs"]].map(([i, n, l]) => h("div", { class: "wtile" }, h("div", { class: "wi" }, i), big(n), h("div", { class: "wlbl" }, l))))) },
+    { bg: "g6", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "MONEY MOVES"), big(y.spend, (v) => "$" + Math.round(v).toLocaleString("en-US")), h("div", { class: "wsub" }, "spent this year"),
+      y.topCategories.length ? h("div", { class: "rwcats" }, y.topCategories.map((c, k) => h("div", { style: "--d:" + (0.4 + k * 0.15) + "s" }, h("b", {}, ["🥇", "🥈", "🥉"][k] + " " + c.name), h("span", {}, "$" + c.amount.toLocaleString("en-US"))))) : null,
+      y.portfolioPct !== undefined && y.portfolioPct !== null ? h("div", { class: "wh2 small " + (y.portfolioPct >= 0 ? "up" : "down") }, (y.portfolioPct >= 0 ? "+" : "") + y.portfolioPct + "%") : null, y.portfolioPct !== undefined && y.portfolioPct !== null ? h("div", { class: "wsub" }, "practice portfolio this year") : null) },
+    { bg: "g7", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, y.winsCount + " WINS · THE LATEST"), y.wins.length ? h("ol", { class: "wwins" }, y.wins.slice(0, 8).map((x, k) => h("li", { style: "--d:" + (0.2 + k * 0.14) + "s" }, x))) : h("div", { class: "wsub" }, "Finish a task and it shows up here.")) },
+    { bg: "g8", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THAT WAS " + y.year), h("div", { class: "wcard" }, h("div", { class: "wcard-t" }, y.persona.title), h("div", { class: "wcard-r" }, y.year + " Rewind · through " + new Date(y.to + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })),
+      h("div", { class: "wcard-g" }, [["✅", y.tasksDone, "tasks"], ["⚡", y.xp, "XP"], ["📅", y.activeDays, "active days"], ["🔥", y.longestStreak, "best streak"]].map(([i, n, l]) => h("div", {}, h("b", {}, i + " " + n), h("span", {}, l))))),
+      h("div", { class: "wsub" }, "Here's to " + (y.year + 1) + ". ✨"),
+      h("div", { class: "wbtns" }, h("button", { class: "wbtn", onclick: async (e) => { e.stopPropagation(); try { const r = await api("wrapped/year/save", {}); toast(r.message, "ok"); } catch (er) { toast(er.message, "err"); } } }, "📄 Save to today's page"), h("button", { class: "wbtn", onclick: (e) => { e.stopPropagation(); showSlide(0); } }, "↺ Replay"))) },
+  ];
+  fill("wrapProg", WR.slides.map(() => h("i", {}, h("b"))));
+  fill("wrapStage", WR.slides.map((s) => h("div", { class: "wslide " + s.bg }, s.el)));
+}
+function renderRewindBanner() {
+  const el = $("rwBan"); if (!el || !D) return;
+  const md = D.today.slice(5), show = md >= "12-01" || md <= "01-15";
+  let hidden = false; try { hidden = localStorage.getItem("jarvis.rwban") === D.today.slice(0, 4) + (md <= "01-15" ? "b" : "a"); } catch {}
+  el.style.display = show && !hidden ? "" : "none";
+}
+
+// ---------- v14: Zen mode ----------
+const ZEN = { on: false, raf: 0, parts: [] };
+function openZen() {
+  ZEN.on = true; $("zen").classList.add("open"); $("zen").setAttribute("aria-hidden", "false");
+  const t = D && D.tasks.find((x) => x.id === (F.taskId || $("ftask").value));
+  $("zenTask").textContent = t ? t.title : "Just breathe and focus";
+  $("zenSnd").value = $("fsound").value;
+  try { document.documentElement.requestFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen().catch(() => {}); } catch {}
+  if (!ZEN.raf) ZEN.raf = requestAnimationFrame(drawZen);
+}
+function closeZen() {
+  ZEN.on = false; $("zen").classList.remove("open"); $("zen").setAttribute("aria-hidden", "true"); cancelAnimationFrame(ZEN.raf); ZEN.raf = 0;
+  try { document.fullscreenElement && document.exitFullscreen(); } catch {}
+}
+function drawZen(t) {
+  ZEN.raf = ZEN.on ? requestAnimationFrame(drawZen) : 0;
+  const cv = $("zenCv"), W = innerWidth, H = innerHeight;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; ZEN.parts = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 0.5 + Math.random() * 1.8, v: 0.1 + Math.random() * 0.35, p: Math.random() * 6 })); }
+  const c = cv.getContext("2d"), s = t / 1000, cyan = cssVar("--cyan", "#22d3ee"), vio = cssVar("--violet", "#8b5cf6");
+  c.fillStyle = "#03050d"; c.fillRect(0, 0, W, H);
+  for (let k = 0; k < 3; k++) { // aurora ribbons
+    const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, "transparent"); g.addColorStop(0.5, k % 2 ? vio : cyan); g.addColorStop(1, "transparent");
+    c.globalAlpha = 0.10; c.fillStyle = g; c.beginPath(); c.moveTo(0, H * 0.3);
+    for (let x = 0; x <= W; x += 24) c.lineTo(x, H * (0.25 + k * 0.08) + Math.sin(x / 220 + s * 0.35 + k * 1.7) * 60 + Math.sin(x / 90 + s * 0.6) * 14);
+    c.lineTo(W, 0); c.lineTo(0, 0); c.fill();
+  }
+  c.globalAlpha = 1;
+  for (const p of ZEN.parts) { p.y -= p.v; if (p.y < -5) { p.y = H + 5; p.x = Math.random() * W; } c.fillStyle = "rgba(255,255,255," + (0.25 + 0.35 * Math.sin(s * 1.5 + p.p) ** 2) + ")"; c.beginPath(); c.arc(p.x + Math.sin(s * 0.5 + p.p) * 8, p.y, p.r, 0, 6.283); c.fill(); }
+  // breathing orb: 4 s in, 4 s out
+  const ph = (s % 8) / 8, b = ph < 0.5 ? 0.5 - 0.5 * Math.cos(ph * 2 * Math.PI) : 0.5 - 0.5 * Math.cos(ph * 2 * Math.PI);
+  const R = Math.min(W, H) * (0.13 + 0.06 * b), cx = W / 2, cy = H * 0.46;
+  const og = c.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 2.4); og.addColorStop(0, cyan); og.addColorStop(0.35, vio); og.addColorStop(1, "transparent");
+  c.globalAlpha = 0.18 + 0.12 * b; c.fillStyle = og; c.beginPath(); c.arc(cx, cy, R * 2.4, 0, 6.283); c.fill(); c.globalAlpha = 1;
+  c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, R, 0, 6.283); c.stroke();
+  if (F.total) { c.strokeStyle = cyan; c.lineWidth = 4; c.lineCap = "round"; c.beginPath(); c.arc(cx, cy, R + 14, -Math.PI / 2, -Math.PI / 2 + 6.283 * (1 - F.left / F.total)); c.stroke(); }
+  drawFocus();
+  $("zenTime").textContent = $("ftime").textContent;
+  $("zenBreath").textContent = ph < 0.5 ? "breathe in" : "breathe out";
+  $("zenGo").textContent = F.running ? "Pause" : F.left < F.total ? "Resume" : "Start focus";
+}
+$("zenGo").addEventListener("click", () => { if ($("ftask").value === "" && F.taskId) $("ftask").value = F.taskId; $("fstart").click(); });
+$("zenX").addEventListener("click", closeZen);
+$("zenSnd").addEventListener("change", () => { $("fsound").value = $("zenSnd").value; $("fsound").dispatchEvent(new Event("change")); });
+$("zenBtn").addEventListener("click", openZen);
+$("rwBanGo").addEventListener("click", openRewind);
+$("rwBanX").addEventListener("click", () => { try { const md = D.today.slice(5); localStorage.setItem("jarvis.rwban", D.today.slice(0, 4) + (md <= "01-15" ? "b" : "a")); } catch {} renderRewindBanner(); });
+
 // ---------- keys, refresh ----------
 document.addEventListener("keydown", (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("palette").classList.contains("open") ? closePalette() : openPalette(); return; }
   if (e.key === "Escape" && HUD.on) { closeHud(); return; }
+  if (ZEN.on) { if (e.key === "Escape" || e.key.toLowerCase() === "z") { e.preventDefault(); closeZen(); } else if (e.key === " ") { e.preventDefault(); $("zenGo").click(); } return; }
   if ($("wrap").classList.contains("open")) { if (e.key === "Escape") closeWrapped(); else if (e.key === "ArrowRight" || e.key === " ") showSlide(WR.i + 1); else if (e.key === "ArrowLeft") showSlide(WR.i - 1); e.preventDefault(); return; }
   if (e.key === "Escape") { close(); closeTalk(); closePalette(); closeDetail(); $("drawer").classList.remove("open"); document.activeElement.blur(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") { e.preventDefault(); openDrawer(); return; }
@@ -3729,6 +3878,8 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "?") showHelp();
   else if (e.key.toLowerCase() === "h") (HUD.on ? closeHud() : openHud());
   else if (e.key.toLowerCase() === "t") openTalk();
+  else if (e.key.toLowerCase() === "z") openZen();
+  else if (e.key.toLowerCase() === "r") openRewind();
   else if (e.key.toLowerCase() === "f") { setTab("today", false); $("fstart").click(); }
   else if (e.key.toLowerCase() === "p") { setTab("plan"); planDay(); }
 });

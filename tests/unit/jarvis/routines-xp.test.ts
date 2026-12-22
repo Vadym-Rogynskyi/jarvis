@@ -109,6 +109,41 @@ describe("weekly wrapped", () => {
     expect(lines.join("\n")).toMatch(/7 tasks done \(\+600% vs last week\)/);
   });
 
+  it("builds a Year Rewind month by month with streaks", async () => {
+    const { yearWrapped, yearLines } = await import("../../../src/jarvis/core/wrapped");
+    const e = (at: string, kind: string, summary = "", payload?: unknown) => ({ at, kind, outcome: "applied", summary, payload });
+    const entries = [
+      e("2025-12-31T10:00:00", "task.complete", 'mark done: "last year"'),
+      ...Array.from({ length: 5 }, (_, i) => e(`2026-03-0${i + 1}T08:00:00`, "task.complete", `mark done: "March ${i}"`)),
+      e("2026-12-09T20:00:00", "task.complete", 'mark done: "Project II"'),
+      e("2026-12-10T21:00:00", "task.complete", 'mark done: "Final"'),
+      e("2026-06-01T09:00:00", "focus.log", "", { minutes: 90 }),
+    ];
+    const y = yearWrapped({ entries, expenses: [{ day: "2026-02-01", amount: 40, category: "food" }, { day: "2026-02-02", amount: 100, category: "rent" }], equity: [{ day: "2026-01-02", total: 10000 }, { day: "2026-12-10", total: 11000 }], today: "2026-12-10", dayOf: (iso) => iso.slice(0, 10), hourOf: (iso) => Number(iso.slice(11, 13)) });
+    expect(y.year).toBe(2026);
+    expect(y.days).toHaveLength(365);
+    expect(y.days.find((d) => d.day === "2026-12-11")!.future).toBe(true);
+    expect(y.tasksDone).toBe(7);
+    expect(y.months[2].tasks).toBe(5);
+    expect(y.bestMonth.month).toBe(3);
+    expect(y.longestStreak).toBe(5);
+    expect(y.currentStreak).toBe(2);
+    expect(y.focusMin).toBe(90);
+    expect(y.spend).toBe(140);
+    expect(y.topCategories[0]).toEqual({ name: "rent", amount: 100 });
+    expect(y.portfolioPct).toBe(10);
+    expect(y.peakHour).toBe(8);
+    expect(y.wins[0]).toBe("Final");
+    expect(yearLines(y)[0]).toMatch(/2026 Rewind/);
+  });
+
+  it("runs monthly routines on their day", () => {
+    expect(routineDue(r({ type: "monthly", monthday: 1, time: "09:00" }), ctx("2027-01-01T09:30"))).toBe("scheduled");
+    expect(routineDue(r({ type: "monthly", monthday: 1, time: "09:00" }), ctx("2027-01-02T09:30"))).toBeUndefined();
+    expect(describeTrigger({ type: "monthly", monthday: 15, time: "09:00" })).toBe("Every month on day 15 at 9:00 am");
+    expect(describeAction({ type: "rewind" })).toMatch(/Rewind/);
+  });
+
   it("handles an empty week", async () => {
     const { weeklyWrapped } = await import("../../../src/jarvis/core/wrapped");
     const w = weeklyWrapped({ entries: [], expenses: [], equity: [], today: "2026-12-10", dayOf: (i) => i.slice(0, 10), hourOf: () => 9 });

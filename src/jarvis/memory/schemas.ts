@@ -323,8 +323,8 @@ export const RoutineSchema = z.object({
   name: z.string().min(1).max(80),
   icon: z.string().max(8).optional(), // emoji can be several UTF-16 units (ZWJ, variation selectors)
   enabled: z.boolean().default(true),
-  trigger: z.object({ type: z.enum(["daily", "weekdays", "weekly", "market_close", "rain_tomorrow", "overdue"]), time: z.string().regex(/^\d{1,2}:\d{2}$/).optional(), weekday: z.number().int().min(1).max(7).optional(), threshold: z.number().min(0).max(100).optional() }),
-  action: z.object({ type: z.enum(["task", "note", "notify", "review", "briefing", "agent", "plan_day", "wrapped", "tidy"]), text: z.string().max(1000).optional(), agent: z.string().optional() }),
+  trigger: z.object({ type: z.enum(["daily", "weekdays", "weekly", "market_close", "rain_tomorrow", "overdue", "monthly"]), time: z.string().regex(/^\d{1,2}:\d{2}$/).optional(), weekday: z.number().int().min(1).max(7).optional(), threshold: z.number().min(0).max(100).optional(), monthday: z.number().int().min(1).max(28).optional() }),
+  action: z.object({ type: z.enum(["task", "note", "notify", "review", "briefing", "agent", "plan_day", "wrapped", "tidy", "rewind"]), text: z.string().max(1000).optional(), agent: z.string().optional() }),
   lastRunAt: z.string().optional(),
   runCount: z.number().int().nonnegative().default(0),
   lastResult: z.string().optional(),

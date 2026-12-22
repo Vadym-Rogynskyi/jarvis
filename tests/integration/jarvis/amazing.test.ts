@@ -90,7 +90,7 @@ describe("life modules", () => {
     expect((await post("stocks", { symbol: "wmt", thesis: "Grocery share gains", stance: "bull", target: 120 })).json.ok).toBe(true);
     expect((await post("applications", { company: "Deloitte", role: "Analytics intern", deadline: "dec 15" })).json.ok).toBe(true);
     const d = await get("dashboard");
-    expect(d.apiVersion).toBe(13);
+    expect(d.apiVersion).toBe(14);
     expect(d.coaching.players[0]).toMatchObject({ name: "Mehetia", sessions: 1 });
     expect(d.coaching.weekMinutes).toBe(90);
     expect(d.stocks[0]).toMatchObject({ symbol: "WMT", stance: "bull", target: 120 });
@@ -205,7 +205,7 @@ describe("v7: goals, journal, training, reading, week, insights, search", () => 
     await start();
     expect((await post("goals", { title: "Land a summer internship", target: "apr 1", milestones: ["Resume", "10 applications"], area: "career" })).json.ok).toBe(true);
     let d = await get("dashboard");
-    expect(d.apiVersion).toBe(13);
+    expect(d.apiVersion).toBe(14);
     const g = d.goals[0];
     expect(g.progress).toMatchObject({ pct: 0, how: "milestones" });
     await post(`goals/${g.id}/update`, { toggle: g.milestones[0].id });
@@ -248,7 +248,7 @@ describe("v8: details everywhere", () => {
     expect(d.item).toMatchObject({ notes: "Use the NPV table", estimateMin: 90 });
     expect(d.history.length).toBeGreaterThanOrEqual(3);
     const dash = await get("dashboard");
-    expect(dash.apiVersion).toBe(13);
+    expect(dash.apiVersion).toBe(14);
     expect(dash.taskStats.subtasksOpen).toBe(1);
     expect(dash.time.year).toBeGreaterThan(90);
     expect((await get("activity?group=Tasks")).items[0].kind).toBe("task.update");
@@ -426,6 +426,23 @@ describe("v11: routines, XP, autopilot", () => {
     expect(w.persona.title).toBeTruthy();
     expect(w.perDay).toHaveLength(7);
     expect((await post("wrapped/save")).status).toBe(200);
+  });
+
+  it("makes the Year Rewind and saves it monthly by routine", async () => {
+    await startFx("2026-12-01T09:05");
+    await post("capture", { text: "Finish the rewind test today" });
+    const y = await get("wrapped/year");
+    expect(y.year).toBe(2026);
+    expect(y.days).toHaveLength(365);
+    expect(y.months).toHaveLength(12);
+    await post("routines", { name: "Monthly Rewind", icon: "🎆", trigger: { type: "monthly", monthday: 1, time: "09:00" }, action: { type: "rewind" } });
+    const fired = await server.jarvis.tick();
+    expect(fired.filter((k) => k.startsWith("routine:"))).toHaveLength(1);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-01.md"), "utf8");
+    expect(page).toMatch(/## Rewind[\s\S]*2026 Rewind/);
+    const saved = await post("wrapped/year/save");
+    expect(saved.status).toBe(200);
+    expect(saved.json.lines.length).toBeGreaterThanOrEqual(5);
   });
 
   it("shows nudges with one-tap fixes and tidies up overdue tasks automatically", async () => {

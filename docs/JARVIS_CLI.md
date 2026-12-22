@@ -304,3 +304,8 @@ The minimum risk per action kind is fixed in `safety/actions.ts` (`POLICY`); a c
 - **Morning tidy-up** routine: every morning overdue tasks move to today automatically.
 - **Mission Map** (Insights): goals, projects and tasks as a 3D constellation around you, grouped by area; goals show a progress ring, tasks orbit their project. Drag to rotate, click to open.
 - **Skins** (🎨 in the header): Jarvis, Arc Reactor, Aurora, Neon Tokyo, Sunset, Stark Gold, Matrix (with digital rain). Remembered per browser.
+
+## v14 — Year Rewind, Zen mode, monthly automation
+- **Year Rewind** (🎆 in the Level card, key R, or the banner that appears in December and early January): your whole year as a story: persona, tasks month by month, a 365-day "year in pixels", a 3D helix of every active day, peak month/weekday/hour, the grind, money, wins. Save it to today's page.
+- **Monthly Rewind** routine: on the 1st of each month Jarvis saves your year-so-far Rewind on its own. New routine trigger "every month on day N".
+- **Zen mode** (🧘 next to the focus timer, or key Z): full-screen calm focus with an aurora sky, a breathing orb (4 s in, 4 s out), your timer and task, and focus sounds. Space starts or pauses, Esc exits.
