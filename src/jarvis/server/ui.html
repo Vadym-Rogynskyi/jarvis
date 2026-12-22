@@ -813,7 +813,7 @@
   /* ---- v14: Year Rewind, Zen mode ---- */
   .rwban { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 16px 18px; border-radius: 20px; color: #fff; background: linear-gradient(120deg, #4c1d95, #be185d 45%, #0e7490); background-size: 200% 200%; animation: wgrad 10s ease infinite; box-shadow: 0 16px 50px rgba(124,58,237,.35); }
   .rwban .rwtxt { flex: 1; display: grid; gap: 2px; position: relative; } .rwban .rwtxt b { font-size: 17px; } .rwban .rwtxt span { opacity: .85; font-size: 13px; }
-  .rwban .btn { position: relative; background: #fff; color: #0f172a; } .rwban .x { position: relative; color: #fff; }
+  .rwban .btn { position: relative; background: #fff; color: #0f172a; } .rwban .x { position: relative; color: #fff; background: transparent; border: 0; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; opacity: .75; padding: 4px 6px; } .rwban .x:hover { opacity: 1; }
   .rwfx { position: absolute; inset: 0; pointer-events: none; } .rwfx i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fde68a; box-shadow: 0 0 12px #fde68a; animation: rwpop 3.2s ease-out infinite; }
   .rwfx i:nth-child(1) { left: 62%; top: 30%; } .rwfx i:nth-child(2) { left: 74%; top: 60%; animation-delay: .7s; background: #f0abfc; box-shadow: 0 0 12px #f0abfc; } .rwfx i:nth-child(3) { left: 84%; top: 25%; animation-delay: 1.4s; } .rwfx i:nth-child(4) { left: 52%; top: 70%; animation-delay: 2.1s; background: #67e8f9; box-shadow: 0 0 12px #67e8f9; } .rwfx i:nth-child(5) { left: 92%; top: 55%; animation-delay: 2.6s; }
   @keyframes rwpop { 0% { transform: scale(.2); opacity: 0; } 15% { opacity: 1; } 100% { transform: scale(5); opacity: 0; } }
@@ -837,6 +837,30 @@
   .zbtn { font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 10px 18px; cursor: pointer; backdrop-filter: blur(8px); }
   .zbtn:hover { background: rgba(255,255,255,.2); } select.zbtn { width: auto; margin: 0; } select.zbtn option { color: #0f172a; }
   @media (max-width: 600px) { .rwban { flex-wrap: wrap; } }
+  /* ---- v15: confetti, level-up, shutdown, ambient screen ---- */
+  .cfcv { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 120; pointer-events: none; display: none; }
+  .sdban { background: linear-gradient(120deg, #1e1b4b, #312e81 50%, #0f172a); box-shadow: 0 16px 50px rgba(30,27,75,.45); }
+  .luov, .sdov { position: fixed; inset: 0; z-index: 110; display: none; place-items: center; background: rgba(2,4,12,.6); backdrop-filter: blur(6px); }
+  .luov.open, .sdov.open { display: grid; animation: hudin .35s ease; }
+  .lubox { text-align: center; color: #fff; padding: 34px 44px; border-radius: 28px; background: radial-gradient(circle at 50% 0%, rgba(253,230,138,.25), transparent 60%), linear-gradient(160deg, #312e81, #0f172a); border: 1px solid rgba(253,230,138,.35); box-shadow: 0 30px 90px rgba(0,0,0,.5), 0 0 60px rgba(253,230,138,.18); display: grid; gap: 8px; justify-items: center; animation: lupop .6s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes lupop { from { transform: scale(.6); opacity: 0; } }
+  .lukick { font-size: 13px; font-weight: 800; letter-spacing: .4em; color: #fde68a; }
+  .lunum { font-size: 110px; font-weight: 900; line-height: 1; background: linear-gradient(180deg, #fff, #fde68a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 8px 30px rgba(253,230,138,.4)); }
+  .lutitle { font-size: 22px; font-weight: 800; } .lubox .btn { margin-top: 10px; }
+  .sdbox { width: min(520px, 92vw); color: #fff; padding: 28px; border-radius: 26px; background: radial-gradient(circle at 80% 0%, rgba(167,139,250,.25), transparent 55%), linear-gradient(170deg, #1e1b4b, #020617); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 30px 90px rgba(0,0,0,.55); position: relative; overflow: hidden; animation: wup .5s cubic-bezier(.2,.8,.2,1) both; }
+  .sdmoon { position: absolute; top: -40px; right: -30px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fefce8, #fde68a 45%, #a16207); box-shadow: 0 0 80px rgba(253,230,138,.35); opacity: .9; }
+  .sdmoon::after { content: ""; position: absolute; inset: 0; border-radius: 50%; transform: translate(-28px, 10px); background: #1e1b4b; }
+  .sdh { font-size: 30px; font-weight: 900; letter-spacing: -.02em; margin: 4px 0 10px; position: relative; }
+  .sdlist { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .sdlist span { font-size: 13px; padding: 5px 10px; border-radius: 99px; background: rgba(52,211,153,.15); color: #a7f3d0; }
+  .sdsec { margin-top: 10px; font-size: 15px; } .sdsec ol { margin: 6px 0 0; padding-left: 22px; line-height: 1.6; }
+  .sdbox .wbtns { justify-content: flex-start; }
+  .ssov { position: fixed; inset: 0; z-index: 130; display: none; color: #fff; background: #02040b; cursor: none; } .ssov.open { display: block; animation: hudin 1.2s ease; }
+  .ssov canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ssui { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 6px; }
+  .sstime { font-size: clamp(90px, 18vw, 210px); font-weight: 200; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 0 60px rgba(103,232,249,.25); }
+  .ssdate { font-size: 22px; opacity: .85; letter-spacing: .04em; } .sswx { font-size: 18px; opacity: .75; margin-top: 4px; }
+  .ssrow { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 28px; } .ssrow span { font-size: 15px; padding: 9px 16px; border-radius: 99px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(8px); }
+  .sshint { position: fixed; bottom: 4vh; left: 0; right: 0; text-align: center; font-size: 12px; letter-spacing: .3em; text-transform: uppercase; opacity: .35; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .card { opacity: 1; transform: none; } }
 </style>
 </head>
@@ -901,6 +925,7 @@
   <main class="view on" data-view="today">
     <section class="card setupcard" id="setupCard" style="display:none;margin-bottom:16px"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Finish setting up Jarvis<span class="grow"></span><span class="count" id="setupCount"></span></h2><div id="setupSteps"></div></section>
     <div class="skyhero"><canvas class="skycv" id="skyCv" aria-hidden="true"></canvas><span class="skylbl" id="skyLbl"></span><section class="hero" id="hero"></section></div>
+    <section class="rwban sdban" id="sdBan" style="display:none"><div class="rwtxt"><b>🌙 Ready to shut down the day?</b><span>Jarvis wraps up: what you did, what moves to tomorrow, and tomorrow's top 3.</span></div><button class="btn" id="sdBanGo">Shut down</button><button class="x" id="sdBanX" title="Hide for today">×</button></section>
     <section class="rwban" id="rwBan" style="display:none"><div class="rwfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="rwtxt"><b>🎆 Your Year Rewind is ready</b><span>Your whole year in numbers, pixels and a 3D helix, story style.</span></div><button class="btn" id="rwBanGo">Watch it ▶</button><button class="x" id="rwBanX" title="Hide">×</button></section>
     <section class="card nudgecard" id="nudgeWrap"><h2><span class="dot" style="background:#f97316;box-shadow:0 0 10px #f97316"></span>Jarvis noticed<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">one tap to fix</span></h2><div class="nudges" id="nudges"></div></section>
     <div class="stats" id="stats"></div>
@@ -1181,6 +1206,10 @@
 <div class="modal" id="modal"><div class="dialog" id="dialog"></div></div>
 
 <div class="wrapd" id="wrap" aria-hidden="true" role="dialog" aria-label="Weekly Wrapped"><div class="wprog" id="wrapProg"></div><button class="wclose" id="wrapClose" title="Close (Esc)">✕</button><div class="wstage" id="wrapStage"></div></div>
+<canvas class="cfcv" id="cfCv" aria-hidden="true"></canvas>
+<div class="luov" id="lvlup" role="dialog" aria-label="Level up"><div class="lubox" id="luBox"></div></div>
+<div class="sdov" id="sdov" role="dialog" aria-label="Evening shutdown"><div class="sdbox" id="sdBox"></div></div>
+<div class="ssov" id="ss" aria-hidden="true" role="dialog" aria-label="Ambient screen"><canvas id="ssCv"></canvas><div class="ssui"><div class="sstime" id="ssTime"></div><div class="ssdate" id="ssDate"></div><div class="sswx" id="ssWx"></div><div class="ssrow"><span id="ssNext"></span><span id="ssTask"></span></div><div class="sshint">move the mouse or press any key</div></div></div>
 <div class="zenov" id="zen" aria-hidden="true" role="dialog" aria-label="Zen focus mode"><canvas id="zenCv"></canvas><div class="zui"><div class="zbreath" id="zenBreath">breathe in</div><div class="ztime" id="zenTime">25:00</div><div class="ztask" id="zenTask"></div>
   <div class="zctl"><button class="zbtn" id="zenGo">Start focus</button><select class="zbtn" id="zenSnd" title="Sound"><option value="">🔇 Silence</option><option value="brown">🌊 Brown noise</option><option value="rain">🌧 Rain</option><option value="waves">🏖 Waves</option></select><button class="zbtn" id="zenX" title="Exit (Esc)">Exit</button></div></div></div>
 <div class="hud" id="hud" aria-hidden="true" role="dialog" aria-label="Jarvis HUD"><canvas id="hudCv"></canvas><div class="hudui" id="hudUi"></div></div>
@@ -1719,6 +1748,7 @@ function taskRow(t, opts = {}) {
     setTimeout(() => row.classList.add("leaving"), 450);
     try {
       await api("tasks/" + t.id + "/done", {});
+      if (D && !(D.tasks || []).some((x) => x.id !== t.id && x.status === "open" && x.due && x.due <= D.today) && t.due && t.due <= D.today) { confetti(innerWidth / 2, innerHeight * 0.7, 200); toast("🎉 Everything due today is done!", "ok"); }
       toast("Done: " + t.title + (t.repeatText ? " · next one scheduled ↻" : ""), "ok", { label: "Undo", run: () => act("tasks/" + t.id + "/reopen", {}, "Reopened") });
       setTimeout(load, 700);
     } catch (e) { toast(e.message, "err"); load(); }
@@ -1860,13 +1890,13 @@ function renderSources() {
 }
 
 function render() {
-  applyTheme(); moveInd(); renderHero(); try { maybeOrbit(); } catch (e) { console.warn(e); } renderLevel(); renderAutopilot(); renderNudges(); renderRewindBanner(); if (tab === "insights") renderMissionMap(); if (HUD.on) buildHudPanels(); renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
+  applyTheme(); moveInd(); renderHero(); try { maybeOrbit(); } catch (e) { console.warn(e); } renderLevel(); renderAutopilot(); renderNudges(); renderRewindBanner(); renderShutdownBanner(); checkLevelUp(); if (tab === "insights") renderMissionMap(); if (HUD.on) buildHudPanels(); renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
   renderHeader(); renderSetup(); renderProductivity(); renderTech(); renderGoogle(); if ($("drawer").classList.contains("open")) renderChat(); renderWeather(); renderHabits(); renderCountdowns(); renderMoney(); renderWeek(); renderFocus(); renderTimeline(); renderTasks(); renderPromises(); renderPending(); renderProjects(); renderDeadlines(); renderWorld(); renderFeed(); renderNotes(); renderSources();
   tickClock(); checkReminders(); paintBell();
   $("synced").textContent = "Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-const UI_API_VERSION = 14;
+const UI_API_VERSION = 15;
 function fatal(title, message, hint) {
   $("app").replaceChildren(h("div", { class: "setup" }, h("div", { class: "orb", style: "margin:0 auto 18px" }), h("h1", {}, title), h("p", { class: "sub" }, message), hint, h("p", {}, h("button", { class: "btn", onclick: () => location.reload() }, "Try again"))));
 }
@@ -2534,6 +2564,9 @@ function commands() {
     c("🎆", "Year Rewind", openRewind, "year review wrapped 2026 recap"),
     c("🎬", "Weekly Wrapped", openWrapped, "week recap story"),
     c("🧘", "Zen focus mode", openZen, "fullscreen calm breathe"),
+    c("🌙", "Evening shutdown", openShutdown, "end day wrap up tomorrow top 3"),
+    c("🌌", "Ambient screen", openSaver, "screensaver clock idle"),
+    c("🌌", ssEnabled() ? "Turn off auto ambient screen" : "Turn on auto ambient screen", () => { try { localStorage.setItem("jarvis.ss", ssEnabled() ? "off" : "on"); } catch {} toast("Ambient screen " + (ssEnabled() ? "on (after 4 min idle)" : "off"), "ok"); }, "screensaver idle setting"),
     c("▶", "Start a focus session", () => { setTab("today", false); if (!F.running) $("fstart").click(); }, "pomodoro timer"),
     c("✦", "Plan my day", () => { setTab("plan"); planDay(); }, "schedule"),
     c("🗣", "Talk to Jarvis", openTalk, "voice speak"),
@@ -3862,6 +3895,85 @@ $("zenBtn").addEventListener("click", openZen);
 $("rwBanGo").addEventListener("click", openRewind);
 $("rwBanX").addEventListener("click", () => { try { const md = D.today.slice(5); localStorage.setItem("jarvis.rwban", D.today.slice(0, 4) + (md <= "01-15" ? "b" : "a")); } catch {} renderRewindBanner(); });
 
+// ---------- v15: confetti, level-up, evening shutdown, screensaver ----------
+const CF = { parts: [], raf: 0 };
+function confetti(x, y, n = 140) {
+  if (RM) return;
+  const cv = $("cfCv"); cv.width = innerWidth; cv.height = innerHeight; cv.style.display = "block";
+  const cols = [cssVar("--cyan", "#22d3ee"), cssVar("--violet", "#8b5cf6"), "#fde68a", "#f472b6", "#34d399", "#fff"];
+  for (let k = 0; k < n; k++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 6 + Math.random() * 10; CF.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: cols[k % cols.length], life: 1, sq: Math.random() > 0.5 }); }
+  if (!CF.raf) CF.raf = requestAnimationFrame(stepConfetti);
+}
+function stepConfetti() {
+  const cv = $("cfCv"), c = cv.getContext("2d"); c.clearRect(0, 0, cv.width, cv.height);
+  for (const p of CF.parts) { p.vy += 0.28; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life -= 0.006;
+    c.save(); c.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); c.translate(p.x, p.y); c.rotate(p.rot); c.fillStyle = p.c;
+    if (p.sq) c.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); else { c.beginPath(); c.arc(0, 0, p.r / 1.6, 0, 6.283); c.fill(); } c.restore(); }
+  CF.parts = CF.parts.filter((p) => p.life > 0 && p.y < cv.height + 40);
+  if (CF.parts.length) CF.raf = requestAnimationFrame(stepConfetti); else { CF.raf = 0; cv.style.display = "none"; }
+}
+function checkLevelUp() {
+  const x = D && D.xp; if (!x || !x.level) return;
+  let prev = 0; try { prev = Number(localStorage.getItem("jarvis.lvl") || 0); localStorage.setItem("jarvis.lvl", String(x.level)); } catch {}
+  if (prev && x.level > prev) {
+    fill("luBox", h("div", { class: "lukick" }, "LEVEL UP"), h("div", { class: "lunum" }, String(x.level)), h("div", { class: "lutitle" }, x.title || "New level unlocked"), h("div", { class: "meta" }, (x.xp || 0).toLocaleString("en-US") + " XP · keep the streak going"), h("button", { class: "btn", onclick: () => $("lvlup").classList.remove("open") }, "Let's go ⚡"));
+    $("lvlup").classList.add("open"); confetti(innerWidth / 2, innerHeight * 0.45, 220); setTimeout(() => $("lvlup").classList.remove("open"), 6000);
+  }
+}
+// Evening shutdown
+async function openShutdown() {
+  let s; try { s = await api("day/shutdown"); } catch (e) { return toast(e.message, "err"); }
+  fill("sdBox", h("div", { class: "sdmoon" }), h("div", { class: "wkick", style: "opacity:.75" }, "EVENING SHUTDOWN"), h("div", { class: "sdh" }, s.done.length ? s.done.length + " thing" + (s.done.length === 1 ? "" : "s") + " done today" : "Time to switch off"),
+    s.done.length ? h("div", { class: "sdlist" }, s.done.slice(0, 6).map((t) => h("span", {}, "✓ " + t))) : null,
+    h("div", { class: "sdsec" }, h("b", {}, s.carryIds.length ? "↪ " + s.carryIds.length + " unfinished move to tomorrow" : "↪ Nothing left over")),
+    s.top3.length ? h("div", { class: "sdsec" }, h("b", {}, "🎯 Tomorrow's top 3"), h("ol", {}, s.top3.map((t) => h("li", {}, t.title)))) : null,
+    h("div", { class: "wbtns" }, h("button", { class: "btn", onclick: async (e) => { e.target.disabled = true; try { const r = await api("day/shutdown", {}); $("sdov").classList.remove("open"); toast(r.message, "ok"); confetti(innerWidth / 2, innerHeight * 0.6, 160); load(); } catch (er) { toast(er.message, "err"); e.target.disabled = false; } } }, "🌙 Shut down the day"), h("button", { class: "btn ghost", onclick: () => $("sdov").classList.remove("open") }, "Not yet")));
+  $("sdov").classList.add("open");
+}
+function renderShutdownBanner() {
+  const el = $("sdBan"); if (!el || !D) return;
+  const hr = Number(new Intl.DateTimeFormat("en-US", { timeZone: tz(), hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  let doneDay = ""; try { doneDay = localStorage.getItem("jarvis.sdban") || ""; } catch {}
+  el.style.display = hr >= 18 && doneDay !== D.today ? "" : "none";
+}
+// Screensaver
+const SS = { on: false, raf: 0, last: Date.now(), blobs: [] };
+const ssEnabled = () => { try { return localStorage.getItem("jarvis.ss") !== "off"; } catch { return true; } };
+function openSaver() {
+  if (SS.on || !D) return; SS.on = true; SS.openedAt = Date.now(); $("ss").classList.add("open"); $("ss").setAttribute("aria-hidden", "false");
+  SS.blobs = Array.from({ length: 6 }, (_, k) => ({ x: Math.random(), y: Math.random(), r: 0.25 + Math.random() * 0.25, vx: (Math.random() - 0.5) * 0.0006, vy: (Math.random() - 0.5) * 0.0006, c: k % 2 ? "--violet" : "--cyan" }));
+  if (!SS.raf) SS.raf = requestAnimationFrame(drawSaver);
+}
+function closeSaver() { if (!SS.on) return; SS.on = false; $("ss").classList.remove("open"); $("ss").setAttribute("aria-hidden", "true"); cancelAnimationFrame(SS.raf); SS.raf = 0; SS.last = Date.now(); }
+function drawSaver(t) {
+  SS.raf = SS.on ? requestAnimationFrame(drawSaver) : 0;
+  const cv = $("ssCv"), W = innerWidth, H = innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const c = cv.getContext("2d"); c.fillStyle = "#02040b"; c.fillRect(0, 0, W, H); c.globalCompositeOperation = "lighter";
+  for (const b of SS.blobs) { b.x += b.vx; b.y += b.vy; if (b.x < -0.1 || b.x > 1.1) b.vx *= -1; if (b.y < -0.1 || b.y > 1.1) b.vy *= -1;
+    const g = c.createRadialGradient(b.x * W, b.y * H, 0, b.x * W, b.y * H, b.r * Math.max(W, H)); g.addColorStop(0, cssVar(b.c, "#22d3ee")); g.addColorStop(1, "transparent");
+    c.globalAlpha = 0.16; c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+  if (Math.floor(t / 1000) !== SS.sec) { SS.sec = Math.floor(t / 1000); paintSaverText(); }
+}
+function paintSaverText() {
+  const now = new Date(), tzn = tz();
+  $("ssTime").textContent = new Intl.DateTimeFormat("en-US", { timeZone: tzn, hour: "numeric", minute: "2-digit" }).format(now);
+  $("ssDate").textContent = new Intl.DateTimeFormat("en-US", { timeZone: tzn, weekday: "long", month: "long", day: "numeric" }).format(now);
+  const w = D.weather; $("ssWx").textContent = w ? WX(w.current.code) + " " + Math.round(w.current.temp) + "° · " + WXW(w.current.code) + (w.place ? " · " + w.place : "") : "";
+  const nx = heroNext()[0];
+  $("ssNext").textContent = nx ? (Date.parse(nx.start) > Date.now() ? "Next: " + nx.title + " in " + dur(Math.max(1, Math.round((Date.parse(nx.start) - Date.now()) / 60000))) : "Now: " + nx.title) : "Nothing else on the calendar today";
+  const top = (D.tasks || []).filter((x) => x.status === "open" && x.due && x.due <= D.today).sort((a, b) => ({ urgent: 0, high: 1, normal: 2, low: 3 }[a.priority] ?? 2) - ({ urgent: 0, high: 1, normal: 2, low: 3 }[b.priority] ?? 2))[0];
+  $("ssTask").textContent = top ? "🎯 " + top.title : "✨ All clear for today";
+}
+["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, (e) => { SS.last = Date.now(); if (SS.on && Date.now() - SS.openedAt > 600) { closeSaver(); if (ev === "keydown") e.stopPropagation(); } }, { capture: true }));
+setInterval(() => {
+  const busy = ZEN.on || HUD.on || $("wrap").classList.contains("open") || $("sdov").classList.contains("open") || document.hidden;
+  if (!SS.on && !busy && ssEnabled() && Date.now() - SS.last > 4 * 60 * 1000) openSaver();
+}, 15000);
+$("sdBanGo").addEventListener("click", openShutdown);
+$("sdBanX").addEventListener("click", () => { try { localStorage.setItem("jarvis.sdban", D.today); } catch {} renderShutdownBanner(); });
+$("sdov").addEventListener("click", (e) => { if (e.target === $("sdov")) $("sdov").classList.remove("open"); });
+
 // ---------- keys, refresh ----------
 document.addEventListener("keydown", (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
@@ -3880,6 +3992,8 @@ document.addEventListener("keydown", (e) => {
   else if (e.key.toLowerCase() === "t") openTalk();
   else if (e.key.toLowerCase() === "z") openZen();
   else if (e.key.toLowerCase() === "r") openRewind();
+  else if (e.key.toLowerCase() === "a") openSaver();
+  else if (e.key.toLowerCase() === "n") openShutdown();
   else if (e.key.toLowerCase() === "f") { setTab("today", false); $("fstart").click(); }
   else if (e.key.toLowerCase() === "p") { setTab("plan"); planDay(); }
 });

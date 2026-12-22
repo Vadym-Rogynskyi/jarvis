@@ -90,7 +90,7 @@ describe("life modules", () => {
     expect((await post("stocks", { symbol: "wmt", thesis: "Grocery share gains", stance: "bull", target: 120 })).json.ok).toBe(true);
     expect((await post("applications", { company: "Deloitte", role: "Analytics intern", deadline: "dec 15" })).json.ok).toBe(true);
     const d = await get("dashboard");
-    expect(d.apiVersion).toBe(14);
+    expect(d.apiVersion).toBe(15);
     expect(d.coaching.players[0]).toMatchObject({ name: "Mehetia", sessions: 1 });
     expect(d.coaching.weekMinutes).toBe(90);
     expect(d.stocks[0]).toMatchObject({ symbol: "WMT", stance: "bull", target: 120 });
@@ -205,7 +205,7 @@ describe("v7: goals, journal, training, reading, week, insights, search", () => 
     await start();
     expect((await post("goals", { title: "Land a summer internship", target: "apr 1", milestones: ["Resume", "10 applications"], area: "career" })).json.ok).toBe(true);
     let d = await get("dashboard");
-    expect(d.apiVersion).toBe(14);
+    expect(d.apiVersion).toBe(15);
     const g = d.goals[0];
     expect(g.progress).toMatchObject({ pct: 0, how: "milestones" });
     await post(`goals/${g.id}/update`, { toggle: g.milestones[0].id });
@@ -248,7 +248,7 @@ describe("v8: details everywhere", () => {
     expect(d.item).toMatchObject({ notes: "Use the NPV table", estimateMin: 90 });
     expect(d.history.length).toBeGreaterThanOrEqual(3);
     const dash = await get("dashboard");
-    expect(dash.apiVersion).toBe(14);
+    expect(dash.apiVersion).toBe(15);
     expect(dash.taskStats.subtasksOpen).toBe(1);
     expect(dash.time.year).toBeGreaterThan(90);
     expect((await get("activity?group=Tasks")).items[0].kind).toBe("task.update");
@@ -443,6 +443,23 @@ describe("v11: routines, XP, autopilot", () => {
     const saved = await post("wrapped/year/save");
     expect(saved.status).toBe(200);
     expect(saved.json.lines.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("shuts the day down: carries unfinished tasks to tomorrow, by routine or by hand", async () => {
+    await startFx("2026-12-13T21:05");
+    await post("capture", { text: "Unfinished essay today" });
+    const prev = await get("day/shutdown");
+    expect(prev.carryIds.length).toBeGreaterThanOrEqual(1);
+    await post("routines", { name: "Evening shutdown", icon: "🌙", trigger: { type: "daily", time: "21:00" }, action: { type: "shutdown" } });
+    const fired = await server.jarvis.tick();
+    expect(fired.filter((k) => k.startsWith("routine:"))).toHaveLength(1);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-13.md"), "utf8");
+    expect(page).toMatch(/## Shutdown[\s\S]*Tomorrow's top 3/);
+    const d = await get("dashboard");
+    expect(d.tasks.find((x: { title: string }) => x.title.startsWith("Unfinished essay")).due).toBe("2026-12-14");
+    const r = await post("day/shutdown");
+    expect(r.status).toBe(200);
+    expect(r.json.moved).toBe(0);
   });
 
   it("shows nudges with one-tap fixes and tidies up overdue tasks automatically", async () => {

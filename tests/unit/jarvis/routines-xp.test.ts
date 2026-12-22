@@ -137,6 +137,17 @@ describe("weekly wrapped", () => {
     expect(yearLines(y)[0]).toMatch(/2026 Rewind/);
   });
 
+  it("plans an evening shutdown", async () => {
+    const { shutdownPlan } = await import("../../../src/jarvis/core/shutdown");
+    const t = (id: string, due: string | undefined, priority = "normal", status = "open") => ({ id, title: id.toUpperCase(), status, priority, due });
+    const s = shutdownPlan({ today: "2026-12-22", tomorrow: "2026-12-23", doneToday: ["Gym", "Gym", "Essay"], tasks: [t("a", "2026-12-22"), t("b", "2026-12-20", "high"), t("c", "2026-12-23", "urgent"), t("d", undefined), t("e", "2026-12-22", "normal", "done")] });
+    expect(s.done).toEqual(["Gym", "Essay"]);
+    expect(s.carryIds.sort()).toEqual(["a", "b"]);
+    expect(s.top3.map((x) => x.id)).toEqual(["c", "b", "a"]);
+    expect(s.lines[0]).toBe("🌙 Shutdown: 2 done today, 2 moved to tomorrow");
+    expect(shutdownPlan({ today: "2026-12-22", tomorrow: "2026-12-23", doneToday: [], tasks: [] }).lines.at(-1)).toMatch(/Tomorrow is open/);
+  });
+
   it("runs monthly routines on their day", () => {
     expect(routineDue(r({ type: "monthly", monthday: 1, time: "09:00" }), ctx("2027-01-01T09:30"))).toBe("scheduled");
     expect(routineDue(r({ type: "monthly", monthday: 1, time: "09:00" }), ctx("2027-01-02T09:30"))).toBeUndefined();

@@ -6,7 +6,7 @@
 import type { DateTime } from "luxon";
 
 export const TRIGGERS = ["daily", "weekdays", "weekly", "market_close", "rain_tomorrow", "overdue", "monthly"] as const;
-export const ACTIONS = ["task", "note", "notify", "review", "briefing", "agent", "plan_day", "wrapped", "tidy", "rewind"] as const;
+export const ACTIONS = ["task", "note", "notify", "review", "briefing", "agent", "plan_day", "wrapped", "tidy", "rewind", "shutdown"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 export type ActionType = (typeof ACTIONS)[number];
 
@@ -63,6 +63,7 @@ export function describeAction(a: RoutineLike["action"]): string {
     case "wrapped": return "make my Weekly Wrapped and save it";
     case "tidy": return "move overdue tasks to today";
     case "rewind": return "save my year-so-far Rewind";
+    case "shutdown": return "shut down the day: carry unfinished to tomorrow, pick tomorrow's top 3";
   }
 }
 
@@ -95,6 +96,7 @@ export const ROUTINE_TEMPLATES: { name: string; icon: string; trigger: RoutineLi
   { name: "Morning briefing saved", icon: "☀", trigger: { type: "weekdays", time: "07:30" }, action: { type: "briefing" } },
   { name: "Morning auto-plan", icon: "🧭", trigger: { type: "weekdays", time: "07:45" }, action: { type: "plan_day" } },
   { name: "Morning tidy-up", icon: "🧹", trigger: { type: "daily", time: "07:00" }, action: { type: "tidy" } },
+  { name: "Evening shutdown", icon: "🌙", trigger: { type: "daily", time: "21:00" }, action: { type: "shutdown" } },
   { name: "Monthly Rewind", icon: "🎆", trigger: { type: "monthly", monthday: 1, time: "09:00" }, action: { type: "rewind" } },
   { name: "Sunday Wrapped", icon: "🎬", trigger: { type: "weekly", weekday: 7, time: "20:00" }, action: { type: "wrapped" } },
 ];

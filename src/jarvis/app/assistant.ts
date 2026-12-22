@@ -4,6 +4,7 @@ import { ACTIONS, TRIGGERS, describeAction, describeTrigger, type RoutineCtx } f
 import { xpSummary } from "../core/xp";
 import { weeklyWrapped, wrappedLines, yearWrapped, yearLines, type Wrapped, type YearWrapped } from "../core/wrapped";
 import { nudges } from "../core/nudges";
+import { shutdownPlan } from "../core/shutdown";
 import { ALERT_KINDS, checkAlert, describeAlert, marketRecap, marketSession, trajectory, type AlertKind } from "../core/markets";
 import fs from "node:fs";
 import os from "node:os";
@@ -1210,6 +1211,13 @@ export class Assistant {
         message = moved ? `Tidied up: moved ${moved} overdue task${moved === 1 ? "" : "s"} to today` : "Nothing overdue: already tidy";
         break;
       }
+      case "shutdown": {
+        const s = this.shutdown();
+        if (s.carryIds.length) await this.rescheduleTasks(s.carryIds, "tomorrow");
+        pageLines = s.lines;
+        message = s.lines[0].replace(/^🌙 /, "");
+        break;
+      }
       case "rewind": {
         pageLines = yearLines(this.yearWrapped());
         message = pageLines[0].replace(/\*\*/g, "");
@@ -1230,7 +1238,7 @@ export class Assistant {
     const updated = { ...r, lastRunAt: this.nowIso(), runCount: r.runCount + 1, lastResult: message.slice(0, 200), updatedAt: this.nowIso() };
     const result = await this.run({ kind: "routine.run", risk: "local_write", summary: `${r.icon ? r.icon + " " : ""}${r.name}: ${message}${reason !== "manual" ? ` (${reason})` : ""}`, payload: { id, reason }, apply: () => {
       this.vault.upsert("routines", updated);
-      const section = r.action.type === "plan_day" ? "Plan" : r.action.type === "wrapped" ? "Wrapped" : r.action.type === "rewind" ? "Rewind" : "Autopilot";
+      const section = r.action.type === "plan_day" ? "Plan" : r.action.type === "wrapped" ? "Wrapped" : r.action.type === "rewind" ? "Rewind" : r.action.type === "shutdown" ? "Shutdown" : "Autopilot";
       for (const l of pageLines) this.vault.appendDaily(today, this.dailyHeading(today), section, l);
     } });
     return { routine: updated, message, result };
@@ -1275,6 +1283,25 @@ export class Assistant {
     });
   }
 
+  /** Evening shutdown preview: done today, what would carry to tomorrow, tomorrow's top 3. Read-only. */
+  shutdown() {
+    const zone = this.prefs.timezone, today = this.today();
+    const tomorrow = isoDay(this.now().plus({ days: 1 }));
+    const doneToday = this.vault.audit()
+      .filter((e) => e.kind === "task.complete" && e.outcome === "applied" && (DateTime.fromISO(e.at).setZone(zone).toISODate() ?? "") === today)
+      .map((e) => /"(.+)"/.exec(e.summary)?.[1] ?? e.summary);
+    return shutdownPlan({ today, tomorrow, tasks: this.vault.list("tasks"), doneToday });
+  }
+
+  /** Run the shutdown now: move unfinished to tomorrow and write the summary to today's page. */
+  async runShutdown(): Promise<{ lines: string[]; moved: number; result: ActionResult }> {
+    const s = this.shutdown();
+    const { moved } = s.carryIds.length ? await this.rescheduleTasks(s.carryIds, "tomorrow") : { moved: 0 };
+    const today = this.today();
+    const result = await this.run({ kind: "shutdown.save", risk: "local_write", summary: `Shutdown saved to ${today}`, payload: { lines: s.lines }, apply: () => { for (const l of s.lines) this.vault.appendDaily(today, this.dailyHeading(today), "Shutdown", l); } });
+    return { lines: s.lines, moved, result };
+  }
+
   /** Year Rewind for a calendar year (default: this year, up to today). */
   yearWrapped(year?: number): YearWrapped {
     const zone = this.prefs.timezone;
@@ -1305,7 +1332,7 @@ export class Assistant {
 
   /** What Jarvis did on its own: routine runs, alerts, recaps, snapshots, saved briefings and backups. */
   autopilotFeed(limit = 25) {
-    const kinds = new Set(["routine.run", "alert.fired", "market.recap", "equity.snapshot", "briefing.save", "backup.create", "review.save", "digest.save", "wrapped.save", "wrapped.year"]);
+    const kinds = new Set(["routine.run", "alert.fired", "market.recap", "equity.snapshot", "briefing.save", "backup.create", "review.save", "digest.save", "wrapped.save", "wrapped.year", "shutdown.save"]);
     return this.vault.audit().filter((e) => kinds.has(e.kind) && e.outcome === "applied").slice(-limit).reverse().map((e) => ({ at: e.at, kind: e.kind, summary: e.summary }));
   }
 

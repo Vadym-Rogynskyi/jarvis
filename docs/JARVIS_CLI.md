@@ -309,3 +309,8 @@ The minimum risk per action kind is fixed in `safety/actions.ts` (`POLICY`); a c
 - **Year Rewind** (🎆 in the Level card, key R, or the banner that appears in December and early January): your whole year as a story: persona, tasks month by month, a 365-day "year in pixels", a 3D helix of every active day, peak month/weekday/hour, the grind, money, wins. Save it to today's page.
 - **Monthly Rewind** routine: on the 1st of each month Jarvis saves your year-so-far Rewind on its own. New routine trigger "every month on day N".
 - **Zen mode** (🧘 next to the focus timer, or key Z): full-screen calm focus with an aurora sky, a breathing orb (4 s in, 4 s out), your timer and task, and focus sounds. Space starts or pauses, Esc exits.
+
+## v15 — Evening shutdown, celebrations, ambient screen
+- **Evening shutdown** (banner after 6 pm, key N, or the "Evening shutdown" routine at 9 pm): shows what you finished today, moves anything unfinished to tomorrow, picks tomorrow's top 3, and writes it all to today's page.
+- **Celebrations**: confetti when you clear everything due today, and a Level Up screen when you reach a new level.
+- **Ambient screen** (key A, or automatically after 4 minutes idle): a calm full-screen clock with the date, weather, your next event and your top task over slowly drifting light. Move the mouse to come back. Turn the automatic part off from the command palette.
