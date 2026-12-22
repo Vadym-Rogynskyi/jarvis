@@ -870,6 +870,30 @@
   .hlights i { position: relative; top: 12px; width: 7px; height: 12px; border-radius: 50% 50% 45% 45%; background: var(--c); box-shadow: 0 0 10px var(--c), 0 0 22px var(--c); animation: hlblink 1.8s ease-in-out infinite; animation-delay: var(--d); }
   .hlights i:nth-child(odd) { top: 16px; }
   @keyframes hlblink { 50% { opacity: .35; box-shadow: 0 0 2px var(--c); } }
+  /* ---- v17: showcase mode ---- */
+  .showov { position: fixed; inset: 0; z-index: 99; display: none; pointer-events: none; } .showov.open { display: block; }
+  body.showing .seacv { z-index: 98; } body.showing #ss { display: none; }
+  .shbar { position: fixed; left: 0; right: 0; height: 6vh; background: #000; transition: transform .8s cubic-bezier(.2,.8,.2,1); z-index: 2; } .shtop { top: 0; transform: translateY(-100%); } .shbot { bottom: 0; transform: translateY(100%); }
+  .showov.open .shbar { transform: none; }
+  .shspot { position: fixed; opacity: 0; border-radius: 22px; box-shadow: 0 0 0 200vmax rgba(2,4,12,.72), 0 0 0 2px var(--cyan), 0 0 40px var(--cyan); transition: all .7s cubic-bezier(.2,.8,.2,1); z-index: 1; }
+  .showov.shcm .shspot { opacity: 0 !important; } .showov.shcm::before { content: ""; position: fixed; inset: 0; background: radial-gradient(circle at 50% 40%, rgba(124,58,237,.35), transparent 55%), rgba(2,4,12,.92); }
+  .shcard { display: none; position: fixed; inset: 0; z-index: 3; place-content: center; justify-items: center; text-align: center; color: #fff; gap: 14px; pointer-events: auto; }
+  .showov.shcm .shcard { display: grid; } .showov.shcm .shcap { display: none; }
+  .shlogo { font-size: clamp(56px, 11vw, 150px); font-weight: 900; letter-spacing: .08em; background: linear-gradient(90deg, #67e8f9, #a78bfa, #f0abfc, #67e8f9); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: rwshine 5s linear infinite, shzoom 1.4s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 10px 50px rgba(103,232,249,.35)); }
+  .shlogosm { font-size: clamp(40px, 7vw, 84px); }
+  @keyframes shzoom { from { transform: scale(1.4); opacity: 0; letter-spacing: .5em; } }
+  .shtag { font-size: 18px; letter-spacing: .3em; text-transform: uppercase; opacity: .8; animation: wup 1s .5s cubic-bezier(.2,.8,.2,1) both; } .shby { font-size: 15px; opacity: .7; animation: wup 1s .9s cubic-bezier(.2,.8,.2,1) both; }
+  .shstats { display: grid; grid-template-columns: repeat(3, minmax(150px, 1fr)); gap: 12px; margin: 10px 0; } .shstats div { display: grid; gap: 2px; padding: 16px 18px; border-radius: 18px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); animation: wup .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
+  .shstats b { font-size: 26px; } .shstats span { font-size: 12px; opacity: .7; text-transform: uppercase; letter-spacing: .12em; }
+  .shcap { position: fixed; left: 50%; bottom: calc(6vh + 64px); transform: translateX(-50%); width: min(760px, 92vw); text-align: center; color: #fff; z-index: 3; padding: 16px 22px; border-radius: 22px; background: rgba(2,6,23,.72); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(14px); box-shadow: 0 20px 60px rgba(0,0,0,.5); opacity: 0; }
+  .shcap.in { animation: shcap .7s cubic-bezier(.2,.8,.2,1) both; } @keyframes shcap { from { opacity: 0; transform: translate(-50%, 24px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  .shkick { font-size: 11px; font-weight: 800; letter-spacing: .35em; color: var(--cyan); } .shtitle { font-size: clamp(24px, 3.4vw, 38px); font-weight: 900; letter-spacing: -.02em; margin-top: 4px; } .shsub { font-size: 16px; opacity: .85; margin-top: 4px; }
+  .shctl { position: fixed; left: 50%; bottom: calc(6vh + 12px); transform: translateX(-50%); display: flex; gap: 8px; align-items: center; z-index: 4; pointer-events: auto; }
+  .shctl .zbtn { padding: 7px 13px; }
+  .shdots { display: flex; gap: 5px; margin-right: 8px; } .shdots i { width: 22px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; position: relative; } .shdots i.done { background: rgba(255,255,255,.8); }
+  .shdots i.on::after { content: ""; position: absolute; inset: 0; background: var(--cyan); transform-origin: left; animation: shprog var(--ms) linear both; } .showov.shpaused .shdots i.on::after { animation-play-state: paused; }
+  @keyframes shprog { from { transform: scaleX(0); } }
+  @media (max-width: 600px) { .shstats { grid-template-columns: repeat(2, 1fr); } .shdots { display: none; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .card { opacity: 1; transform: none; } }
 </style>
 </head>
@@ -891,6 +915,7 @@
       <div class="wx" id="wx" title="Weather"></div>
       <div class="clock"><div class="t" id="clock">--:--</div><div class="d" id="date"></div></div>
       <button class="gear hudbtn" id="hudBtn" title="J.A.R.V.I.S. HUD (H)">◉</button>
+      <button class="gear showbtn" id="showBtn" title="Showcase: a cinematic tour of Jarvis (S)">▶</button>
       <div class="skinwrap"><button class="gear" id="skinBtn" title="Skins">🎨</button><div class="skinmenu" id="skinMenu"></div></div>
       <button class="gear" id="themeBtn" title="Theme: auto / dark / light">🌗</button>
       <button class="gear" id="gearBtn" title="Settings">⚙</button>
@@ -1217,6 +1242,10 @@
 <div class="modal" id="modal"><div class="dialog" id="dialog"></div></div>
 
 <div class="wrapd" id="wrap" aria-hidden="true" role="dialog" aria-label="Weekly Wrapped"><div class="wprog" id="wrapProg"></div><button class="wclose" id="wrapClose" title="Close (Esc)">✕</button><div class="wstage" id="wrapStage"></div></div>
+<div class="showov" id="show" aria-hidden="true" role="dialog" aria-label="Jarvis showcase"><div class="shbar shtop"></div><div class="shbar shbot"></div><div class="shspot" id="shSpot"></div>
+  <div class="shcard" id="shCard"></div>
+  <div class="shcap" id="shCap"><div class="shkick">J.A.R.V.I.S. SHOWCASE</div><div class="shtitle" id="shTitle"></div><div class="shsub" id="shSub"></div></div>
+  <div class="shctl"><div class="shdots" id="shDots"></div><button class="zbtn" id="shPrev" title="Back">‹</button><button class="zbtn" id="shPause" title="Pause">⏸</button><button class="zbtn" id="shNext" title="Next">›</button><button class="zbtn" id="shVoice" title="Narration">🔊</button><button class="zbtn" id="shX" title="Exit (Esc)">Exit</button></div></div>
 <canvas class="cfcv" id="cfCv" aria-hidden="true"></canvas>
 <canvas class="seacv" id="seaCv" aria-hidden="true"></canvas>
 <div class="luov" id="lvlup" role="dialog" aria-label="Level up"><div class="lubox" id="luBox"></div></div>
@@ -1902,7 +1931,7 @@ function renderSources() {
 }
 
 function render() {
-  applyTheme(); moveInd(); renderHero(); try { maybeOrbit(); } catch (e) { console.warn(e); } renderLevel(); renderAutopilot(); renderNudges(); renderRewindBanner(); renderShutdownBanner(); checkLevelUp(); renderGarden(); startSeason(); if (tab === "insights") renderMissionMap(); if (HUD.on) buildHudPanels(); renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
+  applyTheme(); moveInd(); renderHero(); try { maybeOrbit(); } catch (e) { console.warn(e); } renderLevel(); renderAutopilot(); renderNudges(); renderRewindBanner(); renderShutdownBanner(); checkLevelUp(); renderGarden(); startSeason(); if (SH.autostart) { const m = SH.autostart; SH.autostart = ""; setTimeout(() => openShow(m === "loop"), 800); } if (tab === "insights") renderMissionMap(); if (HUD.on) buildHudPanels(); renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
   renderHeader(); renderSetup(); renderProductivity(); renderTech(); renderGoogle(); if ($("drawer").classList.contains("open")) renderChat(); renderWeather(); renderHabits(); renderCountdowns(); renderMoney(); renderWeek(); renderFocus(); renderTimeline(); renderTasks(); renderPromises(); renderPending(); renderProjects(); renderDeadlines(); renderWorld(); renderFeed(); renderNotes(); renderSources();
   tickClock(); checkReminders(); paintBell();
   $("synced").textContent = "Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -2576,6 +2605,8 @@ function commands() {
     c("🎆", "Year Rewind", openRewind, "year review wrapped 2026 recap"),
     c("🎬", "Weekly Wrapped", openWrapped, "week recap story"),
     c("🧘", "Zen focus mode", openZen, "fullscreen calm breathe"),
+    c("▶", "Showcase: cinematic tour of Jarvis", () => openShow(false), "demo present tour show off presentation"),
+    c("🔁", "Showcase on loop (kiosk)", () => openShow(true), "demo kiosk loop tv presentation"),
     c("🌙", "Evening shutdown", openShutdown, "end day wrap up tomorrow top 3"),
     c("❄", seasonOn() ? "Turn off seasonal effects" : "Turn on seasonal effects", () => { try { localStorage.setItem("jarvis.season", seasonOn() ? "off" : "on"); } catch {} SEA.kind = "-"; startSeason(); toast("Seasonal effects " + (seasonOn() ? "on" : "off"), "ok"); }, "snow petals leaves fireflies holiday lights"),
     c("🌌", "Ambient screen", openSaver, "screensaver clock idle"),
@@ -4074,11 +4105,100 @@ function drawSeason(t) {
 }
 (function holidayLights() { const box = $("hlights"); if (!box) return; const cols = ["#f43f5e", "#fde047", "#22c55e", "#38bdf8", "#c084fc"]; box.replaceChildren(...Array.from({ length: 34 }, (_, i) => h("i", { style: "--c:" + cols[i % cols.length] + ";--d:" + ((i % 5) * 0.35) + "s" }))); })();
 
+// ---------- v17: Showcase mode (cinematic guided tour) ----------
+const SH = { on: false, i: 0, timer: 0, loop: false, voice: true, skin: "", paused: false };
+function showSteps() {
+  const x = D.xp || {}, open = (D.tasks || []).filter((t) => t.status === "open").length;
+  return [
+    { kind: "title", ms: 4200, title: "J.A.R.V.I.S.", sub: "Just A Rather Very Intelligent System · built by " + ((D.prefs && D.prefs.name) || "you") },
+    { tab: "today", sel: "#hero", ms: 5200, title: "Your day, live", sub: "Weather, calendar, what's next and a living sky that follows the sun." },
+    { tab: "today", sel: "#nudgeWrap", ms: 5000, title: "Jarvis notices things", sub: "Overdue work, streaks at risk, budget pace, each with a one-tap fix." },
+    { tab: "today", sel: "#gardenCv", ms: 5000, title: "A garden that grows with you", sub: "Every habit is a plant. Streaks make it grow, today's check-in makes it bloom." },
+    { tab: "today", sel: "#focusCard", ms: 4600, title: "Deep focus", sub: "Timers, focus sounds and a full-screen Zen mode with a breathing orb." },
+    { tab: "today", sel: "#lvl", ms: 4600, title: "Level " + (x.level || 1) + (x.title ? " · " + x.title : ""), sub: (x.xp || 0).toLocaleString("en-US") + " XP earned, streaks and achievements for real progress." },
+    { tab: "plan", sel: ".rtcard", ms: 5600, title: "On autopilot", sub: (D.routinesCount || 0) + " routines armed: morning plan, tidy-up, market recap, evening shutdown, Sunday week plan." },
+    { tab: "markets", sel: "#gxHost", ms: 6800, title: "Markets in 3D", sub: "A live galaxy of your watchlist: return, momentum and volatility in one view." },
+    { tab: "insights", sel: "#mmHost", ms: 6800, title: "Mission Map", sub: "Goals, projects and " + open + " open tasks as a constellation around you." },
+    { kind: "skins", ms: 6000, title: "Make it yours", sub: "Seven skins, from Arc Reactor to Matrix." },
+    { kind: "hud", ms: 6500, title: "Heads-up display", sub: "Press H for the full J.A.R.V.I.S. HUD." },
+    { kind: "outro", ms: 7000 },
+  ];
+}
+function openShow(loop = false) {
+  if (!D) return; if (SH.on) return;
+  closeSaver(); if (ZEN.on) closeZen();
+  SH.on = true; SH.loop = loop; SH.i = 0; SH.paused = false; SH.skin = SKIN;
+  try { SH.voice = localStorage.getItem("jarvis.showvoice") !== "off"; } catch {}
+  document.body.classList.add("showing"); $("show").classList.add("open"); $("show").setAttribute("aria-hidden", "false");
+  $("shVoice").textContent = SH.voice ? "🔊" : "🔇";
+  fill("shDots", showSteps().map(() => h("i")));
+  runShowStep();
+}
+function closeShow() {
+  if (!SH.on) return; SH.on = false; clearTimeout(SH.timer); clearInterval(SH.track);
+  try { speechSynthesis.cancel(); } catch {}
+  if (HUD.on) closeHud(); if (SKIN !== SH.skin) applySkin(SH.skin);
+  document.body.classList.remove("showing"); $("show").classList.remove("open", "shcm"); $("show").setAttribute("aria-hidden", "true");
+  $("shSpot").style.opacity = "0"; setTab("today");
+}
+function showSay(text) { if (!SH.voice) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.02; u.pitch = 0.95; const v = speechSynthesis.getVoices().find((x) => /en-GB/.test(x.lang)) || speechSynthesis.getVoices().find((x) => /^en/.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch {} }
+function placeSpot(el) {
+  const sp = $("shSpot"); if (!el) { sp.style.opacity = "0"; return; }
+  const r = el.getBoundingClientRect(), pad = 10;
+  Object.assign(sp.style, { opacity: "1", left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: Math.min(r.height + pad * 2, innerHeight * 0.62) + "px" });
+}
+function runShowStep() {
+  if (!SH.on) return;
+  const steps = showSteps();
+  if (SH.i >= steps.length) { if (SH.loop) { SH.i = 0; } else { closeShow(); return; } }
+  const st = steps[SH.i];
+  $("shDots").querySelectorAll("i").forEach((d, k) => { d.className = k < SH.i ? "done" : k === SH.i ? "on" : ""; d.style.setProperty("--ms", st.ms + "ms"); });
+  const cap = $("shCap"); cap.classList.remove("in"); void cap.offsetWidth; clearInterval(SH.track);
+  $("show").classList.toggle("shcm", st.kind === "title" || st.kind === "outro");
+  if (HUD.on && st.kind !== "hud") closeHud();
+  if (st.kind === "title" || st.kind === "outro") {
+    placeSpot(null);
+    const x = D.xp || {};
+    if (st.kind === "title") fill("shCard", h("div", { class: "shlogo" }, "J.A.R.V.I.S."), h("div", { class: "shtag" }, "Just A Rather Very Intelligent System"), h("div", { class: "shby" }, "Personal AI · built by " + ((D.prefs && D.prefs.name) || "you")));
+    else {
+      const done = (D.autopilot || []).length, open = (D.tasks || []).filter((t) => t.status === "open").length;
+      fill("shCard", h("div", { class: "shlogo shlogosm" }, "J.A.R.V.I.S."),
+        h("div", { class: "shstats" }, [["⚡", (x.xp || 0).toLocaleString("en-US"), "XP"], ["🏅", "Lv " + (x.level || 1), x.title || "level"], ["🤖", D.routinesCount || 0, "routines armed"], ["✅", open, "open tasks tracked"], ["🌱", (D.habits || []).length, "habits growing"], ["🗓", (D.events || []).length, "events today"]].map(([i, n, l], k) => h("div", { style: "--d:" + (0.15 + k * 0.12) + "s" }, h("b", {}, i + " " + n), h("span", {}, l)))),
+        h("div", { class: "shby" }, "Local-first · your data stays on your computer · " + done + " automations today"),
+        h("div", { class: "wbtns" }, h("button", { class: "wbtn", onclick: () => { SH.i = 0; runShowStep(); } }, "↺ Replay"), h("button", { class: "wbtn", onclick: closeShow }, "Close")));
+      confetti(innerWidth / 2, innerHeight * 0.55, 160);
+    }
+    showSay(st.kind === "title" ? "Hello. I'm Jarvis. Let me show you around." : "That's Jarvis. Your personal AI, running on your own computer.");
+  } else {
+    $("shTitle").textContent = st.title; $("shSub").textContent = st.sub; cap.classList.add("in");
+    showSay(st.title + ". " + st.sub);
+    if (st.tab) {
+      if (tab !== st.tab) setTab(st.tab, false);
+      const go = () => { const el = document.querySelector(st.sel); clearInterval(SH.track); if (el) { el.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "center" }); placeSpot(el); SH.track = setInterval(() => { if (SH.on) placeSpot(el); }, 200); } else placeSpot(null); };
+      setTimeout(go, 350);
+    } else if (st.kind === "skins") {
+      placeSpot(null); window.scrollTo({ top: 0, behavior: "smooth" }); setTab("today", false);
+      ["arc", "neon", "aurora", "stark", "matrix", SH.skin].forEach((k, n) => setTimeout(() => { if (SH.on && SH.i === steps.indexOf(st)) applySkin(k); }, n * 1000));
+    } else if (st.kind === "hud") { placeSpot(null); openHud(); }
+  }
+  clearTimeout(SH.timer);
+  if (!SH.paused) SH.timer = setTimeout(() => { if (st.kind === "outro" && !SH.loop) return; SH.i++; runShowStep(); }, st.ms);
+}
+addEventListener("resize", () => { if (SH.on) { const st = showSteps()[SH.i]; if (st && st.sel) placeSpot(document.querySelector(st.sel)); } });
+$("shX").addEventListener("click", closeShow);
+$("shNext").addEventListener("click", () => { SH.i++; runShowStep(); });
+$("shPrev").addEventListener("click", () => { SH.i = Math.max(0, SH.i - 1); runShowStep(); });
+$("shPause").addEventListener("click", () => { SH.paused = !SH.paused; $("shPause").textContent = SH.paused ? "▶" : "⏸"; $("show").classList.toggle("shpaused", SH.paused); if (!SH.paused) runShowStep(); else clearTimeout(SH.timer); });
+$("shVoice").addEventListener("click", () => { SH.voice = !SH.voice; try { localStorage.setItem("jarvis.showvoice", SH.voice ? "on" : "off"); } catch {} $("shVoice").textContent = SH.voice ? "🔊" : "🔇"; if (!SH.voice) try { speechSynthesis.cancel(); } catch {} });
+$("showBtn").addEventListener("click", () => openShow(false));
+SH.autostart = (() => { try { const q = new URLSearchParams(location.search).get("show"); return q === "loop" ? "loop" : q ? "once" : ""; } catch { return ""; } })();
+
 // ---------- keys, refresh ----------
 document.addEventListener("keydown", (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("palette").classList.contains("open") ? closePalette() : openPalette(); return; }
   if (e.key === "Escape" && HUD.on) { closeHud(); return; }
+  if (SH.on) { if (e.key === "Escape") closeShow(); else if (e.key === "ArrowRight") $("shNext").click(); else if (e.key === "ArrowLeft") $("shPrev").click(); else if (e.key === " ") { e.preventDefault(); $("shPause").click(); } return; }
   if (ZEN.on) { if (e.key === "Escape" || e.key.toLowerCase() === "z") { e.preventDefault(); closeZen(); } else if (e.key === " ") { e.preventDefault(); $("zenGo").click(); } return; }
   if ($("wrap").classList.contains("open")) { if (e.key === "Escape") closeWrapped(); else if (e.key === "ArrowRight" || e.key === " ") showSlide(WR.i + 1); else if (e.key === "ArrowLeft") showSlide(WR.i - 1); e.preventDefault(); return; }
   if (e.key === "Escape") { close(); closeTalk(); closePalette(); closeDetail(); $("drawer").classList.remove("open"); document.activeElement.blur(); return; }
@@ -4093,6 +4213,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key.toLowerCase() === "z") openZen();
   else if (e.key.toLowerCase() === "r") openRewind();
   else if (e.key.toLowerCase() === "a") openSaver();
+  else if (e.key.toLowerCase() === "s") openShow(false);
   else if (e.key.toLowerCase() === "n") openShutdown();
   else if (e.key.toLowerCase() === "f") { setTab("today", false); $("fstart").click(); }
   else if (e.key.toLowerCase() === "p") { setTab("plan"); planDay(); }

@@ -319,3 +319,8 @@ The minimum risk per action kind is fixed in `safety/actions.ts` (`POLICY`); a c
 - **Habit garden** (Habits card): every habit is a plant. It grows taller and leafier with your streak, blooms when you've done it today, and glows with fireflies at night. Click a plant to check it off.
 - **Seasons**: gentle snow in winter, petals in spring, fireflies in summer and falling leaves in autumn drift over the dashboard, plus twinkling holiday lights from Dec 15 to Jan 1. Turn them off from the command palette.
 - **Sunday week plan** routine: every Sunday evening Jarvis writes your week ahead to the page (each day's tasks and events, the heaviest and the lightest day).
+
+## v17 — Showcase mode
+- **Showcase** (▶ in the header, key S, or open `http://127.0.0.1:4777/?show=1`): a cinematic, narrated tour of Jarvis for showing it to people. Black cinema bars, a spotlight that glides to each feature (your day, Jarvis noticed, the habit garden, focus, your level, routines, the 3D market galaxy, the Mission Map, skins, the HUD) and an outro card with your live stats.
+- Arrow keys step through it, Space pauses, Esc exits, 🔊 turns narration on or off.
+- **Kiosk**: `?show=loop` (or "Showcase on loop" in the palette) plays it on repeat, for a TV or a second screen.
