@@ -314,3 +314,8 @@ The minimum risk per action kind is fixed in `safety/actions.ts` (`POLICY`); a c
 - **Evening shutdown** (banner after 6 pm, key N, or the "Evening shutdown" routine at 9 pm): shows what you finished today, moves anything unfinished to tomorrow, picks tomorrow's top 3, and writes it all to today's page.
 - **Celebrations**: confetti when you clear everything due today, and a Level Up screen when you reach a new level.
 - **Ambient screen** (key A, or automatically after 4 minutes idle): a calm full-screen clock with the date, weather, your next event and your top task over slowly drifting light. Move the mouse to come back. Turn the automatic part off from the command palette.
+
+## v16 — Habit garden, seasons, Sunday week plan
+- **Habit garden** (Habits card): every habit is a plant. It grows taller and leafier with your streak, blooms when you've done it today, and glows with fireflies at night. Click a plant to check it off.
+- **Seasons**: gentle snow in winter, petals in spring, fireflies in summer and falling leaves in autumn drift over the dashboard, plus twinkling holiday lights from Dec 15 to Jan 1. Turn them off from the command palette.
+- **Sunday week plan** routine: every Sunday evening Jarvis writes your week ahead to the page (each day's tasks and events, the heaviest and the lightest day).

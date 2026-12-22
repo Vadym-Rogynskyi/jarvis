@@ -445,6 +445,16 @@ describe("v11: routines, XP, autopilot", () => {
     expect(saved.json.lines.length).toBeGreaterThanOrEqual(5);
   });
 
+  it("saves the week ahead by routine", async () => {
+    await startFx("2026-12-13T19:05");
+    const made = await post("routines", { name: "Sunday week plan", icon: "📅", trigger: { type: "weekly", weekday: 7, time: "19:00" }, action: { type: "week_plan" } });
+    const id = made.json.routine?.id ?? (await get("routines")).routines.find((x: { name: string }) => x.name === "Sunday week plan").id;
+    const run = await post(`routines/${id}/run`);
+    expect(run.status).toBe(200);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-13.md"), "utf8");
+    expect(page).toMatch(/## Week plan[\s\S]*Week ahead: heaviest/);
+  });
+
   it("shuts the day down: carries unfinished tasks to tomorrow, by routine or by hand", async () => {
     await startFx("2026-12-13T21:05");
     await post("capture", { text: "Unfinished essay today" });

@@ -218,3 +218,20 @@ export function search(q: string, items: Omit<SearchHit, "score">[], limit = 12)
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+/** Week plan as page lines: one line per day plus the heaviest and lightest day. Pure. */
+export function weekPlanLines(days: WeekDay[]): string[] {
+  const label = (d: string) => DateTime.fromISO(d).toFormat("ccc LLL d");
+  const hrs = (m: number) => (m >= 60 ? `${Math.round((m / 60) * 10) / 10}h` : `${m}m`);
+  const load = (d: WeekDay) => d.tasks.length * 30 + d.busyMin;
+  const lines = days.map((d) => {
+    const top = [...d.tasks].sort((a, b) => ["urgent", "high", "normal", "low"].indexOf(a.priority) - ["urgent", "high", "normal", "low"].indexOf(b.priority))[0];
+    const parts = [d.tasks.length ? `${d.tasks.length} task${d.tasks.length === 1 ? "" : "s"}${top ? ` (top: ${top.title})` : ""}` : "no tasks", d.events.length ? `${d.events.length} event${d.events.length === 1 ? "" : "s"}, busy ${hrs(d.busyMin)}` : "no events"];
+    return `${label(d.day)}: ${parts.join(" · ")}`;
+  });
+  if (days.length > 1) {
+    const sorted = [...days].sort((a, b) => load(b) - load(a));
+    lines.unshift(`🗓 Week ahead: heaviest ${label(sorted[0].day)}, lightest ${label(sorted[sorted.length - 1].day)}: put deep work there`);
+  }
+  return lines;
+}

@@ -42,7 +42,7 @@ import {
 import type { EquitySnapshot, Routine, Goal, HistRange, JournalEntry, PaperTrade, PriceAlert, Training, Reading } from "../memory/schemas";
 import { RoutineSchema } from "../memory/schemas";
 import { activity as buildActivity, historyFor, moneyDepth, monthGrid, taskStats, timeProgress } from "../core/details";
-import { goalProgress, insights as buildInsights, journalSummary, search as searchItems, trainingSummary, weekPlan, type SearchHit } from "../core/insights";
+import { goalProgress, insights as buildInsights, journalSummary, search as searchItems, trainingSummary, weekPlan, weekPlanLines, type SearchHit } from "../core/insights";
 import type { Application, CoachSession, Commitment, Countdown, Expense, Habit, Note, PendingAction, Player, Preferences, Project, StockNote, Task, CalendarEvent } from "../memory/schemas";
 import { suggest, type Suggestion } from "../core/suggest";
 import { IcsCalendar } from "../integrations/ics";
@@ -1211,6 +1211,11 @@ export class Assistant {
         message = moved ? `Tidied up: moved ${moved} overdue task${moved === 1 ? "" : "s"} to today` : "Nothing overdue: already tidy";
         break;
       }
+      case "week_plan": {
+        pageLines = weekPlanLines(await this.week(7));
+        message = pageLines[0].replace(/^🗓 /, "");
+        break;
+      }
       case "shutdown": {
         const s = this.shutdown();
         if (s.carryIds.length) await this.rescheduleTasks(s.carryIds, "tomorrow");
@@ -1238,7 +1243,7 @@ export class Assistant {
     const updated = { ...r, lastRunAt: this.nowIso(), runCount: r.runCount + 1, lastResult: message.slice(0, 200), updatedAt: this.nowIso() };
     const result = await this.run({ kind: "routine.run", risk: "local_write", summary: `${r.icon ? r.icon + " " : ""}${r.name}: ${message}${reason !== "manual" ? ` (${reason})` : ""}`, payload: { id, reason }, apply: () => {
       this.vault.upsert("routines", updated);
-      const section = r.action.type === "plan_day" ? "Plan" : r.action.type === "wrapped" ? "Wrapped" : r.action.type === "rewind" ? "Rewind" : r.action.type === "shutdown" ? "Shutdown" : "Autopilot";
+      const section = r.action.type === "plan_day" ? "Plan" : r.action.type === "wrapped" ? "Wrapped" : r.action.type === "rewind" ? "Rewind" : r.action.type === "shutdown" ? "Shutdown" : r.action.type === "week_plan" ? "Week plan" : "Autopilot";
       for (const l of pageLines) this.vault.appendDaily(today, this.dailyHeading(today), section, l);
     } });
     return { routine: updated, message, result };

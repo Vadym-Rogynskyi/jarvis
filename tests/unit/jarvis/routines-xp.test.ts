@@ -137,6 +137,15 @@ describe("weekly wrapped", () => {
     expect(yearLines(y)[0]).toMatch(/2026 Rewind/);
   });
 
+  it("writes the week plan as page lines", async () => {
+    const { weekPlanLines } = await import("../../../src/jarvis/core/insights");
+    const day = (d: string, n: number, busy: number) => ({ day: d, events: Array.from({ length: busy ? 1 : 0 }, () => ({ id: "e", title: "x", start: d + "T10:00:00Z", end: d + "T11:00:00Z" })), tasks: Array.from({ length: n }, (_, k) => ({ id: d + k, title: "T" + k, priority: k ? "normal" : "high", overdue: false })), busyMin: busy });
+    const lines = weekPlanLines([day("2026-12-28", 3, 180), day("2026-12-29", 0, 0), day("2026-12-30", 1, 60)]);
+    expect(lines[0]).toBe("🗓 Week ahead: heaviest Mon Dec 28, lightest Tue Dec 29: put deep work there");
+    expect(lines[1]).toBe("Mon Dec 28: 3 tasks (top: T0) · 1 event, busy 3h");
+    expect(lines[2]).toBe("Tue Dec 29: no tasks · no events");
+  });
+
   it("plans an evening shutdown", async () => {
     const { shutdownPlan } = await import("../../../src/jarvis/core/shutdown");
     const t = (id: string, due: string | undefined, priority = "normal", status = "open") => ({ id, title: id.toUpperCase(), status, priority, due });
