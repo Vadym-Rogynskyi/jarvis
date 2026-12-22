@@ -26,7 +26,7 @@ import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveT
  * server never approves), so other websites can't change your data.
  */
 /** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
-export const API_VERSION = 11;
+export const API_VERSION = 12;
 
 export interface ServerOptions {
   vaultRoot: string;
@@ -479,6 +479,11 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
       return reply(result, message);
     }
     if (route === "GET /xp") return a.xp();
+    if (route === "GET /wrapped") return a.wrapped();
+    if (route === "POST /wrapped/save") {
+      const { lines, result } = await a.saveWrapped();
+      return { ...reply(result, "Wrapped saved to today's page"), lines };
+    }
     if (route === "GET /autopilot") return a.autopilotFeed();
     if (route === "POST /markets/recap") {
       const { lines, result } = await a.saveMarketRecap();

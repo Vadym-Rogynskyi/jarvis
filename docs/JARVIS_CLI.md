@@ -89,6 +89,19 @@ Values are saved to `<vault>\.env` and take effect immediately; keys are never s
 
 Jarvis asks only for `calendar.events` and `gmail.readonly`: it can read your calendar and mail, never send, delete or change mail, and every calendar change waits for your approval. Tokens stay in `<vault>\.secrets\google.json` on your PC. Disconnect any time in the app, with `jarvis disconnect google`, or at https://myaccount.google.com/permissions.
 
+## v12: living sky, Weekly Wrapped, auto-plan
+
+- **Living sky** behind the Today hero, drawn on a canvas from the real time and weather:
+  - Sky colours follow dawn, day, golden hour and night, with the sun or moon moving along an arc between today's sunrise and sunset.
+  - Stars twinkle at night; clouds drift; rain, snow, fog and storm flashes show up as they happen.
+  - A label shows the phase and conditions. It keeps text readable in light and dark themes and respects reduced motion.
+- **Weekly Wrapped** (🎬 in the Level card or the HUD): an 8-slide animated story of the last 7 days.
+  - A persona (The Machine, Deep Diver, Early Riser, Night Owl, Athlete Mode, Market Mind, The Closer…) and tasks finished vs last week, with a per-day chart.
+  - Your best day and peak hour; XP, focus, habits, journal and training; money and the practice portfolio; and your wins.
+  - **Save image** downloads a shareable 1080×1350 PNG; **Save to today's page** writes the summary. Navigate with the arrow keys, Space and Esc, or tap. Pure maths in `core/wrapped.ts`.
+- **New routine actions**: `plan_day` (runs the existing day planner and writes the plan to today's page) and `wrapped` (saves the Weekly Wrapped). New templates: "Morning auto-plan" (weekdays 7:45) and "Sunday Wrapped" (Sun 8 pm).
+- The Planner can show `weekly_wrapped`; `/api/wrapped`, `POST /api/wrapped/save`.
+
 ## v11: HUD, routines, levels
 
 - **J.A.R.V.I.S. HUD** (◉ in the header, or press **H**; Esc closes): full-screen animated arc reactor. Its rings show the day elapsed, tasks done, habits and level progress; there's a live clock with a seconds ring and a typed greeting. Panels show next up (live countdown), priorities, autopilot, weather, markets and money. 🔊 reads it aloud. Respects reduced motion.

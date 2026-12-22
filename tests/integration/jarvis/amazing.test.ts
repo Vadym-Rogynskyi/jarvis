@@ -90,7 +90,7 @@ describe("life modules", () => {
     expect((await post("stocks", { symbol: "wmt", thesis: "Grocery share gains", stance: "bull", target: 120 })).json.ok).toBe(true);
     expect((await post("applications", { company: "Deloitte", role: "Analytics intern", deadline: "dec 15" })).json.ok).toBe(true);
     const d = await get("dashboard");
-    expect(d.apiVersion).toBe(11);
+    expect(d.apiVersion).toBe(12);
     expect(d.coaching.players[0]).toMatchObject({ name: "Mehetia", sessions: 1 });
     expect(d.coaching.weekMinutes).toBe(90);
     expect(d.stocks[0]).toMatchObject({ symbol: "WMT", stance: "bull", target: 120 });
@@ -205,7 +205,7 @@ describe("v7: goals, journal, training, reading, week, insights, search", () => 
     await start();
     expect((await post("goals", { title: "Land a summer internship", target: "apr 1", milestones: ["Resume", "10 applications"], area: "career" })).json.ok).toBe(true);
     let d = await get("dashboard");
-    expect(d.apiVersion).toBe(11);
+    expect(d.apiVersion).toBe(12);
     const g = d.goals[0];
     expect(g.progress).toMatchObject({ pct: 0, how: "milestones" });
     await post(`goals/${g.id}/update`, { toggle: g.milestones[0].id });
@@ -248,7 +248,7 @@ describe("v8: details everywhere", () => {
     expect(d.item).toMatchObject({ notes: "Use the NPV table", estimateMin: 90 });
     expect(d.history.length).toBeGreaterThanOrEqual(3);
     const dash = await get("dashboard");
-    expect(dash.apiVersion).toBe(11);
+    expect(dash.apiVersion).toBe(12);
     expect(dash.taskStats.subtasksOpen).toBe(1);
     expect(dash.time.year).toBeGreaterThan(90);
     expect((await get("activity?group=Tasks")).items[0].kind).toBe("task.update");
@@ -409,6 +409,23 @@ describe("v11: routines, XP, autopilot", () => {
     expect((await get("routines")).routines).toHaveLength(2);
     const x = await get("xp");
     expect(x.badges.find((b: { id: string }) => b.id === "automator").progress).toBe(2);
+  });
+
+  it("plans the day and makes the Weekly Wrapped as routines", async () => {
+    await startFx("2026-12-13T20:05"); // Sunday evening
+    await post("capture", { text: "Write BUS 511 reflection today" });
+    await post("routines", { name: "Sunday Wrapped", icon: "🎬", trigger: { type: "weekly", weekday: 7, time: "20:00" }, action: { type: "wrapped" } });
+    await post("routines", { name: "Auto-plan", trigger: { type: "daily", time: "07:45" }, action: { type: "plan_day" } });
+    const fired = await server.jarvis.tick();
+    expect(fired.filter((k) => k.startsWith("routine:"))).toHaveLength(2);
+    expect(notifier.toast).toHaveBeenCalledWith("🎬 Sunday Wrapped", expect.stringMatching(/^🎬 Week 2026-12-07 → 2026-12-13/));
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-13.md"), "utf8");
+    expect(page).toMatch(/## Wrapped[\s\S]*tasks done/);
+    expect(page).toMatch(/## Plan/);
+    const w = await get("wrapped");
+    expect(w.persona.title).toBeTruthy();
+    expect(w.perDay).toHaveLength(7);
+    expect((await post("wrapped/save")).status).toBe(200);
   });
 
   it("runs agent routines through the injected agent and saves the answer", async () => {

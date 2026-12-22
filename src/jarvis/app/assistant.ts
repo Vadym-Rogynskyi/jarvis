@@ -2,6 +2,7 @@ import { chartSeries, technicals } from "../core/indicators";
 import { portfolio, rebase, replay, thin } from "../core/portfolio";
 import { ACTIONS, TRIGGERS, describeAction, describeTrigger, type RoutineCtx } from "../core/routines";
 import { xpSummary } from "../core/xp";
+import { weeklyWrapped, wrappedLines, type Wrapped } from "../core/wrapped";
 import { ALERT_KINDS, checkAlert, describeAlert, marketRecap, marketSession, trajectory, type AlertKind } from "../core/markets";
 import fs from "node:fs";
 import os from "node:os";
@@ -1194,6 +1195,19 @@ export class Assistant {
       case "notify": { message = text; break; }
       case "review": { const rv = this.review(); await this.saveReview(rv); message = "Weekly review saved"; break; }
       case "briefing": { await this.saveBriefing(await this.briefing()); message = "Today's briefing saved"; break; }
+      case "plan_day": {
+        const p = await this.plan();
+        const fmt = (iso: string) => DateTime.fromISO(iso).setZone(this.prefs.timezone).toFormat("h:mm a");
+        pageLines = p.blocks.length ? p.blocks.map((b) => `${fmt(b.start)}–${fmt(b.end)} ▸ ${b.title}${b.why ? ` (${b.why})` : ""}`) : [`Nothing to place: ${p.freeMin} free minutes today.`];
+        if (p.unplanned.length) pageLines.push(`Not placed: ${p.unplanned.map((u) => u.title).join(", ")}`);
+        message = p.blocks.length ? `Day planned: ${p.blocks.length} blocks, first at ${fmt(p.blocks[0].start)}` : "Nothing to plan today";
+        break;
+      }
+      case "wrapped": {
+        pageLines = wrappedLines(this.wrapped());
+        message = pageLines[0].replace(/\*\*/g, "");
+        break;
+      }
       case "agent": {
         const reply = askAgent ? await askAgent(r.action.agent ?? "research", text).catch((e) => `(agent unavailable: ${(e as Error).message})`) : "(agents need the Jarvis app running)";
         pageLines = [`**${r.name}**`, ...reply.split(/\r?\n/).filter((l) => l.trim()).slice(0, 25)];
@@ -1204,9 +1218,26 @@ export class Assistant {
     const updated = { ...r, lastRunAt: this.nowIso(), runCount: r.runCount + 1, lastResult: message.slice(0, 200), updatedAt: this.nowIso() };
     const result = await this.run({ kind: "routine.run", risk: "local_write", summary: `${r.icon ? r.icon + " " : ""}${r.name}: ${message}${reason !== "manual" ? ` (${reason})` : ""}`, payload: { id, reason }, apply: () => {
       this.vault.upsert("routines", updated);
-      for (const l of pageLines) this.vault.appendDaily(today, this.dailyHeading(today), "Autopilot", l);
+      const section = r.action.type === "plan_day" ? "Plan" : r.action.type === "wrapped" ? "Wrapped" : "Autopilot";
+      for (const l of pageLines) this.vault.appendDaily(today, this.dailyHeading(today), section, l);
     } });
     return { routine: updated, message, result };
+  }
+
+  /** Weekly Wrapped for the 7 days ending today. */
+  wrapped(): Wrapped {
+    const zone = this.prefs.timezone;
+    return weeklyWrapped({
+      entries: this.vault.audit(), expenses: this.vault.list("expenses"), equity: this.vault.list("equity"), today: this.today(),
+      dayOf: (iso) => DateTime.fromISO(iso).setZone(zone).toISODate() ?? iso.slice(0, 10), hourOf: (iso) => DateTime.fromISO(iso).setZone(zone).hour,
+    });
+  }
+
+  async saveWrapped(): Promise<{ lines: string[]; result: ActionResult }> {
+    const lines = wrappedLines(this.wrapped());
+    const today = this.today();
+    const result = await this.run({ kind: "wrapped.save", risk: "local_write", summary: `Weekly Wrapped saved to ${today}`, payload: { lines }, apply: () => { for (const l of lines) this.vault.appendDaily(today, this.dailyHeading(today), "Wrapped", l); } });
+    return { lines, result };
   }
 
   xp() {
@@ -1216,7 +1247,7 @@ export class Assistant {
 
   /** What Jarvis did on its own: routine runs, alerts, recaps, snapshots, saved briefings and backups. */
   autopilotFeed(limit = 25) {
-    const kinds = new Set(["routine.run", "alert.fired", "market.recap", "equity.snapshot", "briefing.save", "backup.create", "review.save", "digest.save"]);
+    const kinds = new Set(["routine.run", "alert.fired", "market.recap", "equity.snapshot", "briefing.save", "backup.create", "review.save", "digest.save", "wrapped.save"]);
     return this.vault.audit().filter((e) => kinds.has(e.kind) && e.outcome === "applied").slice(-limit).reverse().map((e) => ({ at: e.at, kind: e.kind, summary: e.summary }));
   }
 

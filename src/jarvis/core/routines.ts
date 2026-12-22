@@ -6,7 +6,7 @@
 import type { DateTime } from "luxon";
 
 export const TRIGGERS = ["daily", "weekdays", "weekly", "market_close", "rain_tomorrow", "overdue"] as const;
-export const ACTIONS = ["task", "note", "notify", "review", "briefing", "agent"] as const;
+export const ACTIONS = ["task", "note", "notify", "review", "briefing", "agent", "plan_day", "wrapped"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 export type ActionType = (typeof ACTIONS)[number];
 
@@ -58,6 +58,8 @@ export function describeAction(a: RoutineLike["action"]): string {
     case "review": return "save the weekly review";
     case "briefing": return "save today's briefing";
     case "agent": return `ask ${a.agent ?? "Jarvis"} ${txt} and save the answer`;
+    case "plan_day": return "plan my day around my events and save it";
+    case "wrapped": return "make my Weekly Wrapped and save it";
   }
 }
 
@@ -87,4 +89,6 @@ export const ROUTINE_TEMPLATES: { name: string; icon: string; trigger: RoutineLi
   { name: "Market close journal", icon: "📊", trigger: { type: "market_close" }, action: { type: "note", text: "Market closed: what did I learn from my watchlist today?" } },
   { name: "Friday portfolio coach", icon: "🤖", trigger: { type: "weekly", weekday: 5, time: "17:00" }, action: { type: "agent", agent: "research", text: "Review my practice portfolio and watchlist this week in 5 bullets: what moved, what I learned, one thing to study next. Educational only." } },
   { name: "Morning briefing saved", icon: "☀", trigger: { type: "weekdays", time: "07:30" }, action: { type: "briefing" } },
+  { name: "Morning auto-plan", icon: "🧭", trigger: { type: "weekdays", time: "07:45" }, action: { type: "plan_day" } },
+  { name: "Sunday Wrapped", icon: "🎬", trigger: { type: "weekly", weekday: 7, time: "20:00" }, action: { type: "wrapped" } },
 ];

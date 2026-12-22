@@ -753,6 +753,43 @@
   .sw { position: relative; width: 38px; height: 22px; flex: none; cursor: pointer; } .sw input { opacity: 0; width: 0; height: 0; position: absolute; } .sw i { position: absolute; inset: 0; border-radius: 99px; background: var(--track); transition: background .2s; }
   .sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); } .sw input:checked + i { background: linear-gradient(90deg, #22d3ee, #8b5cf6); } .sw input:checked + i::after { transform: translateX(16px); }
   .rtform { margin-top: 12px; }
+  /* ---- v12: living sky, Weekly Wrapped ---- */
+  .skyhero { position: relative; border-radius: 24px; overflow: hidden; margin-bottom: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  .skycv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .skyhero .hero { margin-bottom: 0; background: linear-gradient(135deg, rgba(34,211,238,.06), rgba(139,92,246,.06)); backdrop-filter: none; box-shadow: none; }
+  .skyhero .hero::before { opacity: .45; }
+  .skylbl { position: absolute; right: 16px; bottom: 10px; z-index: 2; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.85); text-shadow: 0 1px 6px rgba(0,0,0,.5); pointer-events: none; }
+  body.light .skylbl { color: #0f172a; text-shadow: none; }
+  .wrapd { position: fixed; inset: 0; z-index: 95; display: none; background: #050816; color: #fff; user-select: none; cursor: pointer; }
+  .wrapd.open { display: block; animation: hudin .4s ease; }
+  .wprog { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(560px, 92vw); display: flex; gap: 5px; z-index: 3; }
+  .wprog i { flex: 1; height: 4px; border-radius: 99px; background: rgba(255,255,255,.25); overflow: hidden; } .wprog i b { display: block; height: 100%; width: 0; background: #fff; }
+  .wprog i.done b { width: 100%; } .wprog i.cur b { animation: wfill 4.8s linear forwards; } @keyframes wfill { to { width: 100%; } }
+  .wclose { position: absolute; top: 26px; right: 22px; z-index: 4; font: inherit; font-size: 16px; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 50%; width: 38px; height: 38px; cursor: pointer; }
+  .wstage { position: absolute; inset: 0; display: grid; place-items: center; }
+  .wslide { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .5s ease; background-size: 200% 200%; animation: wgrad 12s ease infinite; }
+  .wslide.on { opacity: 1; pointer-events: auto; } @keyframes wgrad { 50% { background-position: 100% 100%; } }
+  .wslide.g1 { background-image: linear-gradient(135deg, #4c1d95, #0e7490, #1e1b4b); } .wslide.g2 { background-image: linear-gradient(135deg, #be185d, #7c3aed, #1e3a8a); }
+  .wslide.g3 { background-image: linear-gradient(135deg, #065f46, #0e7490, #0f172a); } .wslide.g4 { background-image: linear-gradient(135deg, #b45309, #be123c, #312e81); }
+  .wslide.g5 { background-image: linear-gradient(135deg, #1d4ed8, #7c3aed, #0f172a); } .wslide.g6 { background-image: linear-gradient(135deg, #047857, #ca8a04, #1e293b); }
+  .wslide.g7 { background-image: linear-gradient(135deg, #9d174d, #ea580c, #1e1b4b); } .wslide.g8 { background-image: linear-gradient(135deg, #0e7490, #4c1d95, #020617); }
+  .wsl { width: min(640px, 90vw); text-align: center; } .wslide.on .wsl > * { animation: wup .7s cubic-bezier(.2,.8,.2,1) both; } .wslide.on .wsl > *:nth-child(2) { animation-delay: .15s; } .wslide.on .wsl > *:nth-child(3) { animation-delay: .3s; } .wslide.on .wsl > *:nth-child(4) { animation-delay: .45s; } .wslide.on .wsl > *:nth-child(5) { animation-delay: .6s; }
+  @keyframes wup { from { opacity: 0; transform: translateY(24px) scale(.98); } }
+  .wkick { font-size: 13px; font-weight: 800; letter-spacing: .35em; opacity: .8; margin-bottom: 14px; }
+  .wh1 { font-size: clamp(44px, 9vw, 92px); font-weight: 900; line-height: .95; letter-spacing: -.04em; } .wh1.persona { background: linear-gradient(90deg, #fff, #fde68a, #fff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .wh2 { font-size: clamp(34px, 6vw, 60px); font-weight: 900; letter-spacing: -.03em; margin-top: 6px; } .wh2.small { font-size: clamp(26px, 4.5vw, 42px); margin-top: 24px; } .wh2.up { color: #6ee7b7; } .wh2.down { color: #fda4af; }
+  .wsub { font-size: 18px; opacity: .85; margin-top: 10px; }
+  .wbig { font-size: clamp(72px, 16vw, 150px); font-weight: 900; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+  .wbars { display: flex; gap: 10px; align-items: flex-end; height: 160px; margin: 30px auto 0; width: min(440px, 86vw); }
+  .wkbar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 6px; font-size: 12px; opacity: .9; } .wkbar span { flex: none; } .wkbar i { display: block; height: 0; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, #fff, rgba(255,255,255,.45)); }
+  .wslide.on .wkbar i { animation: wbarup .9s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(.5s + var(--d)); } @keyframes wbarup { to { height: var(--h); } }
+  .wgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } .wtile { background: rgba(255,255,255,.12); border-radius: 18px; padding: 16px 8px; backdrop-filter: blur(6px); } .wtile .wbig { font-size: clamp(30px, 6vw, 48px); } .wi { font-size: 24px; } .wlbl { font-size: 13px; opacity: .8; margin-top: 4px; }
+  .wwins { text-align: left; font-size: clamp(18px, 2.6vw, 24px); font-weight: 700; line-height: 1.35; padding-left: 1.3em; display: inline-block; } .wslide.on .wwins li { animation: wup .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
+  .wcard { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 26px; padding: 26px; backdrop-filter: blur(8px); box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+  .wcard-t { font-size: clamp(34px, 6vw, 54px); font-weight: 900; letter-spacing: -.03em; } .wcard-r { opacity: .75; margin-bottom: 18px; }
+  .wcard-g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .wcard-g b { display: block; font-size: 22px; } .wcard-g span { font-size: 12px; opacity: .75; }
+  .wbtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; } .wbtn { font: inherit; font-weight: 700; color: #0f172a; background: #fff; border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer; } .wbtn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,.3); }
+  @media (max-width: 600px) { .wgrid { grid-template-columns: repeat(2, 1fr); } .wcard-g { grid-template-columns: repeat(2, 1fr); } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .card { opacity: 1; transform: none; } }
 </style>
 </head>
@@ -814,10 +851,10 @@
   <!-- TODAY -->
   <main class="view on" data-view="today">
     <section class="card setupcard" id="setupCard" style="display:none;margin-bottom:16px"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Finish setting up Jarvis<span class="grow"></span><span class="count" id="setupCount"></span></h2><div id="setupSteps"></div></section>
-    <section class="hero" id="hero"></section>
+    <div class="skyhero"><canvas class="skycv" id="skyCv" aria-hidden="true"></canvas><span class="skylbl" id="skyLbl"></span><section class="hero" id="hero"></section></div>
     <div class="stats" id="stats"></div>
     <div class="grid two lvlgrid">
-      <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>Level &amp; streak<span class="grow"></span><button class="linkbtn" onclick="setTab('insights')">achievements →</button></h2><div id="lvl"></div></section>
+      <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>Level &amp; streak<span class="grow"></span><button class="linkbtn" onclick="openWrapped()">🎬 Weekly Wrapped</button><button class="linkbtn" onclick="setTab('insights')">achievements →</button></h2><div id="lvl"></div></section>
       <section class="card"><h2><span class="dot" style="background:#22d3ee;box-shadow:0 0 10px #22d3ee"></span>Autopilot<span class="grow"></span><button class="linkbtn" onclick="setTab('plan')">routines →</button></h2><div class="aphead" id="apHead"></div><div id="apFeed"></div></section>
     </div>
     <section class="card orbitcard"><h2><span class="dot" style="background:#f97316;box-shadow:0 0 10px #f97316"></span>Your day in 3D<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">24-hour dial · drag to rotate · Ctrl+scroll to zoom · the orange hand is now</span></h2><div id="orbitHost"></div></section>
@@ -1091,6 +1128,7 @@
 <div class="toasts" id="toasts"></div>
 <div class="modal" id="modal"><div class="dialog" id="dialog"></div></div>
 
+<div class="wrapd" id="wrap" aria-hidden="true" role="dialog" aria-label="Weekly Wrapped"><div class="wprog" id="wrapProg"></div><button class="wclose" id="wrapClose" title="Close (Esc)">✕</button><div class="wstage" id="wrapStage"></div></div>
 <div class="hud" id="hud" aria-hidden="true" role="dialog" aria-label="Jarvis HUD"><canvas id="hudCv"></canvas><div class="hudui" id="hudUi"></div></div>
 <script>
 "use strict";
@@ -1774,7 +1812,7 @@ function render() {
   $("synced").textContent = "Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-const UI_API_VERSION = 11;
+const UI_API_VERSION = 12;
 function fatal(title, message, hint) {
   $("app").replaceChildren(h("div", { class: "setup" }, h("div", { class: "orb", style: "margin:0 auto 18px" }), h("h1", {}, title), h("p", { class: "sub" }, message), hint, h("p", {}, h("button", { class: "btn", onclick: () => location.reload() }, "Try again"))));
 }
@@ -3227,7 +3265,7 @@ function buildHudPanels() {
   HUD.lines = lines;
   fill("hudUi",
     h("div", { class: "htop" }, h("div", {}, h("div", { class: "hbrand" }, "J.A.R.V.I.S."), h("div", { class: "hsub" }, new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }) + " · all systems online")),
-      h("div", { class: "hbtns" }, h("button", { class: "hb", onclick: hudBrief, title: "Read my briefing aloud" }, "🔊", h("span", { class: "hbl" }, " Brief me")), h("button", { class: "hb", onclick: closeHud, title: "Close (Esc)" }, "✕"))),
+      h("div", { class: "hbtns" }, h("button", { class: "hb", onclick: () => { closeHud(); openWrapped(); }, title: "Weekly Wrapped" }, "🎬"), h("button", { class: "hb", onclick: hudBrief, title: "Read my briefing aloud" }, "🔊", h("span", { class: "hbl" }, " Brief me")), h("button", { class: "hb", onclick: closeHud, title: "Close (Esc)" }, "✕"))),
     h("div", { class: "htype", id: "hudType" }),
     h("div", { class: "hcol left" },
       hudPanel("", "NEXT UP", nextEv ? [h("div", { class: "hbig" }, nextEv.title), h("div", { class: "hmeta", id: "hudCount", "data-at": nextEv.start }, ""), nextEv.location ? h("div", { class: "hmeta" }, "📍 " + nextEv.location) : null] : h("div", { class: "hmeta" }, "Calendar clear")),
@@ -3362,11 +3400,176 @@ $("hudBtn").addEventListener("click", openHud);
 $("rtAdd").addEventListener("click", addRoutineForm);
 ["rtTrig", "rtAct"].forEach((id) => $(id).addEventListener("change", rtFormSync)); rtFormSync();
 
+// ---------- v12: living sky behind the Today hero (time of day + real weather) ----------
+const SKY = { raf: 0, drops: [], flakes: [], clouds: [], flash: 0, t0: performance.now() };
+function skyState() {
+  const wx = D && D.weather, cur = wx && wx.current, d0 = wx && wx.days && wx.days[0];
+  const now = new Date(), hrs = now.getHours() + now.getMinutes() / 60;
+  const hm = (s, dflt) => { if (!s) return dflt; const m = /T?(\d{2}):(\d{2})/.exec(s); return m ? +m[1] + +m[2] / 60 : dflt; };
+  const rise = hm(d0 && d0.sunrise, 7), set = hm(d0 && d0.sunset, 17.5);
+  const code = cur ? cur.code : 1;
+  return { hrs, rise, set, code, day: hrs >= rise && hrs <= set, temp: cur && cur.temp };
+}
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+function skyColors(s) {
+  // top/bottom gradient keyed by sun position
+  const NIGHT = [[6, 10, 28], [17, 24, 54]], DAWN = [[64, 46, 110], [251, 146, 60]], DAY = [[14, 116, 196], [125, 211, 252]], DUSK = [[76, 29, 149], [244, 114, 82]];
+  const h = s.hrs, r = s.rise, st = s.set;
+  let top, bot;
+  if (h < r - 1 || h > st + 1) [top, bot] = NIGHT;
+  else if (h < r) { const t = h - (r - 1); top = mix(NIGHT[0], DAWN[0], t); bot = mix(NIGHT[1], DAWN[1], t); }
+  else if (h < r + 1.2) { const t = (h - r) / 1.2; top = mix(DAWN[0], DAY[0], t); bot = mix(DAWN[1], DAY[1], t); }
+  else if (h < st - 1.2) [top, bot] = DAY;
+  else if (h < st) { const t = (h - (st - 1.2)) / 1.2; top = mix(DAY[0], DUSK[0], t); bot = mix(DAY[1], DUSK[1], t); }
+  else { const t = h - st; top = mix(DUSK[0], NIGHT[0], t); bot = mix(DUSK[1], NIGHT[1], t); }
+  const grey = s.code >= 3 && s.code !== 0 ? (s.code >= 61 ? 0.55 : 0.35) : 0;
+  const g = (c) => mix(c, [90, 100, 120], grey);
+  return { top: g(top), bot: g(bot) };
+}
+function startSky() {
+  const cv = $("skyCv"); if (!cv || SKY.raf) return;
+  const rnd = Math.random;
+  SKY.stars = Array.from({ length: 90 }, () => ({ x: rnd(), y: rnd() * 0.8, r: rnd() * 1.3 + 0.3, p: rnd() * 6 }));
+  SKY.clouds = Array.from({ length: 6 }, (_, i) => ({ x: rnd(), y: 0.08 + rnd() * 0.45, s: 0.6 + rnd() * 0.9, v: 0.006 + rnd() * 0.01, i }));
+  const loop = () => {
+    SKY.raf = 0;
+    if (!cv.isConnected) return;
+    if (tab === "today" && !document.hidden && D) drawSky(cv);
+    if (!RM) SKY.raf = requestAnimationFrame(loop);
+  };
+  loop();
+  if (RM) setInterval(() => drawSky(cv), 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !SKY.raf && !RM) loop(); });
+}
+function drawSky(cv) {
+  const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const s = skyState(), c = skyColors(s), t = (performance.now() - SKY.t0) / 1000;
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgb(${c.top})`); g.addColorStop(1, `rgb(${c.bot})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // stars (night / twilight)
+  const nightness = s.day ? 0 : Math.min(1, Math.min(Math.abs(s.hrs - s.set), Math.abs(s.hrs - s.rise + (s.hrs < s.rise ? 0 : 24))) / 1.2);
+  if (nightness > 0 && s.code < 45) for (const st of SKY.stars) { ctx.globalAlpha = nightness * (0.4 + 0.6 * Math.abs(Math.sin(t * 0.8 + st.p))); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(st.x * W, st.y * H, st.r, 0, 6.283); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // sun or moon on an arc across the hero
+  const arc = (frac) => ({ x: W * (0.06 + 0.88 * frac), y: H * 0.95 - Math.sin(Math.PI * frac) * H * 0.78 });
+  if (s.day) {
+    const p = arc((s.hrs - s.rise) / (s.set - s.rise)), r = Math.max(14, H * 0.09);
+    const glow = ctx.createRadialGradient(p.x, p.y, r * 0.3, p.x, p.y, r * 5); glow.addColorStop(0, "rgba(255,236,170,.75)"); glow.addColorStop(1, "rgba(255,236,170,0)");
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p.x, p.y, r * 5, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#fff6d5"; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill();
+  } else {
+    const len = 24 - (s.set - s.rise), into = s.hrs > s.set ? s.hrs - s.set : s.hrs + 24 - s.set, p = arc(Math.min(1, into / len)), r = Math.max(11, H * 0.07);
+    ctx.fillStyle = "rgba(226,232,240,.92)"; ctx.shadowColor = "rgba(226,232,240,.8)"; ctx.shadowBlur = 24; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = `rgb(${c.top})`; ctx.beginPath(); ctx.arc(p.x + r * 0.45, p.y - r * 0.2, r * 0.9, 0, 6.283); ctx.fill();
+  }
+  // clouds
+  const cloudy = s.code >= 2 ? (s.code === 2 ? 3 : 6) : 0;
+  for (const cl of SKY.clouds.slice(0, cloudy)) {
+    const x = ((cl.x + t * cl.v * (RM ? 0 : 1)) % 1.3) * W * 1.1 - W * 0.15, y = cl.y * H, sc = cl.s * Math.max(40, H * 0.22);
+    ctx.fillStyle = s.code >= 61 ? "rgba(148,163,184,.55)" : s.day ? "rgba(255,255,255,.55)" : "rgba(203,213,225,.18)";
+    ctx.beginPath(); // one path per cloud, so overlapping puffs don't stack their transparency
+    for (const [dx, dy, rr] of [[0, 0, 0.55], [0.45, -0.15, 0.45], [0.85, 0.02, 0.5], [0.4, 0.12, 0.5]]) { ctx.moveTo(x + dx * sc + rr * sc, y + dy * sc); ctx.arc(x + dx * sc, y + dy * sc, rr * sc, 0, 6.283); }
+    ctx.fill();
+  }
+  // fog
+  if (s.code === 45 || s.code === 48) { const f = ctx.createLinearGradient(0, H * 0.3, 0, H); f.addColorStop(0, "rgba(226,232,240,0)"); f.addColorStop(1, "rgba(226,232,240,.55)"); ctx.fillStyle = f; ctx.fillRect(0, 0, W, H); }
+  // rain / snow
+  const rain = (s.code >= 51 && s.code <= 67) || (s.code >= 80 && s.code <= 82) || s.code >= 95, snow = (s.code >= 71 && s.code <= 77) || s.code === 85 || s.code === 86;
+  if (rain) {
+    const n = s.code >= 63 || s.code >= 81 ? 160 : 80;
+    while (SKY.drops.length < n) SKY.drops.push({ x: Math.random() * W, y: Math.random() * H, v: 7 + Math.random() * 6 });
+    ctx.strokeStyle = "rgba(191,219,254,.55)"; ctx.lineWidth = 1.1; ctx.beginPath();
+    for (const d of SKY.drops) { d.y += RM ? 0 : d.v; d.x -= RM ? 0 : d.v * 0.18; if (d.y > H) { d.y = -10; d.x = Math.random() * W * 1.1; } ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + 2.2, d.y - 11); }
+    ctx.stroke();
+  }
+  if (snow) {
+    while (SKY.flakes.length < 120) SKY.flakes.push({ x: Math.random() * W, y: Math.random() * H, v: 0.4 + Math.random() * 0.9, r: 1 + Math.random() * 2.2, p: Math.random() * 6 });
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    for (const f of SKY.flakes) { f.y += RM ? 0 : f.v; f.x += RM ? 0 : Math.sin(t + f.p) * 0.35; if (f.y > H) { f.y = -5; f.x = Math.random() * W; } ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill(); }
+  }
+  // thunderstorm flashes
+  if (s.code >= 95 && !RM) { if (Math.random() < 0.004) SKY.flash = 1; if (SKY.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${SKY.flash * 0.55})`; ctx.fillRect(0, 0, W, H); SKY.flash -= 0.06; } }
+  // readability veil (left side, where the text is)
+  const light = document.body.classList.contains("light"), vc = light ? "255,255,255" : "5,10,24";
+  const v = ctx.createLinearGradient(0, 0, W, 0); v.addColorStop(0, `rgba(${vc},${light ? 0.82 : 0.72})`); v.addColorStop(0.55, `rgba(${vc},${light ? 0.55 : 0.38})`); v.addColorStop(1, `rgba(${vc},${light ? 0.2 : 0.12})`);
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const lbl = $("skyLbl"); if (lbl) { const txt = (s.day ? (s.hrs < s.rise + 1.2 ? "Sunrise" : s.hrs > s.set - 1.2 ? "Golden hour" : "Daylight") : (s.hrs < s.rise ? "Before dawn" : "Night")) + " · " + WXW(s.code) + (s.temp !== undefined ? " " + Math.round(s.temp) + "°" : ""); if (lbl.textContent !== txt) lbl.textContent = txt; }
+}
+
+// ---------- v12: Weekly Wrapped story ----------
+const WR = { data: null, i: 0, timer: 0, slides: [] };
+async function openWrapped() {
+  try { WR.data = await api("wrapped"); } catch (e) { return toast(e.message, "err"); }
+  WR.i = 0; buildWrapped(); $("wrap").classList.add("open"); $("wrap").setAttribute("aria-hidden", "false"); showSlide(0);
+}
+function closeWrapped() { clearTimeout(WR.timer); $("wrap").classList.remove("open"); $("wrap").setAttribute("aria-hidden", "true"); }
+const dayName = (d, long) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: long ? "long" : "short" });
+const hrName = (h) => h === undefined || h === null ? "–" : (h % 12 || 12) + " " + (h < 12 ? "am" : "pm");
+function wrapCount(el, to, ms = 1200, fmt = (v) => Math.round(v).toLocaleString("en-US")) {
+  if (RM) { el.textContent = fmt(to); return; }
+  const t0 = performance.now(); const step = (t) => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(to * e); if (k < 1 && el.isConnected) requestAnimationFrame(step); }; requestAnimationFrame(step);
+}
+function buildWrapped() {
+  const w = WR.data, range = new Date(w.from + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " – " + new Date(w.to + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const mx = Math.max(1, ...w.perDay.map((d) => d.done));
+  const big = (n, fmt) => { const el = h("div", { class: "wbig" }, "0"); el._n = n; el._fmt = fmt; return el; };
+  WR.slides = [
+    { bg: "g1", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "JARVIS PRESENTS"), h("div", { class: "wh1" }, "Your week,", h("br"), "wrapped."), h("div", { class: "wsub" }, range)) },
+    { bg: "g2", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THIS WEEK YOU WERE"), h("div", { class: "wh1 persona" }, w.persona.title), h("div", { class: "wsub" }, w.persona.line)) },
+    { bg: "g3", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "TASKS FINISHED"), big(w.tasksDone), w.deltaTasksPct !== undefined && w.deltaTasksPct !== null ? h("div", { class: "wsub" }, (w.deltaTasksPct >= 0 ? "▲ " : "▼ ") + Math.abs(w.deltaTasksPct) + "% vs last week") : h("div", { class: "wsub" }, "your first tracked week"),
+      h("div", { class: "wbars" }, w.perDay.map((d, k) => h("div", { class: "wkbar", style: "--h:" + Math.max(4, (d.done / mx) * 100) + "%;--d:" + k * 0.08 + "s" }, h("i"), h("span", {}, dayName(d.day).slice(0, 2))))) ) },
+    { bg: "g4", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "YOUR PEAK"), h("div", { class: "wh2" }, w.best && w.best.xp ? dayName(w.best.day, true) : "–"), h("div", { class: "wsub" }, w.best && w.best.xp ? "was your strongest day: " + w.best.xp + " XP" : "Every day counts"), h("div", { class: "wh2 small" }, "Around " + hrName(w.peakHour)), h("div", { class: "wsub" }, "is when you get the most done")) },
+    { bg: "g5", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THE GRIND"), h("div", { class: "wgrid" }, [["⚡", w.xp, "XP earned"], ["🎯", w.focusMin, "focus minutes"], ["✅", w.habits, "habit check-ins"], ["📅", w.activeDays + "/7", "active days"], ["✍", w.journal, "journal entries"], ["🎾", w.training, "training sessions"]].map(([i, n, l]) => h("div", { class: "wtile" }, h("div", { class: "wi" }, i), typeof n === "number" ? big(n) : h("div", { class: "wbig" }, n), h("div", { class: "wlbl" }, l))))) },
+    { bg: "g6", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "MONEY MOVES"), big(w.spend, (v) => "$" + v.toFixed(0)), h("div", { class: "wsub" }, "spent" + (w.topCategory ? " · most on " + w.topCategory.name + " ($" + Math.round(w.topCategory.amount) + ")" : "")),
+      w.portfolioPct !== undefined && w.portfolioPct !== null ? h("div", { class: "wh2 small " + (w.portfolioPct >= 0 ? "up" : "down") }, (w.portfolioPct >= 0 ? "+" : "") + w.portfolioPct + "%") : null, w.portfolioPct !== undefined && w.portfolioPct !== null ? h("div", { class: "wsub" }, "practice portfolio this week") : null) },
+    { bg: "g7", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "WINS OF THE WEEK"), w.wins.length ? h("ol", { class: "wwins" }, w.wins.map((x, k) => h("li", { style: "--d:" + (0.2 + k * 0.18) + "s" }, x))) : h("div", { class: "wsub" }, "Finish a task and it shows up here next week."), w.automations ? h("div", { class: "wsub", style: "margin-top:18px" }, "+ Jarvis handled " + w.automations + " things on autopilot") : null) },
+    { bg: "g8", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THAT'S A WRAP"), h("div", { class: "wcard" }, h("div", { class: "wcard-t" }, w.persona.title), h("div", { class: "wcard-r" }, range),
+      h("div", { class: "wcard-g" }, [["✅", w.tasksDone, "tasks"], ["⚡", w.xp, "XP"], ["📅", w.activeDays + "/7", "days"], ["🎯", w.focusMin, "focus min"]].map(([i, n, l]) => h("div", {}, h("b", {}, i + " " + n), h("span", {}, l))))),
+      h("div", { class: "wbtns" }, h("button", { class: "wbtn", onclick: (e) => { e.stopPropagation(); saveWrappedImage(); } }, "⬇ Save image"), h("button", { class: "wbtn", onclick: async (e) => { e.stopPropagation(); try { const r = await api("wrapped/save", {}); toast(r.message, "ok"); } catch (er) { toast(er.message, "err"); } } }, "📄 Save to today's page"), h("button", { class: "wbtn", onclick: (e) => { e.stopPropagation(); showSlide(0); } }, "↺ Replay"))) },
+  ];
+  fill("wrapProg", WR.slides.map(() => h("i", {}, h("b"))));
+  fill("wrapStage", WR.slides.map((s) => h("div", { class: "wslide " + s.bg }, s.el)));
+}
+function showSlide(i) {
+  clearTimeout(WR.timer);
+  WR.i = Math.max(0, Math.min(WR.slides.length - 1, i));
+  [...$("wrapStage").children].forEach((el, k) => el.classList.toggle("on", k === WR.i));
+  [...$("wrapProg").children].forEach((el, k) => { el.className = k < WR.i ? "done" : k === WR.i ? "cur" : ""; });
+  const cur = $("wrapStage").children[WR.i];
+  cur.querySelectorAll(".wbig").forEach((el) => { if (el._n !== undefined) wrapCount(el, el._n, 1100, el._fmt); });
+  if (WR.i < WR.slides.length - 1) WR.timer = setTimeout(() => showSlide(WR.i + 1), RM ? 7000 : 4800);
+}
+function saveWrappedImage() {
+  const w = WR.data, cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1350;
+  const c = cv.getContext("2d"), g = c.createLinearGradient(0, 0, 1080, 1350);
+  g.addColorStop(0, "#4c1d95"); g.addColorStop(0.5, "#0e7490"); g.addColorStop(1, "#0f172a"); c.fillStyle = g; c.fillRect(0, 0, 1080, 1350);
+  for (let k = 0; k < 7; k++) { c.fillStyle = `rgba(255,255,255,${0.04 + k * 0.01})`; c.beginPath(); c.arc(880 - k * 60, 200 + k * 40, 260 - k * 25, 0, 6.283); c.fill(); }
+  const font = (wgt, px) => (c.font = `${wgt} ${px}px Inter, Segoe UI, sans-serif`);
+  c.fillStyle = "#a5f3fc"; font(800, 30); c.fillText("J.A.R.V.I.S.  ·  WEEKLY WRAPPED", 80, 120);
+  c.fillStyle = "rgba(255,255,255,.75)"; font(600, 32); c.fillText(new Date(w.from + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" }) + " – " + new Date(w.to + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }), 80, 175);
+  c.fillStyle = "#fff"; font(900, 104); c.fillText(w.persona.title, 80, 330);
+  c.fillStyle = "rgba(255,255,255,.85)"; font(500, 34); c.fillText(w.persona.line.length > 52 ? w.persona.line.slice(0, 51) + "…" : w.persona.line, 80, 395);
+  const tiles = [["Tasks done", w.tasksDone], ["XP earned", w.xp], ["Active days", w.activeDays + "/7"], ["Focus minutes", w.focusMin], ["Habit check-ins", w.habits], ["Best day", w.best && w.best.xp ? dayName(w.best.day, true) : "–"]];
+  tiles.forEach(([l, v], k) => { const x = 80 + (k % 2) * 470, y = 480 + Math.floor(k / 2) * 210; c.fillStyle = "rgba(255,255,255,.10)"; c.beginPath(); c.roundRect(x, y, 440, 180, 28); c.fill(); c.fillStyle = "#fff"; font(850, 72); c.fillText(String(v), x + 36, y + 100); c.fillStyle = "rgba(255,255,255,.75)"; font(600, 28); c.fillText(l, x + 36, y + 148); });
+  const mx = Math.max(1, ...w.perDay.map((d) => d.done));
+  w.perDay.forEach((d, k) => { const bh = Math.max(8, (d.done / mx) * 120), x = 100 + k * 128; c.fillStyle = "rgba(165,243,252,.85)"; c.beginPath(); c.roundRect(x, 1240 - bh, 70, bh, 12); c.fill(); c.fillStyle = "rgba(255,255,255,.7)"; font(600, 24); c.fillText(dayName(d.day).slice(0, 2), x + 18, 1285); });
+  const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = "jarvis-wrapped-" + w.to + ".png"; document.body.append(a); a.click(); a.remove();
+  toast("Saved jarvis-wrapped-" + w.to + ".png to your Downloads", "ok");
+}
+
+$("wrapClose").addEventListener("click", (e) => { e.stopPropagation(); closeWrapped(); });
+$("wrap").addEventListener("click", (e) => { if (e.target.closest("button")) return; const r = $("wrap").getBoundingClientRect(); showSlide(e.clientX - r.left < r.width / 3 ? WR.i - 1 : WR.i + 1); });
+startSky();
+
 // ---------- keys, refresh ----------
 document.addEventListener("keydown", (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("palette").classList.contains("open") ? closePalette() : openPalette(); return; }
   if (e.key === "Escape" && HUD.on) { closeHud(); return; }
+  if ($("wrap").classList.contains("open")) { if (e.key === "Escape") closeWrapped(); else if (e.key === "ArrowRight" || e.key === " ") showSlide(WR.i + 1); else if (e.key === "ArrowLeft") showSlide(WR.i - 1); e.preventDefault(); return; }
   if (e.key === "Escape") { close(); closeTalk(); closePalette(); closeDetail(); $("drawer").classList.remove("open"); document.activeElement.blur(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") { e.preventDefault(); openDrawer(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); undo(); return; }

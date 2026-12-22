@@ -79,3 +79,41 @@ describe("xp", () => {
     expect(x.badges.find((b) => b.id === "streak-7")!.earned).toBe(true);
   });
 });
+
+describe("weekly wrapped", () => {
+  it("summarizes the week, compares with the previous one and picks a persona", async () => {
+    const { weeklyWrapped, wrappedLines } = await import("../../../src/jarvis/core/wrapped");
+    const e = (at: string, kind: string, summary = "", payload?: unknown) => ({ at, kind, outcome: "applied", summary, payload });
+    const entries = [
+      e("2026-12-01T10:00:00", "task.complete", 'mark done: "old"'),
+      ...Array.from({ length: 7 }, (_, i) => e(`2026-12-${String(4 + i).padStart(2, "0")}T07:30:00`, "task.complete", `mark done: "Task ${i}"`)),
+      e("2026-12-09T09:00:00", "focus.log", "", { minutes: 50 }),
+      e("2026-12-09T09:00:00", "journal.save"),
+      e("2026-12-09T09:00:00", "task.complete", "x", undefined),
+    ];
+    entries[entries.length - 1].outcome = "dry_run";
+    const w = weeklyWrapped({ entries, expenses: [{ day: "2026-12-05", amount: 12.5, category: "food" }, { day: "2026-12-06", amount: 30, category: "transport" }, { day: "2026-11-01", amount: 999, category: "rent" }], equity: [{ day: "2026-12-03", total: 10000 }, { day: "2026-12-10", total: 10250 }], today: "2026-12-10", dayOf: (iso) => iso.slice(0, 10), hourOf: (iso) => Number(iso.slice(11, 13)) });
+    expect(w.from).toBe("2026-12-04");
+    expect(w.tasksDone).toBe(7);
+    expect(w.deltaTasksPct).toBe(600);
+    expect(w.activeDays).toBe(7);
+    expect(w.persona.title).toBe("The Machine");
+    expect(w.peakHour).toBe(7);
+    expect(w.focusMin).toBe(50);
+    expect(w.spend).toBe(42.5);
+    expect(w.topCategory).toEqual({ name: "transport", amount: 30 });
+    expect(w.portfolioPct).toBe(2.5);
+    expect(w.wins[0]).toBe("Task 0");
+    const lines = wrappedLines(w);
+    expect(lines[0]).toMatch(/The Machine/);
+    expect(lines.join("\n")).toMatch(/7 tasks done \(\+600% vs last week\)/);
+  });
+
+  it("handles an empty week", async () => {
+    const { weeklyWrapped } = await import("../../../src/jarvis/core/wrapped");
+    const w = weeklyWrapped({ entries: [], expenses: [], equity: [], today: "2026-12-10", dayOf: (i) => i.slice(0, 10), hourOf: () => 9 });
+    expect(w.persona.title).toBe("Fresh Start");
+    expect(w.tasksDone).toBe(0);
+    expect(w.deltaTasksPct).toBeUndefined();
+  });
+});
