@@ -691,14 +691,237 @@
   .tside { font-size: 10.5px; font-weight: 800; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; } .tside.buy { background: rgba(52,211,153,.18); color: #34d399; } .tside.sell { background: rgba(251,113,133,.18); color: #fb7185; }
   @media (max-width: 1100px) { .mkgrid { grid-template-columns: minmax(0, 1fr) !important; } }
   @media (max-width: 760px) { .mtiles { grid-template-columns: repeat(2, 1fr); } .mkpx { margin-left: 0; } }
+  /* ---- v10: 3D / 4D views, alerts ---- */
+  .cv3d { display: block; width: 100%; cursor: grab; touch-action: pan-y; border-radius: 14px; background: radial-gradient(ellipse at 50% 40%, rgba(124,58,237,.16), transparent 65%), radial-gradient(ellipse at 50% 100%, rgba(34,211,238,.08), transparent 60%); }
+  .cv3d:active { cursor: grabbing; } .gxwrap { position: relative; }
+  .gxctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; } .gxslide { flex: 1 1 200px; accent-color: #a78bfa; } .gxday { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 110px; }
+  .gxtip, .orbinfo { position: absolute; display: none; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35); z-index: 3; min-width: 150px; }
+  .sess { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: none; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .sess i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); } .sess.open { color: #34d399; border-color: rgba(52,211,153,.45); } .sess.open i { background: #34d399; box-shadow: 0 0 8px #34d399; animation: sesspulse 2s infinite; }
+  .sess.pre i, .sess.after i { background: #fbbf24; } .sess.pre, .sess.after { color: #fbbf24; border-color: rgba(251,191,36,.4); }
+  @keyframes sesspulse { 50% { opacity: .35; } }
+  .alrow { padding: 6px; } .alrow.paused { opacity: .55; } .albell { font-size: 16px; margin-right: 4px; }
+  .eqsvg { display: block; max-width: 100%; height: auto; }
+  .orbitcard { margin-bottom: 16px; }
+  @media (max-width: 760px) { .orbitcard h2 .meta, .mkgx-hint { display: none; } }
+  /* ---- v11: HUD, level, autopilot, achievements, routines ---- */
+  .hud { position: fixed; inset: 0; z-index: 90; display: none; color: #e0faff; font-variant-numeric: tabular-nums; }
+  .hud.open { display: block; animation: hudin .5s ease; } @keyframes hudin { from { opacity: 0; transform: scale(1.03); } }
+  .hud canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hudui { position: absolute; inset: 0; pointer-events: none; padding: 22px 28px; }
+  .hudui button, .hudui .hpanel { pointer-events: auto; }
+  .htop { display: flex; justify-content: space-between; align-items: flex-start; }
+  .hbrand { font-size: 22px; font-weight: 800; letter-spacing: .5em; color: #a5f3fc; text-shadow: 0 0 18px rgba(34,211,238,.8); }
+  .hsub { font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: rgba(165,243,252,.6); margin-top: 4px; }
+  .hbtns { display: flex; gap: 8px; } .hb { font: inherit; font-weight: 700; font-size: 13px; color: #a5f3fc; background: rgba(8,47,73,.55); border: 1px solid rgba(34,211,238,.5); border-radius: 10px; padding: 8px 14px; cursor: pointer; backdrop-filter: blur(6px); }
+  .hb:hover { background: rgba(14,116,144,.6); box-shadow: 0 0 18px rgba(34,211,238,.45); }
+  .htype { position: absolute; left: 50%; transform: translateX(-50%); top: 74px; width: min(860px, 92vw); text-align: center; font-size: 14px; color: #cffafe; letter-spacing: .02em; text-shadow: 0 0 10px rgba(34,211,238,.6); min-height: 20px; }
+  .hcol { position: absolute; top: 120px; width: min(300px, 26vw); display: flex; flex-direction: column; gap: 14px; } .hcol.left { left: 28px; } .hcol.right { right: 28px; }
+  .hpanel { position: relative; background: linear-gradient(135deg, rgba(8,47,73,.55), rgba(2,6,23,.55)); border: 1px solid rgba(34,211,238,.28); border-radius: 6px; padding: 12px 14px; backdrop-filter: blur(6px); animation: hpin .7s cubic-bezier(.2,.8,.2,1) both; }
+  .hcol .hpanel:nth-child(2) { animation-delay: .12s; } .hcol .hpanel:nth-child(3) { animation-delay: .24s; } @keyframes hpin { from { opacity: 0; transform: translateY(12px); } }
+  .hpanel .hcb { position: absolute; width: 12px; height: 12px; border-color: #67e8f9; border-style: solid; } .hcb.htl { top: -1px; left: -1px; border-width: 2px 0 0 2px; } .hcb.hbr { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+  .htitle { font-size: 10.5px; font-weight: 800; letter-spacing: .3em; color: #67e8f9; margin-bottom: 6px; }
+  .hbig { font-size: 20px; font-weight: 750; color: #ecfeff; } .hbig.up { color: #34d399; } .hbig.down { color: #fb7185; }
+  .hmeta { font-size: 12px; color: rgba(207,250,254,.7); margin-top: 2px; }
+  .hudrow { display: flex; gap: 8px; align-items: baseline; font-size: 13px; padding: 3px 0; border-top: 1px solid rgba(34,211,238,.12); } .hudrow:first-of-type { border-top: 0; }
+  .hudrow b { color: #67e8f9; font-size: 11px; } .hudrow span { flex: 1; } .hudrow em { font-style: normal; font-size: 11px; color: rgba(207,250,254,.6); } .hudrow.small { font-size: 12px; }
+  .hticker { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11.5px; margin-top: 6px; } .hticker .up, .hpanel .up { color: #34d399; } .hticker .down, .hpanel .down { color: #fb7185; }
+  .hudbar { height: 6px; border-radius: 99px; background: rgba(148,163,184,.2); overflow: hidden; margin-top: 8px; } .hudbar i { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #a78bfa); box-shadow: 0 0 10px #22d3ee; }
+  .hudbar.wide { width: min(340px, 40vw); margin: 0; }
+  .hbottom { position: absolute; bottom: 22px; left: 28px; right: 28px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hlvl { display: flex; align-items: center; gap: 12px; font-size: 12px; letter-spacing: .12em; } .hlvl b { color: #a78bfa; font-size: 15px; text-shadow: 0 0 10px #a78bfa; } .hstreak { color: #fdba74; }
+  .hlegend { display: flex; gap: 14px; font-size: 11px; color: rgba(207,250,254,.7); } .hlegend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; background: var(--c); box-shadow: 0 0 6px var(--c); }
+  @media (max-width: 900px) { .hcol { position: static; width: auto; margin-top: 12px; } .hudui { overflow-y: auto; padding: 16px; } .hcol.left { margin-top: 62vh; } .htype { top: 66px; font-size: 12.5px; } .hbottom { position: static; margin-top: 14px; } .hlegend { display: none; } .hbrand { font-size: 15px; letter-spacing: .3em; } .hsub { font-size: 9px; letter-spacing: .12em; } .hb { padding: 6px 10px; } .hbl { display: none; } .htype { top: 92px; } }
+  .hudbtn { color: #67e8f9; text-shadow: 0 0 10px rgba(34,211,238,.8); }
+  .lvlgrid { margin-bottom: 16px; }
+  .lvltop { display: flex; align-items: center; gap: 16px; } .lvlmid { flex: 1; min-width: 0; }
+  .lvlbadge { width: 66px; height: 66px; border-radius: 18px; display: grid; place-items: center; align-content: center; background: linear-gradient(135deg, #7c3aed, #22d3ee); box-shadow: 0 8px 28px rgba(124,58,237,.45); color: #fff; flex: none; }
+  .lvlbadge b { font-size: 26px; line-height: 1; } .lvlbadge span { font-size: 9px; letter-spacing: .2em; font-weight: 700; opacity: .85; }
+  .lvlname { font-weight: 800; font-size: 18px; } .xpbar { height: 10px; border-radius: 99px; background: var(--track); overflow: hidden; margin: 6px 0 4px; } .xpbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #a78bfa, #22d3ee); box-shadow: 0 0 12px rgba(167,139,250,.7); transition: width 1s var(--ease); }
+  .lvlstreak { display: grid; text-align: center; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); } .lvlstreak b { font-size: 20px; } .lvlstreak span { font-size: 11px; color: var(--muted); } .lvlstreak.on { border-color: rgba(251,146,60,.5); box-shadow: 0 0 22px rgba(251,146,60,.18) inset; }
+  .xpweek { display: flex; gap: 8px; align-items: flex-end; height: 86px; margin: 12px 0 6px; } .xpd { flex: 1; display: grid; justify-items: center; align-content: end; gap: 3px; font-size: 10.5px; color: var(--dim); position: relative; height: 100%; }
+  .xpd i { width: 100%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #a78bfa, rgba(34,211,238,.6)); } .xpd.today i { box-shadow: 0 0 14px rgba(167,139,250,.8); } .xpd em { font-style: normal; position: absolute; top: 0; font-size: 10px; color: var(--muted); }
+  .lvlfoot { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; font-weight: 600; }
+  .aphead { font-weight: 700; margin-bottom: 6px; } .aprow { display: flex; gap: 10px; padding: 7px 2px; border-top: 1px solid var(--line); font-size: 13px; } .aprow:first-child { border-top: 0; } .api { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--panel-2); flex: none; }
+  .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .bdg { border: 1px solid var(--line); border-radius: 14px; padding: 12px; text-align: center; opacity: .55; filter: grayscale(.8); transition: transform .2s var(--ease); } .bdg:hover { transform: translateY(-2px); }
+  .bdg.got { opacity: 1; filter: none; border-color: rgba(251,191,36,.45); background: radial-gradient(circle at 50% 0, rgba(251,191,36,.14), transparent 70%); box-shadow: 0 6px 24px rgba(251,191,36,.12); }
+  .bdg .bi { font-size: 30px; } .bdg .bt { font-weight: 800; margin: 4px 0 2px; } .bdg .bp { height: 5px; border-radius: 99px; background: var(--track); overflow: hidden; margin: 8px 0 4px; } .bdg .bp i { display: block; height: 100%; background: linear-gradient(90deg, #fbbf24, #f97316); }
+  .rtcard { margin-bottom: 16px; } .rtpls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .rtpl { display: inline-flex; gap: 6px; align-items: center; font: inherit; font-size: 12.5px; padding: 6px 10px; border-radius: 999px; border: 1px dashed rgba(34,211,238,.45); background: transparent; color: var(--text); cursor: pointer; } .rtpl:hover { background: var(--panel-2); border-style: solid; } .rtpl em { font-style: normal; color: #22d3ee; font-weight: 800; }
+  .rtrow { display: flex; gap: 12px; align-items: center; padding: 9px 4px; border-top: 1px solid var(--line); } .rtrow.off { opacity: .5; } .rticon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--panel-2); font-size: 17px; flex: none; }
+  .sw { position: relative; width: 38px; height: 22px; flex: none; cursor: pointer; } .sw input { opacity: 0; width: 0; height: 0; position: absolute; } .sw i { position: absolute; inset: 0; border-radius: 99px; background: var(--track); transition: background .2s; }
+  .sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); } .sw input:checked + i { background: linear-gradient(90deg, #22d3ee, #8b5cf6); } .sw input:checked + i::after { transform: translateX(16px); }
+  .rtform { margin-top: 12px; }
+  /* ---- v12: living sky, Weekly Wrapped ---- */
+  .skyhero { position: relative; border-radius: 24px; overflow: hidden; margin-bottom: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  .skycv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .skyhero .hero { margin-bottom: 0; background: linear-gradient(135deg, rgba(34,211,238,.06), rgba(139,92,246,.06)); backdrop-filter: none; box-shadow: none; }
+  .skyhero .hero::before { opacity: .45; }
+  .skylbl { position: absolute; right: 16px; bottom: 10px; z-index: 2; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.85); text-shadow: 0 1px 6px rgba(0,0,0,.5); pointer-events: none; }
+  body.light .skylbl { color: #0f172a; text-shadow: none; }
+  .wrapd { position: fixed; inset: 0; z-index: 95; display: none; background: #050816; color: #fff; user-select: none; cursor: pointer; }
+  .wrapd.open { display: block; animation: hudin .4s ease; }
+  .wprog { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(560px, 92vw); display: flex; gap: 5px; z-index: 3; }
+  .wprog i { flex: 1; height: 4px; border-radius: 99px; background: rgba(255,255,255,.25); overflow: hidden; } .wprog i b { display: block; height: 100%; width: 0; background: #fff; }
+  .wprog i.done b { width: 100%; } .wprog i.cur b { animation: wfill 4.8s linear forwards; } @keyframes wfill { to { width: 100%; } }
+  .wclose { position: absolute; top: 26px; right: 22px; z-index: 4; font: inherit; font-size: 16px; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 50%; width: 38px; height: 38px; cursor: pointer; }
+  .wstage { position: absolute; inset: 0; display: grid; place-items: center; }
+  .wslide { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .5s ease; background-size: 200% 200%; animation: wgrad 12s ease infinite; }
+  .wslide.on { opacity: 1; pointer-events: auto; } @keyframes wgrad { 50% { background-position: 100% 100%; } }
+  .wslide.g1 { background-image: linear-gradient(135deg, #4c1d95, #0e7490, #1e1b4b); } .wslide.g2 { background-image: linear-gradient(135deg, #be185d, #7c3aed, #1e3a8a); }
+  .wslide.g3 { background-image: linear-gradient(135deg, #065f46, #0e7490, #0f172a); } .wslide.g4 { background-image: linear-gradient(135deg, #b45309, #be123c, #312e81); }
+  .wslide.g5 { background-image: linear-gradient(135deg, #1d4ed8, #7c3aed, #0f172a); } .wslide.g6 { background-image: linear-gradient(135deg, #047857, #ca8a04, #1e293b); }
+  .wslide.g7 { background-image: linear-gradient(135deg, #9d174d, #ea580c, #1e1b4b); } .wslide.g8 { background-image: linear-gradient(135deg, #0e7490, #4c1d95, #020617); }
+  .wsl { width: min(640px, 90vw); text-align: center; } .wslide.on .wsl > * { animation: wup .7s cubic-bezier(.2,.8,.2,1) both; } .wslide.on .wsl > *:nth-child(2) { animation-delay: .15s; } .wslide.on .wsl > *:nth-child(3) { animation-delay: .3s; } .wslide.on .wsl > *:nth-child(4) { animation-delay: .45s; } .wslide.on .wsl > *:nth-child(5) { animation-delay: .6s; }
+  @keyframes wup { from { opacity: 0; transform: translateY(24px) scale(.98); } }
+  .wkick { font-size: 13px; font-weight: 800; letter-spacing: .35em; opacity: .8; margin-bottom: 14px; }
+  .wh1 { font-size: clamp(44px, 9vw, 92px); font-weight: 900; line-height: .95; letter-spacing: -.04em; } .wh1.persona { background: linear-gradient(90deg, #fff, #fde68a, #fff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .wh2 { font-size: clamp(34px, 6vw, 60px); font-weight: 900; letter-spacing: -.03em; margin-top: 6px; } .wh2.small { font-size: clamp(26px, 4.5vw, 42px); margin-top: 24px; } .wh2.up { color: #6ee7b7; } .wh2.down { color: #fda4af; }
+  .wsub { font-size: 18px; opacity: .85; margin-top: 10px; }
+  .wbig { font-size: clamp(72px, 16vw, 150px); font-weight: 900; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+  .wbars { display: flex; gap: 10px; align-items: flex-end; height: 160px; margin: 30px auto 0; width: min(440px, 86vw); }
+  .wkbar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 6px; font-size: 12px; opacity: .9; } .wkbar span { flex: none; } .wkbar i { display: block; height: 0; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, #fff, rgba(255,255,255,.45)); }
+  .wslide.on .wkbar i { animation: wbarup .9s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(.5s + var(--d)); } @keyframes wbarup { to { height: var(--h); } }
+  .wgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } .wtile { background: rgba(255,255,255,.12); border-radius: 18px; padding: 16px 8px; backdrop-filter: blur(6px); } .wtile .wbig { font-size: clamp(30px, 6vw, 48px); } .wi { font-size: 24px; } .wlbl { font-size: 13px; opacity: .8; margin-top: 4px; }
+  .wwins { text-align: left; font-size: clamp(18px, 2.6vw, 24px); font-weight: 700; line-height: 1.35; padding-left: 1.3em; display: inline-block; } .wslide.on .wwins li { animation: wup .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
+  .wcard { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 26px; padding: 26px; backdrop-filter: blur(8px); box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+  .wcard-t { font-size: clamp(34px, 6vw, 54px); font-weight: 900; letter-spacing: -.03em; } .wcard-r { opacity: .75; margin-bottom: 18px; }
+  .wcard-g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .wcard-g b { display: block; font-size: 22px; } .wcard-g span { font-size: 12px; opacity: .75; }
+  .wbtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; } .wbtn { font: inherit; font-weight: 700; color: #0f172a; background: #fff; border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer; } .wbtn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,.3); }
+  @media (max-width: 600px) { .wgrid { grid-template-columns: repeat(2, 1fr); } .wcard-g { grid-template-columns: repeat(2, 1fr); } }
+  /* ---- v13: nudges, mission map, skins ---- */
+  .nudgecard { margin-bottom: 16px; } .nudges { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 10px; }
+  .nudge { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); animation: wup .5s var(--ease) both; animation-delay: var(--d); }
+  .nudge.warn { border-color: rgba(251,146,60,.45); background: linear-gradient(135deg, rgba(251,146,60,.12), transparent 70%), var(--panel-2); }
+  .nudge.good { border-color: rgba(52,211,153,.4); background: linear-gradient(135deg, rgba(52,211,153,.10), transparent 70%), var(--panel-2); }
+  .nudge .nicon { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; background: rgba(255,255,255,.06); flex: none; }
+  .nudge .body { flex: 1; min-width: 0; } .nudge .title { font-weight: 700; } .nudge .btn.small { white-space: nowrap; padding: 7px 12px; font-size: 12.5px; }
+  .skinwrap { position: relative; } .skinmenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; display: none; min-width: 190px; padding: 6px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(18px); box-shadow: 0 20px 50px rgba(0,0,0,.4); }
+  .skinmenu.open { display: grid; gap: 2px; animation: wup .25s var(--ease) both; }
+  .skinopt { display: flex; align-items: center; gap: 10px; font: inherit; font-size: 13px; color: var(--text); background: transparent; border: 0; border-radius: 10px; padding: 8px 10px; cursor: pointer; text-align: left; }
+  .skinopt:hover, .skinopt.on { background: var(--panel-2); } .skinopt.on { font-weight: 700; } .skinopt i { width: 22px; height: 22px; border-radius: 7px; flex: none; box-shadow: 0 0 10px rgba(255,255,255,.15); }
+  .mxcv { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: .22; display: none; }
+  body.skin-arc    { --cyan: #38bdf8; --violet: #0ea5e9; --a1: #0c4a6e; --a2: #075985; --a3: #0e7490; }
+  body.skin-aurora { --cyan: #34d399; --violet: #a78bfa; --a1: #065f46; --a2: #4c1d95; --a3: #0f766e; }
+  body.skin-neon   { --cyan: #f0abfc; --violet: #ec4899; --a1: #831843; --a2: #1e1b4b; --a3: #0e7490; }
+  body.skin-sunset { --cyan: #fb923c; --violet: #f43f5e; --a1: #9a3412; --a2: #9f1239; --a3: #4c1d95; }
+  body.skin-stark  { --cyan: #fbbf24; --violet: #dc2626; --a1: #7f1d1d; --a2: #78350f; --a3: #1c1917; }
+  body.skin-matrix { --cyan: #4ade80; --violet: #16a34a; --a1: #052e16; --a2: #14532d; --a3: #022c22; }
+  body.skin-arc:not(.light) { --bg: #020814; } body.skin-stark:not(.light) { --bg: #0c0806; } body.skin-matrix:not(.light) { --bg: #010a04; } body.skin-neon:not(.light) { --bg: #0a0514; }
+  body.skin-matrix .card, body.skin-matrix .stat { border-color: rgba(74,222,128,.22); } body.skin-stark .card { border-color: rgba(251,191,36,.18); } body.skin-neon .card { border-color: rgba(236,72,153,.22); }
+  /* ---- v14: Year Rewind, Zen mode ---- */
+  .rwban { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 16px 18px; border-radius: 20px; color: #fff; background: linear-gradient(120deg, #4c1d95, #be185d 45%, #0e7490); background-size: 200% 200%; animation: wgrad 10s ease infinite; box-shadow: 0 16px 50px rgba(124,58,237,.35); }
+  .rwban .rwtxt { flex: 1; display: grid; gap: 2px; position: relative; } .rwban .rwtxt b { font-size: 17px; } .rwban .rwtxt span { opacity: .85; font-size: 13px; }
+  .rwban .btn { position: relative; background: #fff; color: #0f172a; } .rwban .x { position: relative; color: #fff; background: transparent; border: 0; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; opacity: .75; padding: 4px 6px; } .rwban .x:hover { opacity: 1; }
+  .rwfx { position: absolute; inset: 0; pointer-events: none; } .rwfx i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fde68a; box-shadow: 0 0 12px #fde68a; animation: rwpop 3.2s ease-out infinite; }
+  .rwfx i:nth-child(1) { left: 62%; top: 30%; } .rwfx i:nth-child(2) { left: 74%; top: 60%; animation-delay: .7s; background: #f0abfc; box-shadow: 0 0 12px #f0abfc; } .rwfx i:nth-child(3) { left: 84%; top: 25%; animation-delay: 1.4s; } .rwfx i:nth-child(4) { left: 52%; top: 70%; animation-delay: 2.1s; background: #67e8f9; box-shadow: 0 0 12px #67e8f9; } .rwfx i:nth-child(5) { left: 92%; top: 55%; animation-delay: 2.6s; }
+  @keyframes rwpop { 0% { transform: scale(.2); opacity: 0; } 15% { opacity: 1; } 100% { transform: scale(5); opacity: 0; } }
+  .rwyear { font-size: clamp(90px, 22vw, 220px); font-weight: 900; line-height: .9; letter-spacing: -.06em; background: linear-gradient(90deg, #67e8f9, #f0abfc, #fde68a, #67e8f9); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: rwshine 6s linear infinite; filter: drop-shadow(0 10px 40px rgba(240,171,252,.35)); }
+  @keyframes rwshine { to { background-position: 300% 0; } }
+  .rwwide { width: min(980px, 94vw); } .rw3d { margin: 6px auto 0; border-radius: 20px; overflow: hidden; }
+  .rwbars { width: min(620px, 90vw); gap: 6px; }
+  .rwheat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; justify-content: center; margin: 18px auto 6px; width: min(940px, 92vw); }
+  .rwcell { display: block; width: clamp(6px, 1.55vw, 17px); aspect-ratio: 1; border-radius: 3px; background: rgba(253,230,138,var(--a)); box-shadow: 0 0 6px rgba(253,230,138,calc(var(--a) * .6)); }
+  .rwcell.pad { visibility: hidden; } .rwcell.fut { background: rgba(255,255,255,.05); box-shadow: none; }
+  .wslide.on .rwcell { animation: rwcin .4s ease both; animation-delay: var(--d); } @keyframes rwcin { from { opacity: 0; transform: scale(.2); } }
+  .rwcats { display: grid; gap: 8px; margin: 22px auto 0; width: min(380px, 86vw); } .rwcats div { display: flex; justify-content: space-between; padding: 10px 16px; border-radius: 14px; background: rgba(255,255,255,.12); font-size: 18px; }
+  .wslide.on .rwcats div { animation: wup .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
+  .zenov { position: fixed; inset: 0; z-index: 96; display: none; background: #03050d; color: #fff; } .zenov.open { display: block; animation: hudin .5s ease; }
+  .zenov canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .zui { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; padding-top: 4vh; }
+  .zbreath { font-size: 13px; font-weight: 700; letter-spacing: .4em; text-transform: uppercase; opacity: .7; margin-bottom: 6px; }
+  .ztime { font-size: clamp(64px, 12vw, 128px); font-weight: 200; letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-shadow: 0 0 40px rgba(103,232,249,.35); }
+  .ztask { font-size: 18px; opacity: .8; margin-top: 4px; max-width: 80vw; }
+  .zctl { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .zbtn { font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 10px 18px; cursor: pointer; backdrop-filter: blur(8px); }
+  .zbtn:hover { background: rgba(255,255,255,.2); } select.zbtn { width: auto; margin: 0; } select.zbtn option { color: #0f172a; }
+  @media (max-width: 600px) { .rwban { flex-wrap: wrap; } }
+  /* ---- v15: confetti, level-up, shutdown, ambient screen ---- */
+  .cfcv { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 120; pointer-events: none; display: none; }
+  .sdban { background: linear-gradient(120deg, #1e1b4b, #312e81 50%, #0f172a); box-shadow: 0 16px 50px rgba(30,27,75,.45); }
+  .luov, .sdov { position: fixed; inset: 0; z-index: 110; display: none; place-items: center; background: rgba(2,4,12,.6); backdrop-filter: blur(6px); }
+  .luov.open, .sdov.open { display: grid; animation: hudin .35s ease; }
+  .lubox { text-align: center; color: #fff; padding: 34px 44px; border-radius: 28px; background: radial-gradient(circle at 50% 0%, rgba(253,230,138,.25), transparent 60%), linear-gradient(160deg, #312e81, #0f172a); border: 1px solid rgba(253,230,138,.35); box-shadow: 0 30px 90px rgba(0,0,0,.5), 0 0 60px rgba(253,230,138,.18); display: grid; gap: 8px; justify-items: center; animation: lupop .6s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes lupop { from { transform: scale(.6); opacity: 0; } }
+  .lukick { font-size: 13px; font-weight: 800; letter-spacing: .4em; color: #fde68a; }
+  .lunum { font-size: 110px; font-weight: 900; line-height: 1; background: linear-gradient(180deg, #fff, #fde68a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 8px 30px rgba(253,230,138,.4)); }
+  .lutitle { font-size: 22px; font-weight: 800; } .lubox .btn { margin-top: 10px; }
+  .sdbox { width: min(520px, 92vw); color: #fff; padding: 28px; border-radius: 26px; background: radial-gradient(circle at 80% 0%, rgba(167,139,250,.25), transparent 55%), linear-gradient(170deg, #1e1b4b, #020617); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 30px 90px rgba(0,0,0,.55); position: relative; overflow: hidden; animation: wup .5s cubic-bezier(.2,.8,.2,1) both; }
+  .sdmoon { position: absolute; top: -40px; right: -30px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fefce8, #fde68a 45%, #a16207); box-shadow: 0 0 80px rgba(253,230,138,.35); opacity: .9; }
+  .sdmoon::after { content: ""; position: absolute; inset: 0; border-radius: 50%; transform: translate(-28px, 10px); background: #1e1b4b; }
+  .sdh { font-size: 30px; font-weight: 900; letter-spacing: -.02em; margin: 4px 0 10px; position: relative; }
+  .sdlist { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .sdlist span { font-size: 13px; padding: 5px 10px; border-radius: 99px; background: rgba(52,211,153,.15); color: #a7f3d0; }
+  .sdsec { margin-top: 10px; font-size: 15px; } .sdsec ol { margin: 6px 0 0; padding-left: 22px; line-height: 1.6; }
+  .sdbox .wbtns { justify-content: flex-start; }
+  .ssov { position: fixed; inset: 0; z-index: 130; display: none; color: #fff; background: #02040b; cursor: none; } .ssov.open { display: block; animation: hudin 1.2s ease; }
+  .ssov canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ssui { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 6px; }
+  .sstime { font-size: clamp(90px, 18vw, 210px); font-weight: 200; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 0 60px rgba(103,232,249,.25); }
+  .ssdate { font-size: 22px; opacity: .85; letter-spacing: .04em; } .sswx { font-size: 18px; opacity: .75; margin-top: 4px; }
+  .ssrow { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 28px; } .ssrow span { font-size: 15px; padding: 9px 16px; border-radius: 99px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(8px); }
+  .sshint { position: fixed; bottom: 4vh; left: 0; right: 0; text-align: center; font-size: 12px; letter-spacing: .3em; text-transform: uppercase; opacity: .35; }
+  /* ---- v16: habit garden, seasons, holiday lights ---- */
+  .gardencv { display: block; width: 100%; height: 140px; margin: 2px 0 10px; border-radius: 14px; background: rgba(255,255,255,.02); }
+  .seacv { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; display: none; }
+  .hlights { display: none; position: fixed; top: -4px; left: 0; right: 0; height: 30px; z-index: 61; pointer-events: none; justify-content: space-around; background: radial-gradient(ellipse 60% 12px at 50% 0, rgba(0,0,0,.0), transparent); }
+  body.holiday .hlights { display: flex; }
+  .hlights::before { content: ""; position: absolute; top: 6px; left: 0; right: 0; height: 12px; border-bottom: 1.5px solid rgba(148,163,184,.5); border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+  .hlights i { position: relative; top: 12px; width: 7px; height: 12px; border-radius: 50% 50% 45% 45%; background: var(--c); box-shadow: 0 0 10px var(--c), 0 0 22px var(--c); animation: hlblink 1.8s ease-in-out infinite; animation-delay: var(--d); }
+  .hlights i:nth-child(odd) { top: 16px; }
+  @keyframes hlblink { 50% { opacity: .35; box-shadow: 0 0 2px var(--c); } }
+  /* ---- v17: showcase mode ---- */
+  .showov { position: fixed; inset: 0; z-index: 99; display: none; pointer-events: none; } .showov.open { display: block; }
+  body.showing .seacv { z-index: 98; } body.showing #ss { display: none; }
+  .shbar { position: fixed; left: 0; right: 0; height: 6vh; background: #000; transition: transform .8s cubic-bezier(.2,.8,.2,1); z-index: 2; } .shtop { top: 0; transform: translateY(-100%); } .shbot { bottom: 0; transform: translateY(100%); }
+  .showov.open .shbar { transform: none; }
+  .shspot { position: fixed; opacity: 0; border-radius: 22px; box-shadow: 0 0 0 200vmax rgba(2,4,12,.72), 0 0 0 2px var(--cyan), 0 0 40px var(--cyan); transition: all .7s cubic-bezier(.2,.8,.2,1); z-index: 1; }
+  .showov.shcm .shspot { opacity: 0 !important; } .showov.shcm::before { content: ""; position: fixed; inset: 0; background: radial-gradient(circle at 50% 40%, rgba(124,58,237,.35), transparent 55%), rgba(2,4,12,.92); }
+  .shcard { display: none; position: fixed; inset: 0; z-index: 3; place-content: center; justify-items: center; text-align: center; color: #fff; gap: 14px; pointer-events: auto; }
+  .showov.shcm .shcard { display: grid; } .showov.shcm .shcap { display: none; }
+  .shlogo { font-size: clamp(56px, 11vw, 150px); font-weight: 900; letter-spacing: .08em; background: linear-gradient(90deg, #67e8f9, #a78bfa, #f0abfc, #67e8f9); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: rwshine 5s linear infinite, shzoom 1.4s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 10px 50px rgba(103,232,249,.35)); }
+  .shlogosm { font-size: clamp(40px, 7vw, 84px); }
+  @keyframes shzoom { from { transform: scale(1.4); opacity: 0; letter-spacing: .5em; } }
+  .shtag { font-size: 18px; letter-spacing: .3em; text-transform: uppercase; opacity: .8; animation: wup 1s .5s cubic-bezier(.2,.8,.2,1) both; } .shby { font-size: 15px; opacity: .7; animation: wup 1s .9s cubic-bezier(.2,.8,.2,1) both; }
+  .shstats { display: grid; grid-template-columns: repeat(3, minmax(150px, 1fr)); gap: 12px; margin: 10px 0; } .shstats div { display: grid; gap: 2px; padding: 16px 18px; border-radius: 18px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); animation: wup .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
+  .shstats b { font-size: 26px; } .shstats span { font-size: 12px; opacity: .7; text-transform: uppercase; letter-spacing: .12em; }
+  .shcap { position: fixed; left: 50%; bottom: calc(6vh + 64px); transform: translateX(-50%); width: min(760px, 92vw); text-align: center; color: #fff; z-index: 3; padding: 16px 22px; border-radius: 22px; background: rgba(2,6,23,.72); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(14px); box-shadow: 0 20px 60px rgba(0,0,0,.5); opacity: 0; }
+  .shcap.in { animation: shcap .7s cubic-bezier(.2,.8,.2,1) both; } @keyframes shcap { from { opacity: 0; transform: translate(-50%, 24px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  .shkick { font-size: 11px; font-weight: 800; letter-spacing: .35em; color: var(--cyan); } .shtitle { font-size: clamp(24px, 3.4vw, 38px); font-weight: 900; letter-spacing: -.02em; margin-top: 4px; } .shsub { font-size: 16px; opacity: .85; margin-top: 4px; }
+  .shctl { position: fixed; left: 50%; bottom: calc(6vh + 12px); transform: translateX(-50%); display: flex; gap: 8px; align-items: center; z-index: 4; pointer-events: auto; }
+  .shctl .zbtn { padding: 7px 13px; }
+  .shdots { display: flex; gap: 5px; margin-right: 8px; } .shdots i { width: 22px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.2); overflow: hidden; position: relative; } .shdots i.done { background: rgba(255,255,255,.8); }
+  .shdots i.on::after { content: ""; position: absolute; inset: 0; background: var(--cyan); transform-origin: left; animation: shprog var(--ms) linear both; } .showov.shpaused .shdots i.on::after { animation-play-state: paused; }
+  @keyframes shprog { from { transform: scaleX(0); } }
+  @media (max-width: 600px) { .shstats { grid-template-columns: repeat(2, 1fr); } .shdots { display: none; } }
+  /* ---- v18: cinematic morning briefing ---- */
+  .mbov { position: fixed; inset: 0; z-index: 125; display: none; color: #fff; } .mbov.open { display: block; animation: hudin .8s ease; }
+  .mbov canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .mbstage { position: absolute; inset: 0; display: grid; place-items: center; padding: 6vh 6vw 14vh; }
+  .mbsc { display: grid; justify-items: center; text-align: center; gap: 12px; max-width: 900px; text-shadow: 0 2px 24px rgba(0,0,0,.35); }
+  .mbsc.in > * { animation: wup .9s cubic-bezier(.2,.8,.2,1) both; } .mbsc.in > *:nth-child(2) { animation-delay: .15s; } .mbsc.in > *:nth-child(3) { animation-delay: .3s; } .mbsc.in > *:nth-child(4) { animation-delay: .45s; }
+  .mbkick { font-size: 13px; font-weight: 800; letter-spacing: .35em; opacity: .85; }
+  .mbhuge { font-size: clamp(48px, 8vw, 104px); font-weight: 900; letter-spacing: -.03em; line-height: 1; } .mbhuge.sm2 { font-size: clamp(36px, 5vw, 64px); }
+  .mbsub { font-size: 20px; opacity: .9; max-width: 720px; }
+  .mbwx { display: flex; align-items: center; gap: 22px; } .mbico { font-size: clamp(70px, 10vw, 130px); filter: drop-shadow(0 10px 30px rgba(0,0,0,.25)); } .mbtemp { font-size: clamp(80px, 12vw, 160px); font-weight: 200; letter-spacing: -.05em; }
+  .mbtip { margin-top: 8px; font-size: 16px; padding: 10px 18px; border-radius: 99px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.2); backdrop-filter: blur(8px); }
+  .mbtl { display: grid; gap: 8px; width: min(560px, 88vw); } .mbtl div, .mbap div { display: flex; gap: 16px; align-items: baseline; padding: 12px 18px; border-radius: 16px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(8px); text-align: left; animation: wup .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
+  .mbtl b { min-width: 76px; font-variant-numeric: tabular-nums; } .mbtl span { font-size: 18px; }
+  .mbap { display: grid; gap: 8px; width: min(640px, 88vw); }
+  .mbtop { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: min(640px, 88vw); } .mbtop li { display: flex; gap: 14px; align-items: center; text-align: left; font-size: 22px; font-weight: 700; padding: 14px 18px; border-radius: 18px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(8px); animation: wup .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
+  .mbn { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #0f172a; font-size: 16px; }
+  .mbgo { margin-top: 14px; font: inherit; font-size: 18px; font-weight: 800; color: #0f172a; background: #fff; border: 0; border-radius: 99px; padding: 14px 30px; cursor: pointer; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+  .mbctl { position: fixed; left: 50%; bottom: 5vh; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .card { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
+<canvas class="mxcv" id="mxCv" aria-hidden="true"></canvas>
 <div class="aurora"><span></span><span></span><span></span></div>
 <div class="grain"></div>
 
 <div class="shell" id="app">
+  <div class="hlights" id="hlights" aria-hidden="true"></div>
   <header>
     <div class="orb" id="orb" title="Read my briefing aloud (or press T to talk)"></div>
     <div class="hello">
@@ -709,6 +932,9 @@
       <button class="undo" id="undoBtn" title="Undo (Ctrl+Z)" style="display:none">↶ Undo</button>
       <div class="wx" id="wx" title="Weather"></div>
       <div class="clock"><div class="t" id="clock">--:--</div><div class="d" id="date"></div></div>
+      <button class="gear hudbtn" id="hudBtn" title="J.A.R.V.I.S. HUD (H)">◉</button>
+      <button class="gear showbtn" id="showBtn" title="Showcase: a cinematic tour of Jarvis (S)">▶</button>
+      <div class="skinwrap"><button class="gear" id="skinBtn" title="Skins">🎨</button><div class="skinmenu" id="skinMenu"></div></div>
       <button class="gear" id="themeBtn" title="Theme: auto / dark / light">🌗</button>
       <button class="gear" id="gearBtn" title="Settings">⚙</button>
       <div class="ring" title="How much of your workday has passed">
@@ -751,8 +977,16 @@
   <!-- TODAY -->
   <main class="view on" data-view="today">
     <section class="card setupcard" id="setupCard" style="display:none;margin-bottom:16px"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Finish setting up Jarvis<span class="grow"></span><span class="count" id="setupCount"></span></h2><div id="setupSteps"></div></section>
-    <section class="hero" id="hero"></section>
+    <div class="skyhero"><canvas class="skycv" id="skyCv" aria-hidden="true"></canvas><span class="skylbl" id="skyLbl"></span><section class="hero" id="hero"></section></div>
+    <section class="rwban sdban" id="sdBan" style="display:none"><div class="rwtxt"><b>🌙 Ready to shut down the day?</b><span>Jarvis wraps up: what you did, what moves to tomorrow, and tomorrow's top 3.</span></div><button class="btn" id="sdBanGo">Shut down</button><button class="x" id="sdBanX" title="Hide for today">×</button></section>
+    <section class="rwban" id="rwBan" style="display:none"><div class="rwfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="rwtxt"><b>🎆 Your Year Rewind is ready</b><span>Your whole year in numbers, pixels and a 3D helix, story style.</span></div><button class="btn" id="rwBanGo">Watch it ▶</button><button class="x" id="rwBanX" title="Hide">×</button></section>
+    <section class="card nudgecard" id="nudgeWrap"><h2><span class="dot" style="background:#f97316;box-shadow:0 0 10px #f97316"></span>Jarvis noticed<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">one tap to fix</span></h2><div class="nudges" id="nudges"></div></section>
     <div class="stats" id="stats"></div>
+    <div class="grid two lvlgrid">
+      <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>Level &amp; streak<span class="grow"></span><button class="linkbtn" onclick="openWrapped()">🎬 Weekly Wrapped</button><button class="linkbtn" onclick="openRewind()">🎆 Year Rewind</button><button class="linkbtn" onclick="setTab('insights')">achievements →</button></h2><div id="lvl"></div></section>
+      <section class="card"><h2><span class="dot" style="background:#22d3ee;box-shadow:0 0 10px #22d3ee"></span>Autopilot<span class="grow"></span><button class="linkbtn" onclick="setTab('plan')">routines →</button></h2><div class="aphead" id="apHead"></div><div id="apFeed"></div></section>
+    </div>
+    <section class="card orbitcard"><h2><span class="dot" style="background:#f97316;box-shadow:0 0 10px #f97316"></span>Your day in 3D<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">24-hour dial · drag to rotate · Ctrl+scroll to zoom · the orange hand is now</span></h2><div id="orbitHost"></div></section>
     <div class="grid">
       <div class="col">
         <section class="card"><h2><span class="dot"></span>Today<span class="grow"></span><button class="linkbtn" data-toggle="evForm">+ Event</button></h2>
@@ -780,7 +1014,7 @@
             <div>
               <div class="seg" id="fpresets"><button data-m="15">15</button><button data-m="25">25</button><button data-m="50">50</button><button data-m="90">90</button></div>
               <select id="ftask"><option value="">What are you working on?</option></select>
-              <div style="display:flex;gap:8px"><button class="btn" id="fstart">Start</button><button class="btn ghost" id="freset">Reset</button><select id="fsound" title="Focus sound" style="margin:0;flex:1"><option value="">🔇 No sound</option><option value="brown">🌊 Brown noise</option><option value="rain">🌧 Rain</option><option value="waves">🏖 Waves</option></select></div>
+              <div style="display:flex;gap:8px"><button class="btn" id="fstart">Start</button><button class="btn ghost" id="freset">Reset</button><button class="btn ghost" id="zenBtn" title="Zen mode (Z): full-screen focus">🧘</button><select id="fsound" title="Focus sound" style="margin:0;flex:1"><option value="">🔇 No sound</option><option value="brown">🌊 Brown noise</option><option value="rain">🌧 Rain</option><option value="waves">🏖 Waves</option></select></div>
               <div class="meta" style="margin-top:10px" id="fgoal"></div>
               <div class="bar"><i id="fgoalbar"></i></div>
             </div>
@@ -790,6 +1024,7 @@
       <div class="col">
         <section class="card wxcard"><h2><span class="dot" style="background:#facc15;box-shadow:0 0 10px #facc15"></span>Weather<span class="grow"></span><span class="meta" id="wxPlace" style="text-transform:none;letter-spacing:0"></span></h2><div id="weather"></div></section>
         <section class="card"><h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber)"></span>Habits<span class="grow"></span><span class="count" id="habCount">0/0</span><button class="linkbtn" data-toggle="hbForm" style="margin-left:8px">+ Habit</button></h2>
+          <canvas id="gardenCv" class="gardencv" title="Your habit garden: plants grow with your streaks and bloom when done today. Click a plant to check it off." style="display:none"></canvas>
           <div id="habits"></div>
           <div class="inline" id="hbForm"><input id="hbName" placeholder="Habit (Gym, Read 20 pages…)" /><input id="hbDays" placeholder="daily · weekdays · mon wed fri" /><button class="btn" id="hbAdd">Add</button></div>
         </section>
@@ -802,6 +1037,21 @@
 
   <!-- PLAN -->
   <main class="view" data-view="plan">
+    <section class="card rtcard"><h2><span class="dot" style="background:#22d3ee;box-shadow:0 0 10px #22d3ee"></span>Routines · Jarvis on autopilot<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">each runs at most once a day · local actions only, never email or money</span></h2>
+      <div class="rtpls" id="rtTpl"></div>
+      <div id="rtList"></div>
+      <div class="inline open ptform rtform">
+        <input id="rtName" placeholder="Routine name" style="flex:1 1 160px" />
+        <select id="rtTrig" style="flex:0 1 170px"><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekly">Every week on…</option><option value="market_close">After market close</option><option value="rain_tomorrow">If rain tomorrow</option><option value="overdue">If tasks overdue</option><option value="monthly">Monthly on the 1st</option></select>
+        <select id="rtDay" style="flex:0 1 90px;display:none"><option value="1">Mon</option><option value="2">Tue</option><option value="3">Wed</option><option value="4">Thu</option><option value="5">Fri</option><option value="6">Sat</option><option value="7" selected>Sun</option></select>
+        <input id="rtTime" type="time" value="18:00" style="flex:0 1 110px" />
+        <input id="rtThr" placeholder="Rain %" inputmode="numeric" style="flex:0 1 110px;display:none" />
+        <select id="rtAct" style="flex:0 1 170px"><option value="notify">→ Notify me</option><option value="task">→ Add a task</option><option value="note">→ Write on today's page</option><option value="review">→ Save weekly review</option><option value="briefing">→ Save briefing</option><option value="agent">→ Ask an agent</option><option value="plan_day">→ Plan my day</option><option value="tidy">→ Tidy overdue tasks</option><option value="wrapped">→ Weekly Wrapped</option><option value="rewind">→ Year Rewind</option></select>
+        <select id="rtAgent" style="flex:0 1 130px;display:none"><option value="research">Researcher</option><option value="planner">Planner</option><option value="money">Money</option><option value="coach">Coach</option></select>
+        <input id="rtText" placeholder="Notification text" style="flex:2 1 220px" />
+        <button class="btn" id="rtAdd">Add routine</button>
+      </div>
+    </section>
     <section class="card statscard"><h2><span class="dot" style="background:#f472b6;box-shadow:0 0 10px #f472b6"></span>Your workload<span class="grow"></span><span class="meta" id="tsMeta" style="text-transform:none;letter-spacing:0"></span></h2><div id="taskStats"></div></section>
     <section class="card weekcard"><h2><span class="dot"></span>Your week<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">Drag a task to another day to move it</span></h2><div class="weekgrid" id="weekgrid"></div></section>
     <section class="card monthcard"><h2><span class="dot" style="background:#60a5fa;box-shadow:0 0 10px #60a5fa"></span><span id="mTitle">Month</span><span class="grow"></span><button class="mini" id="mPrev">‹</button><button class="mini" id="mToday">Today</button><button class="mini" id="mNext">›</button></h2>
@@ -907,10 +1157,11 @@
 
   <!-- MARKETS -->
   <main class="view" data-view="markets">
-    <section class="card mkhero"><h2><span class="dot" style="background:#34d399;box-shadow:0 0 10px #34d399"></span>Markets<span class="grow"></span><div class="seg small" id="mkRange"></div></h2>
+    <section class="card mkhero"><h2><span class="dot" style="background:#34d399;box-shadow:0 0 10px #34d399"></span>Markets<span id="mkSession" style="margin-left:10px"></span><span class="grow"></span><div class="seg small" id="mkRange"></div></h2>
       <div class="facts mkkpi" id="mkKpi"></div>
       <div class="mtiles" id="mkHeat"></div>
     </section>
+    <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>Market galaxy · 4D<span class="grow"></span><span class="meta mkgx-hint" style="text-transform:none;letter-spacing:0">x = return · y = RSI · z = volatility · ▶ = time · drag to rotate · click a planet</span></h2><div id="gxHost"></div></section>
     <div class="grid mkgrid">
       <section class="card mkmain"><h2 id="mkTitle"><span class="dot"></span>Chart</h2><div id="mkChart"></div></section>
       <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>Technical read</h2><div id="mkSignals"></div></section>
@@ -918,8 +1169,14 @@
     <section class="card"><h2><span class="dot" style="background:#22d3ee;box-shadow:0 0 10px #22d3ee"></span>Performance compared<span class="grow"></span><span class="meta">everything rebased to 0% at the start of the range</span></h2>
       <div class="chips" id="mkCmpLeg" style="margin-bottom:8px"></div><div id="mkCompare" class="cmpbox"></div></section>
     <section class="card"><h2><span class="dot" style="background:#fbbf24;box-shadow:0 0 10px #fbbf24"></span>Watchlist<span class="grow"></span><span class="meta">click a row to chart it</span></h2><div id="mkTable" class="tablewrap"></div></section>
+    <section class="card"><h2><span class="dot" style="background:#f97316;box-shadow:0 0 10px #f97316"></span>Alerts &amp; autopilot<span class="grow"></span><button class="linkbtn" onclick="checkAlertsNow()">Check now</button><button class="linkbtn" onclick="recapNow()">Save today's recap</button></h2>
+      <div class="meta" style="margin-bottom:8px">Automatic: alerts every 5 min while the US market is open, a recap on today's page plus a practice-portfolio snapshot after the 4:00 pm ET close. Alerts only remind you. Nothing is ever bought or sold.</div>
+      <div id="alList"></div>
+      <div class="inline open ptform"><input id="alSym" placeholder="Ticker" style="flex:0 1 92px" /><select id="alKind" style="flex:0 1 170px"><option value="above">Price above $</option><option value="below">Price below $</option><option value="move">Daily move ≥ %</option><option value="rsi_above">RSI above</option><option value="rsi_below">RSI below</option></select><input id="alVal" placeholder="Value" inputmode="decimal" style="flex:0 1 90px" /><input id="alNote" placeholder="Note (optional)" /><button class="btn" id="alAdd">Add alert</button></div>
+    </section>
     <section class="card"><h2><span class="dot" style="background:#f472b6;box-shadow:0 0 10px #f472b6"></span>Practice portfolio<span class="grow"></span><span class="simtag">SIMULATED · virtual $10,000 · no real money</span></h2>
       <div id="ptSummary"></div>
+      <div id="ptEquity"></div>
       <div id="ptPositions" class="tablewrap"></div>
       <div class="inline open ptform"><input id="ptSym" placeholder="Ticker" style="flex:0 1 92px" /><input id="ptQty" placeholder="Shares" inputmode="decimal" style="flex:0 1 84px" /><input id="ptPrice" placeholder="Price (blank = live)" inputmode="decimal" style="flex:0 1 150px" /><input id="ptNote" placeholder="Why? (your thesis in a line)" /><button class="btn buy" id="ptBuy">Practice buy</button><button class="btn ghost sell" id="ptSell">Practice sell</button></div>
       <h4 style="margin:14px 0 4px">Recent practice trades</h4><div id="ptTrades"></div>
@@ -948,6 +1205,8 @@
   <!-- INSIGHTS -->
   <main class="view" data-view="insights">
     <div class="itiles" id="itiles"></div>
+    <section class="card"><h2><span class="dot" style="background:#fbbf24;box-shadow:0 0 10px #fbbf24"></span>Achievements<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">earned from what you actually get done</span></h2><div class="badges" id="badges"></div></section>
+    <section class="card"><h2><span class="dot" style="background:#a78bfa;box-shadow:0 0 10px #a78bfa"></span>Mission map<span class="grow"></span><span class="meta mkgx-hint" style="text-transform:none;letter-spacing:0">goals & projects by area · tasks orbit their project · drag to rotate · click to open</span></h2><div id="mmHost"></div></section>
     <div class="grid">
       <div class="col" style="grid-column: span 2">
         <section class="card"><h2><span class="dot" style="background:#f472b6;box-shadow:0 0 10px #f472b6"></span>12 weeks of days<span class="grow"></span><span class="meta" style="text-transform:none;letter-spacing:0">daily score · darker = stronger</span></h2><div id="heat"></div></section>
@@ -1000,6 +1259,20 @@
 <div class="toasts" id="toasts"></div>
 <div class="modal" id="modal"><div class="dialog" id="dialog"></div></div>
 
+<div class="wrapd" id="wrap" aria-hidden="true" role="dialog" aria-label="Weekly Wrapped"><div class="wprog" id="wrapProg"></div><button class="wclose" id="wrapClose" title="Close (Esc)">✕</button><div class="wstage" id="wrapStage"></div></div>
+<div class="mbov" id="morn" aria-hidden="true" role="dialog" aria-label="Morning briefing"><canvas id="mbCv"></canvas><div class="mbstage" id="mbStage"></div><div class="mbctl"><div class="shdots" id="mbDots"></div><button class="zbtn" id="mbNext">Next ›</button><button class="zbtn" id="mbSkip">Skip</button></div></div>
+<div class="showov" id="show" aria-hidden="true" role="dialog" aria-label="Jarvis showcase"><div class="shbar shtop"></div><div class="shbar shbot"></div><div class="shspot" id="shSpot"></div>
+  <div class="shcard" id="shCard"></div>
+  <div class="shcap" id="shCap"><div class="shkick">J.A.R.V.I.S. SHOWCASE</div><div class="shtitle" id="shTitle"></div><div class="shsub" id="shSub"></div></div>
+  <div class="shctl"><div class="shdots" id="shDots"></div><button class="zbtn" id="shPrev" title="Back">‹</button><button class="zbtn" id="shPause" title="Pause">⏸</button><button class="zbtn" id="shNext" title="Next">›</button><button class="zbtn" id="shVoice" title="Narration">🔊</button><button class="zbtn" id="shX" title="Exit (Esc)">Exit</button></div></div>
+<canvas class="cfcv" id="cfCv" aria-hidden="true"></canvas>
+<canvas class="seacv" id="seaCv" aria-hidden="true"></canvas>
+<div class="luov" id="lvlup" role="dialog" aria-label="Level up"><div class="lubox" id="luBox"></div></div>
+<div class="sdov" id="sdov" role="dialog" aria-label="Evening shutdown"><div class="sdbox" id="sdBox"></div></div>
+<div class="ssov" id="ss" aria-hidden="true" role="dialog" aria-label="Ambient screen"><canvas id="ssCv"></canvas><div class="ssui"><div class="sstime" id="ssTime"></div><div class="ssdate" id="ssDate"></div><div class="sswx" id="ssWx"></div><div class="ssrow"><span id="ssNext"></span><span id="ssTask"></span></div><div class="sshint">move the mouse or press any key</div></div></div>
+<div class="zenov" id="zen" aria-hidden="true" role="dialog" aria-label="Zen focus mode"><canvas id="zenCv"></canvas><div class="zui"><div class="zbreath" id="zenBreath">breathe in</div><div class="ztime" id="zenTime">25:00</div><div class="ztask" id="zenTask"></div>
+  <div class="zctl"><button class="zbtn" id="zenGo">Start focus</button><select class="zbtn" id="zenSnd" title="Sound"><option value="">🔇 Silence</option><option value="brown">🌊 Brown noise</option><option value="rain">🌧 Rain</option><option value="waves">🏖 Waves</option></select><button class="zbtn" id="zenX" title="Exit (Esc)">Exit</button></div></div></div>
+<div class="hud" id="hud" aria-hidden="true" role="dialog" aria-label="Jarvis HUD"><canvas id="hudCv"></canvas><div class="hudui" id="hudUi"></div></div>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -1535,6 +1808,7 @@ function taskRow(t, opts = {}) {
     setTimeout(() => row.classList.add("leaving"), 450);
     try {
       await api("tasks/" + t.id + "/done", {});
+      if (D && !(D.tasks || []).some((x) => x.id !== t.id && x.status === "open" && x.due && x.due <= D.today) && t.due && t.due <= D.today) { confetti(innerWidth / 2, innerHeight * 0.7, 200); toast("🎉 Everything due today is done!", "ok"); }
       toast("Done: " + t.title + (t.repeatText ? " · next one scheduled ↻" : ""), "ok", { label: "Undo", run: () => act("tasks/" + t.id + "/reopen", {}, "Reopened") });
       setTimeout(load, 700);
     } catch (e) { toast(e.message, "err"); load(); }
@@ -1676,13 +1950,13 @@ function renderSources() {
 }
 
 function render() {
-  applyTheme(); moveInd(); renderHero(); renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
+  applyTheme(); moveInd(); renderHero(); try { maybeOrbit(); } catch (e) { console.warn(e); } renderLevel(); renderAutopilot(); renderNudges(); renderRewindBanner(); renderShutdownBanner(); checkLevelUp(); renderGarden(); startSeason(); maybeMorning(); if (SH.autostart) { const m = SH.autostart; SH.autostart = ""; setTimeout(() => openShow(m === "loop"), 800); } if (tab === "insights") renderMissionMap(); if (HUD.on) buildHudPanels(); renderWeekPlanner(); renderGoals(); renderJournal(); renderTraining(); renderReading(); renderWeatherCard(); renderTaskStats(); if (tab === "insights") loadInsights(); if (tab === "history") loadHistory(true); if (tab === "plan") loadMonth(true); if (tab === "markets") loadMarkets(true); if (DET.type) openDetail(DET.type, DET.id, true); renderSuggest(); renderSchool(); renderCoaching(); renderCareer(); renderStocks(); renderAbout(); renderUndo(); renderBadges();
   renderHeader(); renderSetup(); renderProductivity(); renderTech(); renderGoogle(); if ($("drawer").classList.contains("open")) renderChat(); renderWeather(); renderHabits(); renderCountdowns(); renderMoney(); renderWeek(); renderFocus(); renderTimeline(); renderTasks(); renderPromises(); renderPending(); renderProjects(); renderDeadlines(); renderWorld(); renderFeed(); renderNotes(); renderSources();
   tickClock(); checkReminders(); paintBell();
   $("synced").textContent = "Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-const UI_API_VERSION = 9;
+const UI_API_VERSION = 15;
 function fatal(title, message, hint) {
   $("app").replaceChildren(h("div", { class: "setup" }, h("div", { class: "orb", style: "margin:0 auto 18px" }), h("h1", {}, title), h("p", { class: "sub" }, message), hint, h("p", {}, h("button", { class: "btn", onclick: () => location.reload() }, "Try again"))));
 }
@@ -1831,6 +2105,8 @@ function setTab(id, scroll = true) {
   if (id === "history") loadHistory();
   if (id === "plan") loadMonth();
   if (id === "markets") loadMarkets();
+  if (id === "plan") loadRoutines();
+  if (id === "insights") requestAnimationFrame(renderMissionMap);
   if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 document.querySelectorAll("#tabs button[data-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
@@ -2345,6 +2621,17 @@ function commands() {
   const c = (icon, title, run, kw = "") => ({ group: "Commands", icon, title, run, kw });
   return [
     ...TABS.map((t, i) => c(["☀", "🗓", "🎾", "📈", "📰", "📊", "🕘"][i], "Go to " + t[0].toUpperCase() + t.slice(1), () => setTab(t), "tab open " + (i + 1))),
+    c("🎆", "Year Rewind", openRewind, "year review wrapped 2026 recap"),
+    c("🎬", "Weekly Wrapped", openWrapped, "week recap story"),
+    c("🧘", "Zen focus mode", openZen, "fullscreen calm breathe"),
+    c("▶", "Showcase: cinematic tour of Jarvis", () => openShow(false), "demo present tour show off presentation"),
+    c("🔁", "Showcase on loop (kiosk)", () => openShow(true), "demo kiosk loop tv presentation"),
+    c("🌅", "Morning briefing (cinematic)", openMorning, "good morning day ahead weather schedule"),
+    c("🌅", mornOn() ? "Turn off auto morning briefing" : "Turn on auto morning briefing", () => { try { localStorage.setItem("jarvis.morning.auto", mornOn() ? "off" : "on"); } catch {} toast("Morning briefing " + (mornOn() ? "plays on your first visit each morning" : "off"), "ok"); }, "morning setting"),
+    c("🌙", "Evening shutdown", openShutdown, "end day wrap up tomorrow top 3"),
+    c("❄", seasonOn() ? "Turn off seasonal effects" : "Turn on seasonal effects", () => { try { localStorage.setItem("jarvis.season", seasonOn() ? "off" : "on"); } catch {} SEA.kind = "-"; startSeason(); toast("Seasonal effects " + (seasonOn() ? "on" : "off"), "ok"); }, "snow petals leaves fireflies holiday lights"),
+    c("🌌", "Ambient screen", openSaver, "screensaver clock idle"),
+    c("🌌", ssEnabled() ? "Turn off auto ambient screen" : "Turn on auto ambient screen", () => { try { localStorage.setItem("jarvis.ss", ssEnabled() ? "off" : "on"); } catch {} toast("Ambient screen " + (ssEnabled() ? "on (after 4 min idle)" : "off"), "ok"); }, "screensaver idle setting"),
     c("▶", "Start a focus session", () => { setTab("today", false); if (!F.running) $("fstart").click(); }, "pomodoro timer"),
     c("✦", "Plan my day", () => { setTab("plan"); planDay(); }, "schedule"),
     c("🗣", "Talk to Jarvis", openTalk, "voice speak"),
@@ -2842,6 +3129,8 @@ function renderMarkets() {
       h("td", {}, h("b", {}, r.symbol), r.name ? h("div", { class: "meta" }, r.name) : null), h("td", {}, fmtP(r.price)), h("td", { class: (r.changePct ?? 0) >= 0 ? "up" : "down" }, fmtPct(r.changePct)), h("td", { class: (r.rangePct ?? 0) >= 0 ? "up" : "down" }, fmtPct(r.rangePct)),
       h("td", {}, r.trend || "–"), h("td", {}, rsiBar(r.rsi)), h("td", {}, r.pos52 === undefined ? "–" : h("div", { class: "p52" }, h("i", { style: "left:" + r.pos52 + "%" }))), h("td", {}, scoreDots(r.score), h("button", { class: "linkbtn", onclick: (e) => { e.stopPropagation(); openDetail("stock", r.symbol); } }, "details")))))) : null);
   renderPortfolio(pf);
+  renderSession(); renderAlerts(); renderEquity();
+  if (GX.at !== MK.at) { GX.at = MK.at; renderGalaxy(); } else if (GX.sc) GX.sc.redraw();
 }
 function renderCompare() {
   const m = MK.data, series = m.compare.filter((s) => !MK.hidden.has(s.symbol));
@@ -2897,10 +3186,1117 @@ $("ptBuy").addEventListener("click", () => paperTrade("buy"));
 $("ptSell").addEventListener("click", () => paperTrade("sell"));
 let cmpResize; window.addEventListener("resize", () => { clearTimeout(cmpResize); cmpResize = setTimeout(() => MK.data && tab === "markets" && renderCompare(), 150); });
 
+// ---------- v10: tiny 3D engine (canvas, no libraries) ----------
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Mounts a canvas in host and calls draw(ctx, cam, t, w, h) every frame while visible. */
+function scene3d(host, draw, opts = {}) {
+  const cv = document.createElement("canvas"); cv.className = "cv3d"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", opts.label || "3D view");
+  host.replaceChildren(cv);
+  const cam = { yaw: opts.yaw ?? -0.6, pitch: opts.pitch ?? 0.42, zoom: opts.zoom ?? 1, auto: !RM, dist: opts.dist ?? 4.2 };
+  let W = 0, H = 0, dpr = 1, raf = 0, visible = true, drag = null, idleAt = 0, hover = null;
+  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = host.clientWidth || 600; H = opts.height ? opts.height(W) : Math.round(W * 0.56); cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px"; };
+  size();
+  cam.proj = (x, y, z) => {
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+    const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+    const sc0 = typeof opts.scale === "function" ? opts.scale(W) : opts.scale ?? 0.3;
+    const f = (Math.min(W, H * 1.6) * sc0 * cam.zoom) * (cam.dist / (cam.dist + z2));
+    return { x: W / 2 + x1 * f, y: H / 2 - y2 * f, s: f, z: z2 };
+  };
+  const io = new IntersectionObserver((es) => { visible = es[0].isIntersecting; if (visible && !raf) loop(); }); io.observe(cv);
+  const loop = (t) => {
+    raf = 0;
+    if (!cv.isConnected) { io.disconnect(); return; }
+    if (!visible || document.hidden) return;
+    if (cam.auto && !drag && performance.now() - idleAt > 2500) cam.yaw += 0.0022;
+    const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    draw(ctx, cam, t || 0, W, H, hover);
+    if (!RM || drag || opts.animate) raf = requestAnimationFrame(loop);
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !raf) loop(); });
+  cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, moved: false }; cv.setPointerCapture(e.pointerId); if (!raf) loop(); });
+  cv.addEventListener("pointermove", (e) => {
+    const r = cv.getBoundingClientRect(); hover = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; cam.yaw = drag.yaw + dx * 0.008; cam.pitch = Math.max(-1.3, Math.min(1.3, drag.pitch + dy * 0.006)); }
+    if (RM && !raf) loop();
+  });
+  cv.addEventListener("pointerleave", () => { hover = null; });
+  cv.addEventListener("pointerup", (e) => { const moved = drag && drag.moved; drag = null; idleAt = performance.now(); if (!moved && opts.onClick) { const r = cv.getBoundingClientRect(); opts.onClick({ x: e.clientX - r.left, y: e.clientY - r.top }); } });
+  cv.addEventListener("wheel", (e) => { if (!e.ctrlKey && !opts.wheel) return; e.preventDefault(); cam.zoom = Math.max(0.5, Math.min(2.6, cam.zoom * (e.deltaY > 0 ? 0.92 : 1.08))); if (!raf) loop(); }, { passive: false });
+  let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { size(); if (!raf) loop(); }, 150); });
+  loop();
+  return { cam, redraw: () => { if (!raf) loop(); }, canvas: cv, setZoom: (z) => { cam.zoom = Math.max(0.5, Math.min(2.6, z)); if (!raf) loop(); }, reset: () => { cam.yaw = opts.yaw ?? -0.6; cam.pitch = opts.pitch ?? 0.42; cam.zoom = opts.zoom ?? 1; if (!raf) loop(); }, toggleAuto: () => (cam.auto = !cam.auto) };
+}
+const glowBall = (ctx, x, y, r, col, alpha = 1) => {
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  g.addColorStop(0, "rgba(255,255,255," + 0.95 * alpha + ")"); g.addColorStop(0.25, col); g.addColorStop(1, "rgba(0,0,0," + 0.35 * alpha + ")");
+  ctx.globalAlpha = alpha; ctx.shadowColor = col; ctx.shadowBlur = r * 1.6; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+};
+const line3 = (ctx, cam, a, b, col, w = 1, dash) => { const p = cam.proj(...a), q = cam.proj(...b); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.setLineDash([]); };
+const text3 = (ctx, cam, pos, txt, col, size = 11, align = "center") => { const p = cam.proj(...pos); ctx.font = "600 " + size + "px Inter, Segoe UI, sans-serif"; ctx.fillStyle = col; ctx.textAlign = align; ctx.fillText(txt, p.x, p.y); ctx.textAlign = "start"; };
+const cssVar = (n, fb) => getComputedStyle(document.body).getPropertyValue(n).trim() || fb;
+
+// ---------- v10: Market Galaxy 4D (x = return, y = RSI, z = volatility, 4th = time) ----------
+const GX = { f: null, playing: false, last: 0, speed: 1, trails: true, sc: null };
+function renderGalaxy() {
+  const m = MK.data, host = $("gxHost"); if (!m || !host) return;
+  const fillGaps = (tr, k) => { const first = tr.find((p) => p[k] !== null); const v0 = first ? first[k] : null; let last = v0; return tr.map((p) => { if (p[k] !== null) last = p[k]; return { ...p, [k]: p[k] === null ? last : p[k] }; }); };
+  const rows = m.rows.filter((r) => r.traj && r.traj.length > 1).map((r) => ({ ...r, traj: fillGaps(fillGaps(r.traj, "rsi"), "vol") }));
+  if (!rows.length) return fill("gxHost", h("div", { class: "empty" }, "Needs price history: add tickers and check your connection."));
+  const N = Math.max(...rows.map((r) => r.traj.length));
+  if (GX.f === null || GX.f > N - 1) GX.f = N - 1;
+  const allPct = rows.flatMap((r) => r.traj.map((p) => p.pct)), pm = Math.max(5, ...allPct.map(Math.abs));
+  const allVol = rows.flatMap((r) => r.traj.map((p) => p.vol).filter((v) => v !== null)), vlo = Math.min(...allVol, 1e9), vhi = Math.max(...allVol, 0), vspan = Math.max(4, vhi - vlo);
+  const at = (r, f) => { const tr = r.traj, k = Math.min(tr.length - 1, f * (tr.length - 1) / (N - 1)), i = Math.floor(k), j = Math.min(tr.length - 1, i + 1), u = k - i;
+    const lerp = (a, b) => (a === null ? b : b === null ? a : a + (b - a) * u);
+    const p = tr[i], q = tr[j];
+    return { day: u < 0.5 ? p.day : q.day, pct: lerp(p.pct, q.pct), rsi: lerp(p.rsi, q.rsi) ?? 50, vol: lerp(p.vol, q.vol), price: lerp(p.price, q.price) }; };
+  // x: return scaled to the biggest move; y: RSI spread over 15-85; z: volatility spread over its own range (calm at the back, volatile in front).
+  const pos = (s) => [Math.max(-1.15, Math.min(1.15, s.pct / pm)), Math.max(-1, Math.min(1, ((s.rsi ?? 50) - 50) / 35)), s.vol === null ? 0 : Math.max(-1, Math.min(1, ((s.vol - vlo) / vspan) * 2 - 1))];
+  const slider = h("input", { type: "range", min: 0, max: N - 1, step: 0.01, value: GX.f, class: "gxslide", oninput: (e) => { GX.f = +e.target.value; GX.playing = false; playBtn.textContent = "▶ Play"; sc.redraw(); } });
+  GX.slider = slider;
+  const dayLbl = h("span", { class: "gxday" });
+  const playBtn = h("button", { class: "btn", onclick: () => { GX.playing = !GX.playing; if (GX.playing && GX.f >= N - 1.01) GX.f = 0; GX.last = performance.now(); playBtn.textContent = GX.playing ? "❚❚ Pause" : "▶ Play"; sc.redraw(); } }, "▶ Play");
+  const tip = h("div", { class: "gxtip" });
+  const wrap = h("div", { class: "gxwrap" });
+  fill("gxHost", wrap, h("div", { class: "gxctl" }, playBtn, slider, dayLbl,
+    h("button", { class: "tg" + (GX.trails ? " on" : ""), onclick: (e) => { GX.trails = !GX.trails; e.currentTarget.classList.toggle("on"); sc.redraw(); } }, "Trails"),
+    h("button", { class: "tg", onclick: () => sc.setZoom(sc.cam.zoom * 1.15) }, "＋"), h("button", { class: "tg", onclick: () => sc.setZoom(sc.cam.zoom / 1.15) }, "－"),
+    h("button", { class: "tg", onclick: () => sc.reset() }, "Reset view"), h("button", { class: "tg on", onclick: (e) => { const on = sc.toggleAuto(); e.currentTarget.classList.toggle("on", on); } }, "Auto-spin")), tip);
+  let shown = [];
+  const sc = (GX.sc = scene3d(wrap, (ctx, cam, t, W, H, hover) => {
+    if (GX.playing) { const now = performance.now(); GX.f += ((now - GX.last) / 1000) * (N / 9) * GX.speed; GX.last = now; if (GX.f >= N - 1) { GX.f = N - 1; GX.playing = false; playBtn.textContent = "▶ Play"; } slider.value = GX.f; }
+    const dim = cssVar("--dim", "#64748b"), lineC = cssVar("--line", "rgba(148,163,184,.18)"), txt = cssVar("--text", "#e6edf7");
+    // box + floor grid
+    const B = [-1.15, 1.15], Y = [-1, 1], Z = [-1, 1];
+    for (let k = -4; k <= 4; k++) { const v = k / 4; line3(ctx, cam, [B[0], -1, v], [B[1], -1, v], lineC); line3(ctx, cam, [v * 1.15, -1, -1], [v * 1.15, -1, 1], lineC); }
+    for (const x of B) for (const z of Z) line3(ctx, cam, [x, -1, z], [x, 1, z], lineC);
+    for (const y of Y) { line3(ctx, cam, [B[0], y, -1], [B[1], y, -1], lineC); line3(ctx, cam, [B[0], y, 1], [B[1], y, 1], lineC); line3(ctx, cam, [B[0], y, -1], [B[0], y, 1], lineC); line3(ctx, cam, [B[1], y, -1], [B[1], y, 1], lineC); }
+    // zero-return plane edge, RSI 70/30 lines
+    line3(ctx, cam, [0, -1, -1], [0, -1, 1], "rgba(148,163,184,.55)", 1.2, [4, 4]);
+    const r70 = 20 / 35; line3(ctx, cam, [B[0], r70, -1], [B[1], r70, -1], "rgba(251,113,133,.45)", 1, [3, 4]); line3(ctx, cam, [B[0], -r70, -1], [B[1], -r70, -1], "rgba(52,211,153,.45)", 1, [3, 4]);
+    text3(ctx, cam, [1.2, -1.12, 0], "return →", dim, 10.5, "left"); text3(ctx, cam, [-1.2, -1.12, 0], "← loss", dim, 10.5, "right");
+    text3(ctx, cam, [B[0] - 0.05, r70 + 0.02, -1], "RSI 70", "#fb7185", 10, "right"); text3(ctx, cam, [B[0] - 0.05, -r70 + 0.02, -1], "RSI 30", "#34d399", 10, "right");
+    text3(ctx, cam, [B[1] + 0.05, -1, 1.12], "volatile", dim, 10, "left"); text3(ctx, cam, [B[1] + 0.05, -1, -1.12], "calm", dim, 10, "left");
+    // bodies
+    const items = rows.map((r, k) => {
+      const s = at(r, GX.f), p = pos(s), pr = cam.proj(...p);
+      const trail = []; if (GX.trails) for (let f = Math.max(0, GX.f - N * 0.35); f < GX.f; f += Math.max(0.5, N / 60)) trail.push(cam.proj(...pos(at(r, f))));
+      return { r, k, s, p, pr, trail, col: s.pct >= 0 ? "#34d399" : "#fb7185" };
+    }).sort((a, b) => b.pr.z - a.pr.z);
+    shown = items;
+    let near = null; if (hover) for (const it of items) { const d = Math.hypot(hover.x - it.pr.x, hover.y - it.pr.y); if (d < Math.max(12, it.pr.s * 0.06) && (!near || d < near.d)) near = { ...it, d }; }
+    for (const it of items) {
+      if (it.trail.length > 1) { ctx.lineWidth = 2; for (let i = 1; i < it.trail.length; i++) { ctx.strokeStyle = PAL[it.k % PAL.length]; ctx.globalAlpha = (i / it.trail.length) * 0.55; ctx.beginPath(); ctx.moveTo(it.trail[i - 1].x, it.trail[i - 1].y); ctx.lineTo(it.trail[i].x, it.trail[i].y); ctx.stroke(); } ctx.globalAlpha = 1; }
+      const floor = cam.proj(it.p[0], -1, it.p[2]); ctx.strokeStyle = "rgba(148,163,184,.25)"; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(floor.x, floor.y); ctx.lineTo(it.pr.x, it.pr.y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(floor.x, floor.y, it.pr.s * 0.035, it.pr.s * 0.012, 0, 0, 6.2832); ctx.fill();
+      const rad = Math.max(5, it.pr.s * (0.04 + Math.min(0.03, Math.abs(it.r.changePct ?? 0) * 0.008))) * (it.r.symbol === MK.sel ? 1.35 : 1);
+      glowBall(ctx, it.pr.x, it.pr.y, rad, PAL[it.k % PAL.length], 0.35 + 0.65 * Math.max(0, Math.min(1, 1 - it.pr.z / 3)));
+      if (it.r.symbol === MK.sel) { ctx.strokeStyle = txt; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(it.pr.x, it.pr.y, rad + 5, 0, 6.2832); ctx.stroke(); }
+      ctx.font = "700 11.5px Inter, Segoe UI, sans-serif"; ctx.fillStyle = txt; ctx.textAlign = "center"; ctx.fillText(it.r.symbol, it.pr.x, it.pr.y - rad - 6);
+      ctx.font = "600 10px Inter, Segoe UI, sans-serif"; ctx.fillStyle = it.col; ctx.fillText((it.s.pct >= 0 ? "+" : "") + it.s.pct.toFixed(1) + "%", it.pr.x, it.pr.y + rad + 12); ctx.textAlign = "start";
+    }
+    const d0 = items[0] && items[0].s.day; dayLbl.textContent = d0 ? new Date(d0 + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+    if (near) { tip.style.display = "block"; tip.style.left = Math.min(W - 190, near.pr.x + 14) + "px"; tip.style.top = Math.max(0, near.pr.y - 20) + "px";
+      tip.replaceChildren(h("b", {}, near.r.symbol), h("div", {}, near.s.day + " · " + fmtP(near.s.price)), h("div", { class: near.s.pct >= 0 ? "up" : "down" }, "Return " + fmtPct(near.s.pct)), h("div", {}, "RSI " + (near.s.rsi ? near.s.rsi.toFixed(0) : "–") + " · Vol " + (near.s.vol ? near.s.vol.toFixed(0) + "%" : "–")), h("div", { class: "meta" }, "click to chart"));
+    } else tip.style.display = "none";
+  }, { label: "3D market galaxy", animate: true, wheel: false, scale: (w) => (w < 560 ? 0.29 : 0.26), height: (w) => Math.max(340, Math.min(560, Math.round(w * 0.56))), onClick: (pt) => { const hit = shown.find((it) => Math.hypot(pt.x - it.pr.x, pt.y - it.pr.y) < Math.max(14, it.pr.s * 0.06)); if (hit) { MK.sel = hit.r.symbol; renderMarkets(); loadMkChart(); } } }));
+}
+
+// ---------- v10: Day Orbit 3D (24-hour dial; the 4th dimension is the live clock) ----------
+function renderDayOrbit() {
+  const host = $("orbitHost"); if (!host || !D) return;
+  const zone = D.prefs && D.prefs.timezone;
+  const hourOf = (iso) => { const d = new Date(iso); const p = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "numeric", hour12: false }).formatToParts(d); const g = (t) => +(p.find((x) => x.type === t) || {}).value || 0; return (g("hour") % 24) + g("minute") / 60; };
+  const hm = (s) => { const [a, b] = String(s).split(":").map(Number); return a + (b || 0) / 60; };
+  const evs = (D.events || []).filter((e) => !e.allDay && e.start && e.start.slice(0, 10) === D.today).map((e) => ({ t: "ev", title: e.title, a: hourOf(e.start), b: e.end ? hourOf(e.end) : hourOf(e.start) + 1, where: e.location }));
+  const tasks = (D.tasks || []).filter((t) => t.due === D.today && t.dueTime).map((t) => ({ t: "task", title: t.title, a: hm(t.dueTime), pri: t.priority }));
+  const loose = (D.tasks || []).filter((t) => t.status !== "done" && (!t.dueTime) && t.due && t.due <= D.today).slice(0, 8);
+  const wx = D.weather && D.weather.days && D.weather.days[0];
+  const sunr = wx && wx.sunrise ? hm(wx.sunrise.slice(11, 16)) : 7, suns = wx && wx.sunset ? hm(wx.sunset.slice(11, 16)) : 17.5;
+  const done = (D.doneToday || []).length, total = done + loose.length + tasks.length;
+  const ang = (hr) => (hr / 24) * Math.PI * 2 - Math.PI / 2;
+  const R = 1;
+  const P = (hr, rad = R, y = 0) => [Math.cos(ang(hr)) * rad, y, Math.sin(ang(hr)) * rad];
+  const info = h("div", { class: "orbinfo" });
+  const legend = h("div", { class: "tleg" }, h("span", { style: "--c:#22d3ee" }, "events (height = length)"), h("span", { style: "--c:#fbbf24" }, "timed tasks"), h("span", { style: "--c:#a78bfa" }, "to-dos orbiting the core"), h("span", { style: "--c:#f97316" }, "now"), h("span", { style: "--c:rgba(251,191,36,.5)" }, "daylight"));
+  const wrap = h("div", { class: "gxwrap" });
+  fill("orbitHost", wrap, legend, info);
+  let picks = [];
+  scene3d(wrap, (ctx, cam, t, W, H, hover) => {
+    const dim = cssVar("--dim", "#64748b"), txt = cssVar("--text", "#e6edf7");
+    const nowD = new Date(), nowH = hourOf(nowD.toISOString()) + nowD.getSeconds() / 3600;
+    // daylight band
+    ctx.lineWidth = 10;
+    for (let hr = 0; hr < 24; hr += 0.25) { const a = cam.proj(...P(hr, 1.08)), b = cam.proj(...P(hr + 0.26, 1.08)); ctx.strokeStyle = hr >= sunr && hr < suns ? "rgba(251,191,36,.35)" : "rgba(99,102,241,.22)"; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+    // dial ring + ticks
+    ctx.lineWidth = 1.2;
+    for (let hr = 0; hr < 24; hr += 0.5) { const a = cam.proj(...P(hr)), b = cam.proj(...P(hr + 0.5)); ctx.strokeStyle = hr < nowH ? "rgba(148,163,184,.35)" : "rgba(103,232,249,.7)"; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+    for (let hr = 0; hr < 24; hr++) { line3(ctx, cam, P(hr, 0.94), P(hr, hr % 6 ? 0.98 : 0.9), "rgba(148,163,184,.6)", hr % 6 ? 1 : 1.6); if (hr % 3 === 0) text3(ctx, cam, P(hr, 1.24, -0.02), (hr % 12 || 12) + (hr < 12 ? "a" : "p"), dim, 10.5); }
+    text3(ctx, cam, P(sunr, 1.34), "☀ " + fmtHr(sunr), "#fbbf24", 10); text3(ctx, cam, P(suns, 1.34), "☾ " + fmtHr(suns), "#a5b4fc", 10);
+    picks = [];
+    const drawables = [];
+    // events as curved walls
+    for (const e of evs) {
+      const ht = Math.min(0.9, 0.15 + (e.b - e.a) * 0.18), past = e.b < nowH;
+      for (let hr = e.a; hr < e.b - 0.01; hr += 0.1) { const h2 = Math.min(e.b, hr + 0.1); const q = [P(hr, 0.86), P(h2, 0.86), P(h2, 0.86, ht), P(hr, 0.86, ht)].map((v) => cam.proj(...v)); drawables.push({ z: (q[0].z + q[2].z) / 2, fn: () => { ctx.fillStyle = past ? "rgba(34,211,238,.18)" : "rgba(34,211,238,.42)"; ctx.strokeStyle = "rgba(34,211,238,.9)"; ctx.lineWidth = 0.6; ctx.beginPath(); q.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.fill(); ctx.stroke(); } }); }
+      const lp = cam.proj(...P((e.a + e.b) / 2, 0.86, ht + 0.12)); drawables.push({ z: lp.z - 1, fn: () => { ctx.font = "700 11px Inter, Segoe UI, sans-serif"; ctx.fillStyle = txt; ctx.textAlign = "center"; ctx.fillText(e.title.length > 24 ? e.title.slice(0, 23) + "…" : e.title, lp.x, lp.y); ctx.textAlign = "start"; } });
+      picks.push({ p: lp, label: e.title, sub: fmtHr(e.a) + "–" + fmtHr(e.b) + (e.where ? " · " + e.where : "") });
+    }
+    // timed tasks as glowing beacons
+    for (const k of tasks) { const base = cam.proj(...P(k.a, 0.7)), top = cam.proj(...P(k.a, 0.7, 0.35)), col = k.pri === "high" ? "#fb7185" : "#fbbf24"; drawables.push({ z: top.z, fn: () => { ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke(); glowBall(ctx, top.x, top.y, Math.max(4, top.s * 0.035), col); } }); picks.push({ p: top, label: k.title, sub: "due " + fmtHr(k.a) }); }
+    // core: day progress sphere + orbiting to-dos
+    const c = cam.proj(0, 0.05, 0), pr = total ? done / total : 0, rad = c.s * 0.16 * (1 + 0.03 * Math.sin(t / 600));
+    drawables.push({ z: c.z, fn: () => { glowBall(ctx, c.x, c.y, rad, "#7c3aed"); ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(c.x, c.y, rad + 7, 0, 6.2832); ctx.stroke(); ctx.strokeStyle = "#34d399"; ctx.beginPath(); ctx.arc(c.x, c.y, rad + 7, -Math.PI / 2, -Math.PI / 2 + pr * 6.2832); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.font = "800 " + Math.round(rad * 0.55) + "px Inter, Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText(total ? done + "/" + total : "✓", c.x, c.y + rad * 0.12); ctx.font = "600 " + Math.max(9, Math.round(rad * 0.22)) + "px Inter, Segoe UI, sans-serif"; ctx.fillText(total ? "done" : "clear", c.x, c.y + rad * 0.45); ctx.textAlign = "start"; } });
+    picks.push({ p: c, label: "Today", sub: done + " done · " + (total - done) + " to go" });
+    loose.forEach((k, i) => { const a = (t / 9000) + (i / loose.length) * 6.2832, r = 0.42 + (i % 2) * 0.1, y = 0.18 * Math.sin(a * 2 + i); const p = cam.proj(Math.cos(a) * r, y + 0.05, Math.sin(a) * r); drawables.push({ z: p.z, fn: () => glowBall(ctx, p.x, p.y, Math.max(3, p.s * 0.022), k.priority === "high" ? "#f472b6" : "#a78bfa", 0.9) }); picks.push({ p, label: k.title, sub: (k.priority || "normal") + " · " + (k.due < D.today ? "overdue" : "due today") }); });
+    // now hand
+    const n0 = cam.proj(...P(nowH, 0.25, 0.05)), n1 = cam.proj(...P(nowH, 1.12, 0.05));
+    drawables.push({ z: n1.z, fn: () => { ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2.5; ctx.shadowColor = "#f97316"; ctx.shadowBlur = 12; ctx.beginPath(); ctx.moveTo(n0.x, n0.y); ctx.lineTo(n1.x, n1.y); ctx.stroke(); ctx.shadowBlur = 0; glowBall(ctx, n1.x, n1.y, 5, "#f97316"); ctx.fillStyle = "#f97316"; ctx.font = "800 11px Inter, Segoe UI, sans-serif"; ctx.fillText("now " + fmtHr(nowH), n1.x + 8, n1.y - 6); } });
+    drawables.sort((a, b) => b.z - a.z).forEach((d) => d.fn());
+    let near = null; if (hover) for (const k of picks) { const d = Math.hypot(hover.x - k.p.x, hover.y - k.p.y); if (d < 22 && (!near || d < near.d)) near = { ...k, d }; }
+    if (near) { info.style.display = "block"; info.style.left = Math.min(W - 220, near.p.x + 12) + "px"; info.style.top = Math.max(0, near.p.y - 18) + "px"; info.replaceChildren(h("b", {}, near.label), h("div", { class: "meta" }, near.sub)); } else info.style.display = "none";
+  }, { label: "3D view of today", animate: true, yaw: -0.3, pitch: 0.62, scale: (w) => (w < 560 ? 0.38 : 0.36), dist: 3.6, height: (w) => Math.max(300, Math.min(440, Math.round(w * 0.42))) });
+}
+function fmtHr(x) { const hh = Math.floor(x), mm = Math.round((x - hh) * 60); const h12 = ((hh + (mm === 60 ? 1 : 0)) % 12) || 12; return h12 + ":" + String(mm % 60).padStart(2, "0") + ((hh % 24) < 12 ? "a" : "p"); }
+
+// ---------- v10: alerts, session, equity ----------
+function renderSession() {
+  const s = MK.data && MK.data.session; if (!s) return;
+  const mins = s.minutesToChange, tl = mins === undefined ? "" : mins >= 1440 ? Math.round(mins / 1440) + "d" : mins >= 60 ? Math.floor(mins / 60) + "h " + (mins % 60) + "m" : mins + "m";
+  fill("mkSession", h("span", { class: "sess " + s.state }, h("i", {}), s.label + (tl ? " · " + (s.state === "open" ? "closes in " : s.state === "after" ? "ends in " : "opens in ") + tl : "")));
+}
+const ALERT_LABEL = { above: "Price above $", below: "Price below $", move: "Daily move ≥ %", rsi_above: "RSI above", rsi_below: "RSI below" };
+function renderAlerts() {
+  const m = MK.data; if (!m) return;
+  fill("alList", m.alerts.length ? m.alerts.map((a) => h("div", { class: "row alrow" + (a.active ? "" : " paused") },
+    h("span", { class: "albell" }, a.active ? "🔔" : "🔕"), h("div", { class: "body" }, h("div", { class: "title" }, a.text), h("div", { class: "meta" }, (a.active ? "watching" : "paused") + (a.firedCount ? " · fired " + a.firedCount + "× · last " + rel(a.lastFiredAt.slice(0, 10)) : " · not fired yet") + (a.note ? " · " + a.note : ""))),
+    h("button", { class: "linkbtn", onclick: () => alertAct(a.id, "toggle") }, a.active ? "pause" : "resume"), h("button", { class: "x", title: "Remove alert", onclick: () => alertAct(a.id, "remove") }, "×"))) : h("div", { class: "meta" }, "No alerts yet. Jarvis checks them every 5 minutes while the US market is open and pings you once a day per alert."));
+}
+async function alertAct(id, what) { try { const r = await api("alerts/" + id + "/" + what, {}); toast(r.message, "ok"); MK.at = 0; await loadMarkets(); } catch (e) { toast(e.message, "err"); } }
+async function addAlert() {
+  try { const r = await api("alerts", { symbol: $("alSym").value.trim(), kind: $("alKind").value, value: Number($("alVal").value), note: $("alNote").value.trim() || undefined }); toast(r.message, "ok"); $("alVal").value = ""; $("alNote").value = ""; MK.at = 0; await loadMarkets(); }
+  catch (e) { toast(e.message, "err"); }
+}
+async function checkAlertsNow() { try { const r = await api("alerts/check", {}); toast(r.fired.length ? r.fired.map((f) => f.message).join(" · ") : "Checked " + r.checked + " alert" + (r.checked === 1 ? "" : "s") + ": nothing triggered", r.fired.length ? "ok" : ""); MK.at = 0; await loadMarkets(); } catch (e) { toast(e.message, "err"); } }
+async function recapNow() { try { const r = await api("markets/recap", {}); toast(r.message, "ok"); MK.at = 0; await loadMarkets(); } catch (e) { toast(e.message, "err"); } }
+function renderEquity() {
+  const eq = (MK.data && MK.data.equity) || [], box = $("ptEquity"); if (!box) return;
+  if (eq.length < 2) return fill("ptEquity", h("div", { class: "meta" }, eq.length ? "Value history: 1 day so far. Jarvis records it automatically after every market close." : "Jarvis records your practice value automatically after every market close; the curve appears after two days."));
+  const W = Math.max(280, box.clientWidth || 600), H = 120, G = 70, PW = W - G, vals = eq.map((e) => e.total), mn = Math.min(10000, ...vals) * 0.995, mx = Math.max(10000, ...vals) * 1.005;
+  const x = (i) => (i / (eq.length - 1)) * PW, y = (v) => H - 14 - ((v - mn) / (mx - mn)) * (H - 22), up = vals[vals.length - 1] >= 10000, col = up ? "#34d399" : "#fb7185";
+  const d = vals.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+  box.replaceChildren(h("h4", { style: "margin:12px 0 4px" }, "Practice value over time"), sv("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, class: "eqsvg" },
+    sv("line", { class: "tzero", x1: 0, x2: PW, y1: y(10000), y2: y(10000), "stroke-dasharray": "4 4" }), sv("text", { class: "tax", x: PW + 6, y: y(10000) + 3 }, "$10k"),
+    sv("path", { d: d + " L" + PW + " " + (H - 14) + " L0 " + (H - 14) + " Z", fill: col, opacity: 0.12 }), sv("path", { d, fill: "none", stroke: col, "stroke-width": 2 }),
+    sv("text", { class: "tax", x: 0, y: H - 2 }, dLabel(eq[0].day)), sv("text", { class: "tax", x: PW - 40, y: H - 2 }, dLabel(eq[eq.length - 1].day)), Math.abs(y(vals[vals.length - 1]) - y(10000)) > 12 ? sv("text", { class: "tax", x: PW + 6, y: y(vals[vals.length - 1]) + 3 }, "$" + Math.round(vals[vals.length - 1]).toLocaleString("en-US")) : null));
+}
+
+$("alAdd").addEventListener("click", addAlert);
+const ORB = { sig: "" };
+function maybeOrbit() { const sig = JSON.stringify([(D.events || []).map((e) => e.id + e.start), (D.tasks || []).map((t) => t.id + t.due + t.dueTime + t.status), (D.doneToday || []).length, D.today]); if (sig !== ORB.sig || !$("orbitHost").firstChild) { ORB.sig = sig; renderDayOrbit(); } }
+
+// ---------- v11: J.A.R.V.I.S. HUD (full-screen, canvas) ----------
+const HUD = { on: false, raf: 0, t0: 0, stars: [], speak: 0, typed: 0 };
+function openHud() {
+  if (!D) return;
+  HUD.on = true; HUD.t0 = performance.now(); HUD.typed = 0;
+  const el = $("hud"); el.classList.add("open"); el.setAttribute("aria-hidden", "false");
+  try { localStorage.setItem("jarvis.hudSeen", "1"); } catch {}
+  buildHudPanels(); hudLoop();
+}
+function closeHud() { HUD.on = false; cancelAnimationFrame(HUD.raf); HUD.raf = 0; $("hud").classList.remove("open"); $("hud").setAttribute("aria-hidden", "true"); try { speechSynthesis.cancel(); } catch {} HUD.speak = 0; }
+const hudPanel = (cls, title, ...kids) => h("div", { class: "hpanel " + cls }, h("i", { class: "hcb htl" }), h("i", { class: "hcb hbr" }), h("div", { class: "htitle" }, title), ...kids);
+function buildHudPanels() {
+  const tasks = (D.tasks || []).filter((t) => t.status !== "done").slice(0, 4);
+  const now = Date.now();
+  const nextEv = (D.events || []).filter((e) => !e.allDay && new Date(e.end || e.start).getTime() > now).sort((a, b) => a.start.localeCompare(b.start))[0];
+  const wx = D.weather && D.weather.current, wd = D.weather && D.weather.days && D.weather.days[0];
+  const q = D.quotes || [], avg = q.length ? q.reduce((a, x) => a + (x.changePct || 0), 0) / q.length : null;
+  const best = q.slice().sort((a, b) => (b.changePct || 0) - (a.changePct || 0))[0];
+  const m = D.money || {}, x = D.xp || {};
+  const greet = (D.briefing && D.briefing.greeting) || "Hello.";
+  const lines = [greet, (D.briefing && D.briefing.headline) || "", nextEv ? "Next: " + nextEv.title + " at " + new Date(nextEv.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "." : "Nothing else on the calendar today.", x.level ? "Level " + x.level + " " + x.title + " · " + x.streak + "-day streak." : ""].filter(Boolean);
+  HUD.lines = lines;
+  fill("hudUi",
+    h("div", { class: "htop" }, h("div", {}, h("div", { class: "hbrand" }, "J.A.R.V.I.S."), h("div", { class: "hsub" }, new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }) + " · all systems online")),
+      h("div", { class: "hbtns" }, h("button", { class: "hb", onclick: () => { closeHud(); openWrapped(); }, title: "Weekly Wrapped" }, "🎬"), h("button", { class: "hb", onclick: hudBrief, title: "Read my briefing aloud" }, "🔊", h("span", { class: "hbl" }, " Brief me")), h("button", { class: "hb", onclick: closeHud, title: "Close (Esc)" }, "✕"))),
+    h("div", { class: "htype", id: "hudType" }),
+    h("div", { class: "hcol left" },
+      hudPanel("", "NEXT UP", nextEv ? [h("div", { class: "hbig" }, nextEv.title), h("div", { class: "hmeta", id: "hudCount", "data-at": nextEv.start }, ""), nextEv.location ? h("div", { class: "hmeta" }, "📍 " + nextEv.location) : null] : h("div", { class: "hmeta" }, "Calendar clear")),
+      hudPanel("", "PRIORITIES", tasks.length ? tasks.map((t, i) => h("div", { class: "hudrow" }, h("b", {}, "0" + (i + 1)), h("span", {}, t.title), t.due ? h("em", {}, rel(t.due)) : null)) : h("div", { class: "hmeta" }, "Nothing open. Enjoy it.")),
+      hudPanel("", "AUTOPILOT", (D.autopilot || []).slice(0, 3).map((a) => h("div", { class: "hudrow small" }, h("span", {}, a.summary.length > 60 ? a.summary.slice(0, 59) + "…" : a.summary))), !(D.autopilot || []).length ? h("div", { class: "hmeta" }, (D.routinesCount || 0) + " routines armed") : null)),
+    h("div", { class: "hcol right" },
+      hudPanel("", "ATMOSPHERE", wx ? [h("div", { class: "hbig" }, WX(wx.code) + " " + Math.round(wx.temp) + "°"), h("div", { class: "hmeta" }, WXW(wx.code) + (wd ? " · H " + Math.round(wd.max) + "° L " + Math.round(wd.min) + "°" : "") + (wd && wd.rainPct != null ? " · rain " + wd.rainPct + "%" : ""))] : h("div", { class: "hmeta" }, "No weather")),
+      hudPanel("", "MARKETS", q.length ? [h("div", { class: "hbig " + (avg >= 0 ? "up" : "down") }, (avg >= 0 ? "▲ " : "▼ ") + Math.abs(avg).toFixed(2) + "%"), h("div", { class: "hmeta" }, "watchlist average · best " + best.symbol + " " + fmtPct(best.changePct)), h("div", { class: "hticker" }, q.slice(0, 6).map((z) => h("span", { class: (z.changePct || 0) >= 0 ? "up" : "down" }, z.symbol + " " + fmtPct(z.changePct))))] : h("div", { class: "hmeta" }, "No tickers yet")),
+      hudPanel("", "FINANCE", [h("div", { class: "hbig" }, "$" + Math.round(m.total || 0).toLocaleString("en-US")), h("div", { class: "hmeta" }, "spent this month" + (m.budget ? " of $" + m.budget.toLocaleString("en-US") : "")), m.budget ? h("div", { class: "hudbar" }, h("i", { style: "width:" + Math.min(100, (m.total / m.budget) * 100) + "%" })) : null])),
+    h("div", { class: "hbottom" }, h("div", { class: "hlvl" }, h("b", {}, "LV " + (x.level || 1)), h("span", {}, (x.title || "Rookie").toUpperCase()), h("div", { class: "hudbar wide" }, h("i", { style: "width:" + (x.pct || 0) + "%" })), h("span", {}, (x.into || 0) + " / " + (x.need || 0) + " XP"), h("span", { class: "hstreak" }, "🔥 " + (x.streak || 0))),
+      h("div", { class: "hlegend" }, ["#22d3ee", "#34d399", "#fbbf24", "#a78bfa"].map((c, i) => h("span", { style: "--c:" + c }, ["day elapsed", "tasks done", "habits", "level"][i])))));
+}
+function hudBrief() {
+  if (!("speechSynthesis" in window)) return toast("Voice isn't available in this browser", "err");
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(HUD.lines.join(" ")); u.rate = 1.02; u.pitch = 0.95;
+  u.onboundary = () => (HUD.speak = 1); u.onend = u.onerror = () => (HUD.speak = 0);
+  HUD.speak = 1; speechSynthesis.speak(u);
+}
+function hudLoop() {
+  const cv = $("hudCv"); if (!HUD.on) return;
+  const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; HUD.stars = Array.from({ length: Math.round(W * H / 9000) }, () => ({ x: Math.random() * W, y: Math.random() * H, z: Math.random(), s: Math.random() * 0.3 + 0.05 })); }
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const t = (performance.now() - HUD.t0) / 1000, cx = W / 2, cy = H * 0.5, R = Math.min(W, H) * (W < 700 ? 0.33 : 0.27);
+  const boot = Math.min(1, t / 1.6), ease = 1 - Math.pow(1 - boot, 3);
+  // background
+  const bg = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, Math.max(W, H) * 0.75); bg.addColorStop(0, "#071a2b"); bg.addColorStop(1, "#02060d");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (const s of HUD.stars) { s.y -= s.s * (RM ? 0 : 1); if (s.y < 0) { s.y = H; s.x = Math.random() * W; } ctx.fillStyle = "rgba(125,211,252," + (0.15 + s.z * 0.5) + ")"; ctx.fillRect(s.x, s.y, 1 + s.z, 1 + s.z); }
+  // grid floor lines
+  ctx.strokeStyle = "rgba(34,211,238,.05)"; ctx.lineWidth = 1;
+  for (let gx = -10; gx <= 10; gx++) { ctx.beginPath(); ctx.moveTo(cx + gx * 40, H); ctx.lineTo(cx + gx * 160, H * 0.62); ctx.stroke(); }
+  // data
+  const nowD = new Date(), dayPct = (nowD.getHours() * 60 + nowD.getMinutes()) / 1440;
+  const done = (D.doneToday || []).length, open = (D.tasks || []).filter((x) => x.status !== "done" && x.due && x.due <= D.today).length, taskPct = done + open ? done / (done + open) : 0;
+  const hb = (D.habits || []).filter((x) => x.today), habitPct = hb.length ? hb.filter((x) => x.done).length / hb.length : 0;
+  const lvlPct = ((D.xp && D.xp.pct) || 0) / 100;
+  ctx.save(); ctx.translate(cx, cy); ctx.lineCap = "round";
+  const glow = (c, b) => { ctx.shadowColor = c; ctx.shadowBlur = b; };
+  // outer tick ring
+  ctx.rotate(t * 0.05);
+  for (let i = 0; i < 120; i++) { const a = (i / 120) * Math.PI * 2, maj = i % 10 === 0; ctx.strokeStyle = maj ? "rgba(103,232,249,.8)" : "rgba(103,232,249,.28)"; ctx.lineWidth = maj ? 2 : 1; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * 1.28 * ease, Math.sin(a) * R * 1.28 * ease); ctx.lineTo(Math.cos(a) * R * (maj ? 1.36 : 1.32) * ease, Math.sin(a) * R * (maj ? 1.36 : 1.32) * ease); ctx.stroke(); }
+  ctx.rotate(-t * 0.05);
+  // dashed counter-rotating ring
+  ctx.save(); ctx.rotate(-t * 0.18); ctx.setLineDash([R * 0.08, R * 0.05]); ctx.strokeStyle = "rgba(34,211,238,.35)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, R * 1.2 * ease, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
+  // data rings
+  const rings = [[1.08, dayPct, "#22d3ee"], [0.96, taskPct, "#34d399"], [0.84, habitPct, "#fbbf24"], [0.72, lvlPct, "#a78bfa"]];
+  rings.forEach(([rr, p, c], i) => {
+    ctx.strokeStyle = "rgba(148,163,184,.12)"; ctx.lineWidth = R * 0.045; ctx.beginPath(); ctx.arc(0, 0, R * rr, 0, Math.PI * 2); ctx.stroke();
+    glow(c, 18); ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(0, 0, R * rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p * ease); ctx.stroke(); ctx.shadowBlur = 0;
+    const a = -Math.PI / 2 + Math.PI * 2 * p * ease; if (p > 0.03 && p < 0.92) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(Math.cos(a) * R * rr, Math.sin(a) * R * rr, R * 0.018, 0, Math.PI * 2); ctx.fill(); }
+    ctx.font = "700 " + Math.max(10, R * 0.045) + "px Inter, Segoe UI, sans-serif"; ctx.fillStyle = c; ctx.textAlign = "right"; ctx.fillText(Math.round(p * 100) + "%", -R * 0.03, -R * rr + R * 0.016); ctx.textAlign = "start";
+    void i;
+  });
+  // rotating triangles
+  for (let k = 0; k < 3; k++) { const a = t * 0.6 + (k * Math.PI * 2) / 3; ctx.save(); ctx.rotate(a); ctx.fillStyle = "rgba(103,232,249,.9)"; ctx.beginPath(); ctx.moveTo(R * 1.43, 0); ctx.lineTo(R * 1.5, -R * 0.03); ctx.lineTo(R * 1.5, R * 0.03); ctx.fill(); ctx.restore(); }
+  // core
+  const pulse = 1 + Math.sin(t * 2.2) * 0.03 + (HUD.speak ? Math.random() * 0.09 : 0);
+  const core = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.58 * pulse);
+  core.addColorStop(0, "rgba(224,250,255,.95)"); core.addColorStop(0.22, "rgba(103,232,249,.75)"); core.addColorStop(0.55, "rgba(14,116,144,.35)"); core.addColorStop(1, "rgba(2,6,13,0)");
+  ctx.fillStyle = core; ctx.beginPath(); ctx.arc(0, 0, R * 0.58 * pulse * ease, 0, Math.PI * 2); ctx.fill();
+  // reactor segments
+  ctx.save(); ctx.rotate(t * 0.35); glow("#67e8f9", 12);
+  for (let k = 0; k < 10; k++) { ctx.strokeStyle = "rgba(186,240,255,.7)"; ctx.lineWidth = R * 0.03; ctx.beginPath(); ctx.arc(0, 0, R * 0.46, (k / 10) * Math.PI * 2 + 0.06, ((k + 1) / 10) * Math.PI * 2 - 0.06); ctx.stroke(); }
+  ctx.restore(); ctx.shadowBlur = 0;
+  // sweep
+  if (!RM) { ctx.save(); ctx.rotate(t * 1.1); const sw = ctx.createLinearGradient(0, 0, R * 1.25, 0); sw.addColorStop(0, "rgba(103,232,249,0)"); sw.addColorStop(1, "rgba(103,232,249,.25)"); ctx.fillStyle = sw; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * 1.25, -0.25, 0); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  // clock
+  ctx.fillStyle = "#ecfeff"; ctx.textAlign = "center"; glow("#22d3ee", 22);
+  ctx.font = "800 " + Math.round(R * 0.3) + "px Inter, Segoe UI, sans-serif"; ctx.fillText(nowD.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, ""), 0, R * 0.08);
+  ctx.shadowBlur = 0; ctx.font = "600 " + Math.round(R * 0.06) + "px Inter, Segoe UI, sans-serif"; ctx.fillStyle = "rgba(165,243,252,.85)";
+  ctx.fillText((nowD.getHours() < 12 ? "AM" : "PM") + " · " + String(nowD.getSeconds()).padStart(2, "0") + "s", 0, R * 0.2); ctx.textAlign = "start";
+  // seconds ring
+  ctx.strokeStyle = "rgba(236,254,255,.85)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, R * 0.38, -Math.PI / 2, -Math.PI / 2 + (nowD.getSeconds() / 60 + nowD.getMilliseconds() / 60000) * Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  // typing greeting
+  const full = (HUD.lines || []).join("   ·   ");
+  HUD.typed = Math.min(full.length, Math.floor(t * 38));
+  const ty = $("hudType"); if (ty && ty.dataset.n !== String(HUD.typed)) { ty.dataset.n = HUD.typed; ty.textContent = full.slice(0, HUD.typed) + (HUD.typed < full.length || Math.floor(t * 2) % 2 ? "▌" : ""); }
+  const cd = $("hudCount"); if (cd) { const ms = new Date(cd.dataset.at).getTime() - Date.now(); cd.textContent = ms > 0 ? "in " + (ms > 3600e3 ? Math.floor(ms / 3600e3) + "h " : "") + Math.floor((ms % 3600e3) / 60e3) + "m " + String(Math.floor((ms % 60e3) / 1000)).padStart(2, "0") + "s" : "happening now"; }
+  HUD.raf = requestAnimationFrame(hudLoop);
+}
+
+// ---------- v11: level card, autopilot feed, achievements ----------
+function renderLevel() {
+  const x = D.xp; if (!x || !$("lvl")) return;
+  const mx = Math.max(10, ...x.week.map((d) => d.xp));
+  fill("lvl",
+    h("div", { class: "lvltop" }, h("div", { class: "lvlbadge" }, h("b", {}, x.level), h("span", {}, "LEVEL")), h("div", { class: "lvlmid" }, h("div", { class: "lvlname" }, x.title), h("div", { class: "xpbar" }, h("i", { style: "width:" + x.pct + "%" })), h("div", { class: "meta" }, x.into + " / " + x.need + " XP to level " + (x.level + 1) + " · " + x.xp.toLocaleString("en-US") + " total")),
+      h("div", { class: "lvlstreak" + (x.streak ? " on" : "") }, h("b", {}, "🔥 " + x.streak), h("span", {}, "day streak"), h("span", { class: "meta" }, "best " + x.bestStreak))),
+    h("div", { class: "xpweek" }, x.week.map((d) => h("div", { class: "xpd" + (d.day === D.today ? " today" : "") }, h("i", { style: "height:" + Math.max(3, (d.xp / mx) * 54) + "px" }), h("span", {}, new Date(d.day + "T12:00:00").toLocaleDateString("en-US", { weekday: "narrow" })), h("em", {}, d.xp || "")))),
+    h("div", { class: "lvlfoot" }, h("span", {}, "+" + x.today + " XP today"), h("span", {}, "🏅 " + x.earned + "/" + x.badges.length + " achievements"), x.next ? h("span", { class: "meta" }, "Next: " + x.next.icon + " " + x.next.title + " " + x.next.progress + "/" + x.next.target) : null));
+  renderAchievements();
+}
+function renderAchievements() {
+  const x = D.xp; if (!x || !$("badges")) return;
+  fill("badges", x.badges.map((b) => h("div", { class: "bdg" + (b.earned ? " got" : ""), title: b.desc },
+    h("div", { class: "bi" }, b.icon), h("div", { class: "bt" }, b.title), h("div", { class: "meta" }, b.desc),
+    h("div", { class: "bp" }, h("i", { style: "width:" + Math.round((b.progress / b.target) * 100) + "%" })), h("div", { class: "meta" }, b.earned ? "Unlocked" : b.progress + " / " + b.target))));
+}
+const AP_ICON = { "routine.run": "⚙", "alert.fired": "🔔", "market.recap": "📊", "equity.snapshot": "📈", "briefing.save": "☀", "backup.create": "🗄", "review.save": "🗓", "digest.save": "📰" };
+function renderAutopilot() {
+  if (!$("apFeed")) return;
+  const f = D.autopilot || [], today = f.filter((a) => a.at.slice(0, 10) === D.today).length;
+  fill("apHead", h("span", {}, today ? "Jarvis did " + today + " thing" + (today === 1 ? "" : "s") + " for you today" : "Standing by"), h("span", { class: "meta", style: "margin-left:8px" }, (D.routinesCount || 0) + " routines armed"));
+  fill("apFeed", f.length ? f.map((a) => h("div", { class: "aprow" }, h("span", { class: "api" }, AP_ICON[a.kind] || "•"), h("div", { class: "body" }, h("div", {}, a.summary), h("div", { class: "meta" }, new Date(a.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))))) : h("div", { class: "meta" }, "Nothing automatic yet. Add a routine in Plan → Routines and Jarvis will start working on its own."));
+}
+
+// ---------- v11: routines ----------
+const RT = { data: null };
+async function loadRoutines() { try { RT.data = await api("routines"); renderRoutines(); } catch (e) { fill("rtList", h("div", { class: "empty" }, "⚠ " + e.message)); } }
+function renderRoutines() {
+  const d = RT.data; if (!d) return;
+  const have = new Set(d.routines.map((r) => r.name));
+  fill("rtTpl", d.templates.filter((t) => !have.has(t.name)).map((t) => h("button", { class: "rtpl", title: "Add this routine", onclick: () => addRoutineTpl(t) }, h("span", {}, t.icon), h("b", {}, t.name), h("em", {}, "+"))));
+  fill("rtList", d.routines.length ? d.routines.map((r) => h("div", { class: "rtrow" + (r.enabled ? "" : " off") },
+    h("div", { class: "rticon" }, r.icon || "⚙"), h("div", { class: "body" }, h("div", { class: "title" }, r.name), h("div", { class: "meta" }, r.when + " → " + r.does), h("div", { class: "meta" }, r.runCount ? "ran " + r.runCount + "× · last " + new Date(r.lastRunAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) + (r.lastResult ? " · " + r.lastResult : "") : "hasn't run yet")),
+    h("label", { class: "sw", title: r.enabled ? "On" : "Off" }, h("input", { type: "checkbox", checked: r.enabled ? "" : null, onchange: () => rtAct(r.id, "toggle") }), h("i", {})),
+    h("button", { class: "linkbtn", onclick: () => rtAct(r.id, "run") }, "run now"), h("button", { class: "x", title: "Remove", onclick: () => rtAct(r.id, "remove") }, "×"))) : h("div", { class: "meta" }, "No routines yet. Tap a template above or build your own below."));
+}
+async function rtAct(id, what) { try { const r = await api("routines/" + id + "/" + what, {}); toast(r.message, "ok"); await loadRoutines(); load(); } catch (e) { toast(e.message, "err"); } }
+async function addRoutineTpl(t) { try { const r = await api("routines", t); toast(r.message, "ok"); await loadRoutines(); load(); } catch (e) { toast(e.message, "err"); } }
+function rtFormSync() { const t = $("rtTrig").value, a = $("rtAct").value; $("rtDay").style.display = t === "weekly" ? "" : "none"; $("rtTime").style.display = t === "market_close" ? "none" : ""; $("rtThr").style.display = t === "rain_tomorrow" || t === "overdue" ? "" : "none"; $("rtThr").placeholder = t === "overdue" ? "How many overdue" : "Rain %"; $("rtText").style.display = ["review", "briefing", "plan_day", "tidy", "wrapped", "rewind"].includes(a) ? "none" : ""; $("rtText").placeholder = a === "agent" ? "Question for the agent" : a === "task" ? "Task to add" : a === "note" ? "Line for today's page" : "Notification text"; $("rtAgent").style.display = a === "agent" ? "" : "none"; }
+async function addRoutineForm() {
+  const trig = { type: $("rtTrig").value, time: $("rtTime").value || undefined, weekday: $("rtTrig").value === "weekly" ? Number($("rtDay").value) : undefined, threshold: $("rtThr").value ? Number($("rtThr").value) : undefined, monthday: $("rtTrig").value === "monthly" ? 1 : undefined };
+  const act = { type: $("rtAct").value, text: $("rtText").value.trim() || undefined, agent: $("rtAct").value === "agent" ? $("rtAgent").value : undefined };
+  try { const r = await api("routines", { name: $("rtName").value.trim(), trigger: trig, action: act }); toast(r.message, "ok"); $("rtName").value = ""; $("rtText").value = ""; await loadRoutines(); load(); } catch (e) { toast(e.message, "err"); }
+}
+
+$("hudBtn").addEventListener("click", openHud);
+$("rtAdd").addEventListener("click", addRoutineForm);
+["rtTrig", "rtAct"].forEach((id) => $(id).addEventListener("change", rtFormSync)); rtFormSync();
+
+// ---------- v12: living sky behind the Today hero (time of day + real weather) ----------
+const SKY = { raf: 0, drops: [], flakes: [], clouds: [], flash: 0, t0: performance.now() };
+function skyState() {
+  const wx = D && D.weather, cur = wx && wx.current, d0 = wx && wx.days && wx.days[0];
+  const now = new Date(), hrs = now.getHours() + now.getMinutes() / 60;
+  const hm = (s, dflt) => { if (!s) return dflt; const m = /T?(\d{2}):(\d{2})/.exec(s); return m ? +m[1] + +m[2] / 60 : dflt; };
+  const rise = hm(d0 && d0.sunrise, 7), set = hm(d0 && d0.sunset, 17.5);
+  const code = cur ? cur.code : 1;
+  return { hrs, rise, set, code, day: hrs >= rise && hrs <= set, temp: cur && cur.temp };
+}
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+function skyColors(s) {
+  // top/bottom gradient keyed by sun position
+  const NIGHT = [[6, 10, 28], [17, 24, 54]], DAWN = [[64, 46, 110], [251, 146, 60]], DAY = [[14, 116, 196], [125, 211, 252]], DUSK = [[76, 29, 149], [244, 114, 82]];
+  const h = s.hrs, r = s.rise, st = s.set;
+  let top, bot;
+  if (h < r - 1 || h > st + 1) [top, bot] = NIGHT;
+  else if (h < r) { const t = h - (r - 1); top = mix(NIGHT[0], DAWN[0], t); bot = mix(NIGHT[1], DAWN[1], t); }
+  else if (h < r + 1.2) { const t = (h - r) / 1.2; top = mix(DAWN[0], DAY[0], t); bot = mix(DAWN[1], DAY[1], t); }
+  else if (h < st - 1.2) [top, bot] = DAY;
+  else if (h < st) { const t = (h - (st - 1.2)) / 1.2; top = mix(DAY[0], DUSK[0], t); bot = mix(DAY[1], DUSK[1], t); }
+  else { const t = h - st; top = mix(DUSK[0], NIGHT[0], t); bot = mix(DUSK[1], NIGHT[1], t); }
+  const grey = s.code >= 3 && s.code !== 0 ? (s.code >= 61 ? 0.55 : 0.35) : 0;
+  const g = (c) => mix(c, [90, 100, 120], grey);
+  return { top: g(top), bot: g(bot) };
+}
+function startSky() {
+  const cv = $("skyCv"); if (!cv || SKY.raf) return;
+  const rnd = Math.random;
+  SKY.stars = Array.from({ length: 90 }, () => ({ x: rnd(), y: rnd() * 0.8, r: rnd() * 1.3 + 0.3, p: rnd() * 6 }));
+  SKY.clouds = Array.from({ length: 6 }, (_, i) => ({ x: rnd(), y: 0.08 + rnd() * 0.45, s: 0.6 + rnd() * 0.9, v: 0.006 + rnd() * 0.01, i }));
+  const loop = () => {
+    SKY.raf = 0;
+    if (!cv.isConnected) return;
+    if (tab === "today" && !document.hidden && D) drawSky(cv);
+    if (!RM) SKY.raf = requestAnimationFrame(loop);
+  };
+  loop();
+  if (RM) setInterval(() => drawSky(cv), 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !SKY.raf && !RM) loop(); });
+}
+function drawSky(cv) {
+  const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const s = skyState(), c = skyColors(s), t = (performance.now() - SKY.t0) / 1000;
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgb(${c.top})`); g.addColorStop(1, `rgb(${c.bot})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // stars (night / twilight)
+  const nightness = s.day ? 0 : Math.min(1, Math.min(Math.abs(s.hrs - s.set), Math.abs(s.hrs - s.rise + (s.hrs < s.rise ? 0 : 24))) / 1.2);
+  if (nightness > 0 && s.code < 45) for (const st of SKY.stars) { ctx.globalAlpha = nightness * (0.4 + 0.6 * Math.abs(Math.sin(t * 0.8 + st.p))); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(st.x * W, st.y * H, st.r, 0, 6.283); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // sun or moon on an arc across the hero
+  const arc = (frac) => ({ x: W * (0.06 + 0.88 * frac), y: H * 0.95 - Math.sin(Math.PI * frac) * H * 0.78 });
+  if (s.day) {
+    const p = arc((s.hrs - s.rise) / (s.set - s.rise)), r = Math.max(14, H * 0.09);
+    const glow = ctx.createRadialGradient(p.x, p.y, r * 0.3, p.x, p.y, r * 5); glow.addColorStop(0, "rgba(255,236,170,.75)"); glow.addColorStop(1, "rgba(255,236,170,0)");
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p.x, p.y, r * 5, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#fff6d5"; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill();
+  } else {
+    const len = 24 - (s.set - s.rise), into = s.hrs > s.set ? s.hrs - s.set : s.hrs + 24 - s.set, p = arc(Math.min(1, into / len)), r = Math.max(11, H * 0.07);
+    ctx.fillStyle = "rgba(226,232,240,.92)"; ctx.shadowColor = "rgba(226,232,240,.8)"; ctx.shadowBlur = 24; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = `rgb(${c.top})`; ctx.beginPath(); ctx.arc(p.x + r * 0.45, p.y - r * 0.2, r * 0.9, 0, 6.283); ctx.fill();
+  }
+  // clouds
+  const cloudy = s.code >= 2 ? (s.code === 2 ? 3 : 6) : 0;
+  for (const cl of SKY.clouds.slice(0, cloudy)) {
+    const x = ((cl.x + t * cl.v * (RM ? 0 : 1)) % 1.3) * W * 1.1 - W * 0.15, y = cl.y * H, sc = cl.s * Math.max(40, H * 0.22);
+    ctx.fillStyle = s.code >= 61 ? "rgba(148,163,184,.55)" : s.day ? "rgba(255,255,255,.55)" : "rgba(203,213,225,.18)";
+    ctx.beginPath(); // one path per cloud, so overlapping puffs don't stack their transparency
+    for (const [dx, dy, rr] of [[0, 0, 0.55], [0.45, -0.15, 0.45], [0.85, 0.02, 0.5], [0.4, 0.12, 0.5]]) { ctx.moveTo(x + dx * sc + rr * sc, y + dy * sc); ctx.arc(x + dx * sc, y + dy * sc, rr * sc, 0, 6.283); }
+    ctx.fill();
+  }
+  // fog
+  if (s.code === 45 || s.code === 48) { const f = ctx.createLinearGradient(0, H * 0.3, 0, H); f.addColorStop(0, "rgba(226,232,240,0)"); f.addColorStop(1, "rgba(226,232,240,.55)"); ctx.fillStyle = f; ctx.fillRect(0, 0, W, H); }
+  // rain / snow
+  const rain = (s.code >= 51 && s.code <= 67) || (s.code >= 80 && s.code <= 82) || s.code >= 95, snow = (s.code >= 71 && s.code <= 77) || s.code === 85 || s.code === 86;
+  if (rain) {
+    const n = s.code >= 63 || s.code >= 81 ? 160 : 80;
+    while (SKY.drops.length < n) SKY.drops.push({ x: Math.random() * W, y: Math.random() * H, v: 7 + Math.random() * 6 });
+    ctx.strokeStyle = "rgba(191,219,254,.55)"; ctx.lineWidth = 1.1; ctx.beginPath();
+    for (const d of SKY.drops) { d.y += RM ? 0 : d.v; d.x -= RM ? 0 : d.v * 0.18; if (d.y > H) { d.y = -10; d.x = Math.random() * W * 1.1; } ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + 2.2, d.y - 11); }
+    ctx.stroke();
+  }
+  if (snow) {
+    while (SKY.flakes.length < 120) SKY.flakes.push({ x: Math.random() * W, y: Math.random() * H, v: 0.4 + Math.random() * 0.9, r: 1 + Math.random() * 2.2, p: Math.random() * 6 });
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    for (const f of SKY.flakes) { f.y += RM ? 0 : f.v; f.x += RM ? 0 : Math.sin(t + f.p) * 0.35; if (f.y > H) { f.y = -5; f.x = Math.random() * W; } ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill(); }
+  }
+  // thunderstorm flashes
+  if (s.code >= 95 && !RM) { if (Math.random() < 0.004) SKY.flash = 1; if (SKY.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${SKY.flash * 0.55})`; ctx.fillRect(0, 0, W, H); SKY.flash -= 0.06; } }
+  // readability veil (left side, where the text is)
+  const light = document.body.classList.contains("light"), vc = light ? "255,255,255" : "5,10,24";
+  const v = ctx.createLinearGradient(0, 0, W, 0); v.addColorStop(0, `rgba(${vc},${light ? 0.82 : 0.72})`); v.addColorStop(0.55, `rgba(${vc},${light ? 0.55 : 0.38})`); v.addColorStop(1, `rgba(${vc},${light ? 0.2 : 0.12})`);
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const lbl = $("skyLbl"); if (lbl) { const txt = (s.day ? (s.hrs < s.rise + 1.2 ? "Sunrise" : s.hrs > s.set - 1.2 ? "Golden hour" : "Daylight") : (s.hrs < s.rise ? "Before dawn" : "Night")) + " · " + WXW(s.code) + (s.temp !== undefined ? " " + Math.round(s.temp) + "°" : ""); if (lbl.textContent !== txt) lbl.textContent = txt; }
+}
+
+// ---------- v12: Weekly Wrapped story ----------
+const WR = { data: null, i: 0, timer: 0, slides: [] };
+async function openWrapped() {
+  try { WR.data = await api("wrapped"); } catch (e) { return toast(e.message, "err"); }
+  WR.i = 0; buildWrapped(); $("wrap").classList.add("open"); $("wrap").setAttribute("aria-hidden", "false"); showSlide(0);
+}
+function closeWrapped() { clearTimeout(WR.timer); $("wrap").classList.remove("open"); $("wrap").setAttribute("aria-hidden", "true"); }
+const dayName = (d, long) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: long ? "long" : "short" });
+const hrName = (h) => h === undefined || h === null ? "–" : (h % 12 || 12) + " " + (h < 12 ? "am" : "pm");
+function wrapCount(el, to, ms = 1200, fmt = (v) => Math.round(v).toLocaleString("en-US")) {
+  if (RM) { el.textContent = fmt(to); return; }
+  const t0 = performance.now(); const step = (t) => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(to * e); if (k < 1 && el.isConnected) requestAnimationFrame(step); }; requestAnimationFrame(step);
+}
+function buildWrapped() {
+  const w = WR.data, range = new Date(w.from + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " – " + new Date(w.to + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const mx = Math.max(1, ...w.perDay.map((d) => d.done));
+  const big = (n, fmt) => { const el = h("div", { class: "wbig" }, "0"); el._n = n; el._fmt = fmt; return el; };
+  WR.slides = [
+    { bg: "g1", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "JARVIS PRESENTS"), h("div", { class: "wh1" }, "Your week,", h("br"), "wrapped."), h("div", { class: "wsub" }, range)) },
+    { bg: "g2", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THIS WEEK YOU WERE"), h("div", { class: "wh1 persona" }, w.persona.title), h("div", { class: "wsub" }, w.persona.line)) },
+    { bg: "g3", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "TASKS FINISHED"), big(w.tasksDone), w.deltaTasksPct !== undefined && w.deltaTasksPct !== null ? h("div", { class: "wsub" }, (w.deltaTasksPct >= 0 ? "▲ " : "▼ ") + Math.abs(w.deltaTasksPct) + "% vs last week") : h("div", { class: "wsub" }, "your first tracked week"),
+      h("div", { class: "wbars" }, w.perDay.map((d, k) => h("div", { class: "wkbar", style: "--h:" + Math.max(4, (d.done / mx) * 100) + "%;--d:" + k * 0.08 + "s" }, h("i"), h("span", {}, dayName(d.day).slice(0, 2))))) ) },
+    { bg: "g4", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "YOUR PEAK"), h("div", { class: "wh2" }, w.best && w.best.xp ? dayName(w.best.day, true) : "–"), h("div", { class: "wsub" }, w.best && w.best.xp ? "was your strongest day: " + w.best.xp + " XP" : "Every day counts"), h("div", { class: "wh2 small" }, "Around " + hrName(w.peakHour)), h("div", { class: "wsub" }, "is when you get the most done")) },
+    { bg: "g5", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THE GRIND"), h("div", { class: "wgrid" }, [["⚡", w.xp, "XP earned"], ["🎯", w.focusMin, "focus minutes"], ["✅", w.habits, "habit check-ins"], ["📅", w.activeDays + "/7", "active days"], ["✍", w.journal, "journal entries"], ["🎾", w.training, "training sessions"]].map(([i, n, l]) => h("div", { class: "wtile" }, h("div", { class: "wi" }, i), typeof n === "number" ? big(n) : h("div", { class: "wbig" }, n), h("div", { class: "wlbl" }, l))))) },
+    { bg: "g6", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "MONEY MOVES"), big(w.spend, (v) => "$" + v.toFixed(0)), h("div", { class: "wsub" }, "spent" + (w.topCategory ? " · most on " + w.topCategory.name + " ($" + Math.round(w.topCategory.amount) + ")" : "")),
+      w.portfolioPct !== undefined && w.portfolioPct !== null ? h("div", { class: "wh2 small " + (w.portfolioPct >= 0 ? "up" : "down") }, (w.portfolioPct >= 0 ? "+" : "") + w.portfolioPct + "%") : null, w.portfolioPct !== undefined && w.portfolioPct !== null ? h("div", { class: "wsub" }, "practice portfolio this week") : null) },
+    { bg: "g7", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "WINS OF THE WEEK"), w.wins.length ? h("ol", { class: "wwins" }, w.wins.map((x, k) => h("li", { style: "--d:" + (0.2 + k * 0.18) + "s" }, x))) : h("div", { class: "wsub" }, "Finish a task and it shows up here next week."), w.automations ? h("div", { class: "wsub", style: "margin-top:18px" }, "+ Jarvis handled " + w.automations + " things on autopilot") : null) },
+    { bg: "g8", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THAT'S A WRAP"), h("div", { class: "wcard" }, h("div", { class: "wcard-t" }, w.persona.title), h("div", { class: "wcard-r" }, range),
+      h("div", { class: "wcard-g" }, [["✅", w.tasksDone, "tasks"], ["⚡", w.xp, "XP"], ["📅", w.activeDays + "/7", "days"], ["🎯", w.focusMin, "focus min"]].map(([i, n, l]) => h("div", {}, h("b", {}, i + " " + n), h("span", {}, l))))),
+      h("div", { class: "wbtns" }, h("button", { class: "wbtn", onclick: (e) => { e.stopPropagation(); saveWrappedImage(); } }, "⬇ Save image"), h("button", { class: "wbtn", onclick: async (e) => { e.stopPropagation(); try { const r = await api("wrapped/save", {}); toast(r.message, "ok"); } catch (er) { toast(er.message, "err"); } } }, "📄 Save to today's page"), h("button", { class: "wbtn", onclick: (e) => { e.stopPropagation(); showSlide(0); } }, "↺ Replay"))) },
+  ];
+  fill("wrapProg", WR.slides.map(() => h("i", {}, h("b"))));
+  fill("wrapStage", WR.slides.map((s) => h("div", { class: "wslide " + s.bg }, s.el)));
+}
+function showSlide(i) {
+  clearTimeout(WR.timer);
+  WR.i = Math.max(0, Math.min(WR.slides.length - 1, i));
+  [...$("wrapStage").children].forEach((el, k) => el.classList.toggle("on", k === WR.i));
+  [...$("wrapProg").children].forEach((el, k) => { el.className = k < WR.i ? "done" : k === WR.i ? "cur" : ""; });
+  const cur = $("wrapStage").children[WR.i];
+  const inner = cur.firstChild; if (inner && inner._onShow) inner._onShow();
+  cur.querySelectorAll(".wbig").forEach((el) => { if (el._n !== undefined) wrapCount(el, el._n, 1100, el._fmt); });
+  if (WR.i < WR.slides.length - 1) WR.timer = setTimeout(() => showSlide(WR.i + 1), RM ? 7000 : 4800);
+}
+function saveWrappedImage() {
+  const w = WR.data, cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1350;
+  const c = cv.getContext("2d"), g = c.createLinearGradient(0, 0, 1080, 1350);
+  g.addColorStop(0, "#4c1d95"); g.addColorStop(0.5, "#0e7490"); g.addColorStop(1, "#0f172a"); c.fillStyle = g; c.fillRect(0, 0, 1080, 1350);
+  for (let k = 0; k < 7; k++) { c.fillStyle = `rgba(255,255,255,${0.04 + k * 0.01})`; c.beginPath(); c.arc(880 - k * 60, 200 + k * 40, 260 - k * 25, 0, 6.283); c.fill(); }
+  const font = (wgt, px) => (c.font = `${wgt} ${px}px Inter, Segoe UI, sans-serif`);
+  c.fillStyle = "#a5f3fc"; font(800, 30); c.fillText("J.A.R.V.I.S.  ·  WEEKLY WRAPPED", 80, 120);
+  c.fillStyle = "rgba(255,255,255,.75)"; font(600, 32); c.fillText(new Date(w.from + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" }) + " – " + new Date(w.to + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }), 80, 175);
+  c.fillStyle = "#fff"; font(900, 104); c.fillText(w.persona.title, 80, 330);
+  c.fillStyle = "rgba(255,255,255,.85)"; font(500, 34); c.fillText(w.persona.line.length > 52 ? w.persona.line.slice(0, 51) + "…" : w.persona.line, 80, 395);
+  const tiles = [["Tasks done", w.tasksDone], ["XP earned", w.xp], ["Active days", w.activeDays + "/7"], ["Focus minutes", w.focusMin], ["Habit check-ins", w.habits], ["Best day", w.best && w.best.xp ? dayName(w.best.day, true) : "–"]];
+  tiles.forEach(([l, v], k) => { const x = 80 + (k % 2) * 470, y = 480 + Math.floor(k / 2) * 210; c.fillStyle = "rgba(255,255,255,.10)"; c.beginPath(); c.roundRect(x, y, 440, 180, 28); c.fill(); c.fillStyle = "#fff"; font(850, 72); c.fillText(String(v), x + 36, y + 100); c.fillStyle = "rgba(255,255,255,.75)"; font(600, 28); c.fillText(l, x + 36, y + 148); });
+  const mx = Math.max(1, ...w.perDay.map((d) => d.done));
+  w.perDay.forEach((d, k) => { const bh = Math.max(8, (d.done / mx) * 120), x = 100 + k * 128; c.fillStyle = "rgba(165,243,252,.85)"; c.beginPath(); c.roundRect(x, 1240 - bh, 70, bh, 12); c.fill(); c.fillStyle = "rgba(255,255,255,.7)"; font(600, 24); c.fillText(dayName(d.day).slice(0, 2), x + 18, 1285); });
+  const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = "jarvis-wrapped-" + w.to + ".png"; document.body.append(a); a.click(); a.remove();
+  toast("Saved jarvis-wrapped-" + w.to + ".png to your Downloads", "ok");
+}
+
+$("wrapClose").addEventListener("click", (e) => { e.stopPropagation(); closeWrapped(); });
+$("wrap").addEventListener("click", (e) => { if (e.target.closest("button")) return; const r = $("wrap").getBoundingClientRect(); showSlide(e.clientX - r.left < r.width / 3 ? WR.i - 1 : WR.i + 1); });
+startSky();
+
+// ---------- v13: "Jarvis noticed" (nudges with one-tap fixes) ----------
+function renderNudges() {
+  const list = (D && D.nudges) || [];
+  if (!$("nudges")) return;
+  $("nudgeWrap").style.display = list.length && !(list.length === 1 && list[0].id === "clear" && $("nudgeWrap").dataset.hideClear) ? "" : "none";
+  fill("nudges", list.map((n, k) => h("div", { class: "nudge " + n.tone, style: "--d:" + k * 0.07 + "s" },
+    h("div", { class: "nicon" }, n.icon), h("div", { class: "body" }, h("div", { class: "title" }, n.title), h("div", { class: "meta" }, n.detail)),
+    n.action ? h("button", { class: "btn small" + (n.tone === "warn" ? "" : " ghost"), onclick: (e) => runNudge(n, e.currentTarget) }, n.action.label) : null)));
+}
+async function runNudge(n, btn) {
+  const a = n.action; if (!a) return;
+  btn.disabled = true;
+  try {
+    if (a.type === "reschedule") { const r = await api("nudges/reschedule", { ids: a.ids, to: a.to }); toast(r.message, "ok"); }
+    else if (a.type === "habit_check") { const r = await api("habits/" + a.id + "/check", {}); toast(r.message || "Checked off ✅", "ok"); }
+    else if (a.type === "start_focus") {
+      setTab("today", false);
+      if (!F.running) { F.total = F.left = a.minutes * 60; F.custom = true; if (a.taskId && $("ftask").querySelector('option[value="' + a.taskId + '"]')) $("ftask").value = a.taskId; saveF(); drawFocus(); $("fstart").click(); }
+      $("focusCard").scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "center" });
+      btn.disabled = false; return;
+    } else if (a.type === "open") { setTab(a.tab); btn.disabled = false; return; }
+    await load();
+  } catch (e) { toast(e.message, "err"); btn.disabled = false; }
+}
+
+// ---------- v13: Mission Map (goals, projects and tasks as a 3D constellation) ----------
+const MM = { sc: null, sig: "" };
+const AREA_COL = { school: "#60a5fa", tennis: "#34d399", coaching: "#34d399", finance: "#fbbf24", money: "#fbbf24", career: "#f472b6", health: "#fb7185", personal: "#a78bfa", club: "#22d3ee", work: "#f97316" };
+const areaCol = (a) => AREA_COL[a] || ["#22d3ee", "#a78bfa", "#f472b6", "#fbbf24", "#34d399", "#60a5fa"][[...(a || "x")].reduce((s, c) => s + c.charCodeAt(0), 0) % 6];
+function renderMissionMap() {
+  const host = $("mmHost"); if (!host || !D) return;
+  const goals = (D.goals || []).filter((g) => g.status !== "done"), projects = (D.projects || []).filter((p) => p.status === "active"), tasks = (D.tasks || []).filter((t) => t.status === "open");
+  const sig = JSON.stringify([goals.map((g) => g.id + g.progress.pct), projects.map((p) => p.slug + p.open), tasks.length]);
+  if (sig === MM.sig && host.firstChild) return; MM.sig = sig;
+  const areas = [...new Set([...goals.map((g) => g.area || "personal"), ...projects.map((p) => p.area || "personal")])];
+  if (!areas.length && !tasks.length) return fill("mmHost", h("div", { class: "empty" }, "Add a goal or a project and your mission map lights up."));
+  const nodes = [], links = [];
+  const nA = Math.max(1, areas.length);
+  areas.forEach((a, ai) => {
+    const ang = (ai / nA) * Math.PI * 2, col = areaCol(a);
+    nodes.push({ kind: "area", label: a.toUpperCase(), col, pos: [Math.cos(ang) * 1.25, -0.55, Math.sin(ang) * 1.25] });
+    const mine = [...projects.filter((p) => (p.area || "personal") === a).map((p) => ({ kind: "project", id: p.slug, label: p.name, col, size: 0.05 + Math.min(0.05, (p.open || 0) * 0.008), sub: (p.open || 0) + " open" + (p.deadline ? " · due " + p.deadline : "") })),
+      ...goals.filter((g) => (g.area || "personal") === a).map((g) => ({ kind: "goal", id: g.id, label: g.title, col, size: 0.06, pct: g.progress.pct, sub: g.progress.pct + "% · " + (g.progress.label || "") }))];
+    mine.forEach((n, k) => {
+      const spread = (k - (mine.length - 1) / 2) * 0.42, r = 0.95 + (k % 2) * 0.18, a2 = ang + spread / r;
+      n.pos = [Math.cos(a2) * r, 0.15 + (k % 3) * 0.22 - 0.1, Math.sin(a2) * r]; nodes.push(n); links.push([nodes.length - 1, 0, col]);
+    });
+  });
+  // tasks orbit their project, the rest drift in an outer belt
+  const belt = [];
+  tasks.slice(0, 80).forEach((t, k) => {
+    const parent = nodes.find((n) => n.kind === "project" && n.id === t.project);
+    const node = { kind: "task", id: t.id, label: t.title, col: t.priority === "urgent" || t.priority === "high" ? "#fb7185" : t.due && t.due < D.today ? "#fbbf24" : "#e2e8f0", sub: (t.priority || "normal") + (t.due ? " · due " + t.due : ""), parent, phase: k * 1.7, orbit: 0.16 + (k % 3) * 0.04 };
+    if (!parent) { node.belt = belt.length; belt.push(node); }
+    nodes.push(node);
+  });
+  const tip = h("div", { class: "gxtip" }), wrap = h("div", { class: "gxwrap" });
+  fill("mmHost", wrap, h("div", { class: "tleg" }, h("span", { style: "--c:#fff" }, "you"), h("span", { style: "--c:#a78bfa" }, "goals (ring = progress)"), h("span", { style: "--c:#60a5fa" }, "projects"), h("span", { style: "--c:#fb7185" }, "high-priority tasks"), h("span", { style: "--c:#fbbf24" }, "overdue"), h("span", { style: "--c:#e2e8f0" }, "other tasks")), tip);
+  let shown = [];
+  MM.sc = scene3d(wrap, (ctx, cam, t, W, H, hover) => {
+    const txt = cssVar("--text", "#e6edf7"), tt = t / 1000;
+    // area index: areas live at index 0..nA-1 in nodes order? find their positions
+    const P = nodes.map((n) => {
+      if (n.kind === "task") {
+        if (n.parent) { const a = tt * 0.5 + n.phase, p = n.parent.pos; return [p[0] + Math.cos(a) * n.orbit, p[1] + Math.sin(a * 1.3) * 0.06, p[2] + Math.sin(a) * n.orbit]; }
+        const a = tt * 0.06 + (n.belt / Math.max(1, belt.length)) * Math.PI * 2; return [Math.cos(a) * 1.7, -0.05 + Math.sin(a * 3) * 0.08, Math.sin(a) * 1.7];
+      }
+      return n.pos;
+    });
+    // center: you
+    const c = cam.proj(0, 0, 0);
+    // links from each area's planets to the center, and planets to area markers
+    nodes.forEach((n, i) => { if (n.kind === "project" || n.kind === "goal") { const a = cam.proj(...P[i]); ctx.strokeStyle = n.col; ctx.globalAlpha = 0.28; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(a.x, a.y); ctx.stroke(); ctx.globalAlpha = 1; } });
+    // belt ring
+    ctx.strokeStyle = "rgba(148,163,184,.18)"; ctx.setLineDash([3, 6]); ctx.beginPath(); for (let k = 0; k <= 64; k++) { const a = (k / 64) * Math.PI * 2, p = cam.proj(Math.cos(a) * 1.7, -0.05, Math.sin(a) * 1.7); k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke(); ctx.setLineDash([]);
+    const items = nodes.map((n, i) => ({ n, p: cam.proj(...P[i]) })).sort((a, b) => b.p.z - a.p.z);
+    shown = items;
+    glowBall(ctx, c.x, c.y, c.s * 0.09 * (1 + 0.04 * Math.sin(tt * 2)), "#7c3aed");
+    ctx.fillStyle = "#fff"; ctx.font = "800 " + Math.max(10, c.s * 0.045) + "px Inter, Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText("YOU", c.x, c.y + c.s * 0.016); ctx.textAlign = "start";
+    let near = null; if (hover) for (const it of items) { if (it.n.kind === "area") continue; const d = Math.hypot(hover.x - it.p.x, hover.y - it.p.y); if (d < 16 && (!near || d < near.d)) near = { ...it, d }; }
+    for (const { n, p } of items) {
+      if (n.kind === "area") { ctx.font = "800 10.5px Inter, Segoe UI, sans-serif"; ctx.fillStyle = n.col; ctx.globalAlpha = 0.85; ctx.textAlign = "center"; ctx.fillText(n.label, p.x, p.y); ctx.textAlign = "start"; ctx.globalAlpha = 1; continue; }
+      const r = n.kind === "task" ? Math.max(2.5, p.s * 0.014) : Math.max(6, p.s * n.size);
+      glowBall(ctx, p.x, p.y, r, n.col, n.kind === "task" ? 0.85 : 1);
+      if (n.kind === "goal") { ctx.strokeStyle = "rgba(255,255,255,.2)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, r + 5, 0, 6.283); ctx.stroke(); ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.arc(p.x, p.y, r + 5, -Math.PI / 2, -Math.PI / 2 + (n.pct / 100) * 6.283); ctx.stroke(); }
+      if (n.kind !== "task") { ctx.font = "700 11.5px Inter, Segoe UI, sans-serif"; ctx.fillStyle = txt; ctx.textAlign = "center"; ctx.fillText(n.label.length > 26 ? n.label.slice(0, 25) + "…" : n.label, p.x, p.y - r - 8); ctx.textAlign = "start"; }
+    }
+    if (near) { tip.style.display = "block"; tip.style.left = Math.min(W - 200, near.p.x + 12) + "px"; tip.style.top = Math.max(0, near.p.y - 18) + "px"; tip.replaceChildren(h("b", {}, near.n.label), h("div", { class: "meta" }, near.n.kind + " · " + (near.n.sub || "")), h("div", { class: "meta" }, "click to open")); } else tip.style.display = "none";
+  }, { label: "3D mission map", animate: true, yaw: -0.4, pitch: 0.55, scale: (w) => (w < 560 ? 0.3 : 0.27), height: (w) => Math.max(340, Math.min(540, Math.round(w * 0.5))),
+    onClick: (pt) => { const hit = shown.find((it) => it.n.kind !== "area" && Math.hypot(pt.x - it.p.x, pt.y - it.p.y) < 16); if (hit) openDetail(hit.n.kind, hit.n.id); } });
+}
+
+// ---------- v13: skins ----------
+const SKINS = [["jarvis", "Jarvis", "#22d3ee", "#8b5cf6"], ["arc", "Arc Reactor", "#38bdf8", "#0ea5e9"], ["aurora", "Aurora", "#34d399", "#a78bfa"], ["neon", "Neon Tokyo", "#f0abfc", "#ec4899"], ["sunset", "Sunset", "#fb923c", "#f43f5e"], ["stark", "Stark Gold", "#fbbf24", "#dc2626"], ["matrix", "Matrix", "#4ade80", "#16a34a"]];
+let SKIN = "jarvis";
+try { SKIN = localStorage.getItem("jarvis.skin") || "jarvis"; } catch {}
+function applySkin(id) {
+  SKIN = SKINS.some((s) => s[0] === id) ? id : "jarvis";
+  SKINS.forEach((s) => document.body.classList.toggle("skin-" + s[0], s[0] === SKIN && SKIN !== "jarvis"));
+  try { localStorage.setItem("jarvis.skin", SKIN); } catch {}
+  matrixRain(SKIN === "matrix");
+  if ($("skinMenu")) fill("skinMenu", SKINS.map(([k, name, a, b]) => h("button", { class: "skinopt" + (k === SKIN ? " on" : ""), onclick: (e) => { e.stopPropagation(); applySkin(k); toast("Skin: " + name, "ok"); } }, h("i", { style: "background:linear-gradient(135deg," + a + "," + b + ")" }), name)));
+}
+let MX = 0;
+function matrixRain(on) {
+  const cv = $("mxCv");
+  if (!on) { cancelAnimationFrame(MX); MX = 0; cv.style.display = "none"; return; }
+  cv.style.display = "block"; if (MX || RM) return;
+  const chars = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ0123456789JARVIS$%#".split("");
+  let cols = [], last = 0;
+  const step = (t) => {
+    MX = requestAnimationFrame(step);
+    if (t - last < 55 || document.hidden) return; last = t;
+    const W = innerWidth, H = innerHeight, fs = 16, ctx = cv.getContext("2d");
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cols = Array.from({ length: Math.ceil(W / fs) }, () => Math.random() * -50); }
+    ctx.fillStyle = "rgba(1,10,4,.10)"; ctx.fillRect(0, 0, W, H); ctx.font = fs + "px monospace";
+    cols.forEach((y, i) => { ctx.fillStyle = Math.random() < 0.04 ? "#d1fae5" : "#22c55e"; ctx.fillText(chars[(Math.random() * chars.length) | 0], i * fs, y * fs); cols[i] = y * fs > H && Math.random() > 0.975 ? 0 : y + 1; });
+  };
+  MX = requestAnimationFrame(step);
+}
+
+$("skinBtn").addEventListener("click", (e) => { e.stopPropagation(); $("skinMenu").classList.toggle("open"); });
+document.addEventListener("click", () => $("skinMenu").classList.remove("open"));
+applySkin(SKIN);
+
+// ---------- v14: Year Rewind ----------
+const RWMON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WDN = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+async function openRewind() {
+  try { WR.data = await api("wrapped/year"); } catch (e) { return toast(e.message, "err"); }
+  WR.i = 0; buildRewind(); $("wrap").classList.add("open"); $("wrap").setAttribute("aria-hidden", "false"); showSlide(0);
+}
+function rwHeat(y) {
+  const mx = Math.max(1, ...y.days.map((d) => d.xp));
+  const lead = (new Date(y.days[0].day + "T12:00:00Z").getUTCDay() + 6) % 7;
+  const cells = [...Array.from({ length: lead }, () => h("i", { class: "rwcell pad" })),
+    ...y.days.map((d, k) => h("i", { class: "rwcell" + (d.future ? " fut" : ""), title: d.day + ": " + d.xp + " XP, " + d.done + " done", style: "--a:" + (d.xp ? 0.35 + 0.65 * Math.sqrt(d.xp / mx) : 0.08) + ";--d:" + (k * 0.0035).toFixed(3) + "s" }))];
+  return h("div", { class: "rwheat" }, cells);
+}
+function rwHelix(host, y) {
+  const mx = Math.max(1, ...y.days.map((d) => d.xp)), N = y.days.length;
+  const pos = y.days.map((d, i) => { const a = (i / N) * Math.PI * 2 * 3, r = 1.05; return [Math.cos(a) * r, (i / N - 0.5) * 1.9, Math.sin(a) * r]; });
+  const col = (d) => { const k = Math.sqrt(d.xp / mx); return k > 0.7 ? "#fde68a" : k > 0.45 ? "#f472b6" : "#67e8f9"; };
+  scene3d(host, (ctx, cam, t) => {
+    const reveal = RM ? N : Math.min(N, Math.floor((t / 1000) * 160));
+    ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 0; i < reveal; i++) { const p = cam.proj(...pos[i]); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke();
+    const items = []; for (let i = 0; i < reveal; i++) items.push({ d: y.days[i], p: cam.proj(...pos[i]) });
+    items.sort((a, b) => b.p.z - a.p.z);
+    for (const { d, p } of items) {
+      if (d.future) { ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.beginPath(); ctx.arc(p.x, p.y, 1.3, 0, 6.283); ctx.fill(); continue; }
+      if (!d.xp) { ctx.fillStyle = "rgba(148,163,184,.45)"; ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, 6.283); ctx.fill(); continue; }
+      glowBall(ctx, p.x, p.y, Math.max(3, p.s * (0.016 + 0.034 * Math.sqrt(d.xp / mx))), col(d));
+    }
+    RWMON.forEach((m, k) => { const i = y.days.findIndex((d) => d.day.slice(5, 7) === String(k + 1).padStart(2, "0")); if (i >= 0 && i < reveal) { const [x, yy, z] = pos[i]; text3(ctx, cam, [x * 1.22, yy, z * 1.22], m, "rgba(255,255,255,.8)", 11); } });
+  }, { label: "3D helix of your year", animate: true, yaw: -0.5, pitch: 0.3, scale: (w) => (w < 560 ? 0.34 : 0.3), height: (w) => Math.max(320, Math.min(520, Math.round(innerHeight * 0.55))) });
+}
+function buildRewind() {
+  const y = WR.data, mxM = Math.max(1, ...y.months.map((m) => m.tasks));
+  const big = (n, fmt) => { const el = h("div", { class: "wbig" }, "0"); el._n = n; el._fmt = fmt; return el; };
+  const helix = h("div", { class: "rw3d" }); const helixSl = h("div", { class: "wsl rwwide" }, h("div", { class: "wkick" }, "YOUR YEAR IN 3D"), helix, h("div", { class: "wsub" }, "Every glowing point is a day you showed up. Drag to spin."));
+  helixSl._onShow = () => { if (!helix.firstChild) rwHelix(helix, y); };
+  WR.slides = [
+    { bg: "g8", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "JARVIS PRESENTS"), h("div", { class: "rwyear" }, String(y.year)), h("div", { class: "wh2" }, "Rewind"), h("div", { class: "wsub" }, "Your year, in numbers and light")) },
+    { bg: "g2", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THIS YEAR YOU WERE"), h("div", { class: "wh1 persona" }, y.persona.title), h("div", { class: "wsub" }, y.persona.line)) },
+    { bg: "g3", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THINGS YOU FINISHED"), big(y.tasksDone), h("div", { class: "wsub" }, "tasks done, month by month"),
+      h("div", { class: "wbars rwbars" }, y.months.map((m, k) => h("div", { class: "wkbar", style: "--h:" + Math.max(3, (m.tasks / mxM) * 100) + "%;--d:" + k * 0.06 + "s" }, h("i"), h("span", {}, RWMON[k].slice(0, 1)))))) },
+    { bg: "g5", el: h("div", { class: "wsl rwwide" }, h("div", { class: "wkick" }, "YOUR YEAR IN PIXELS"), rwHeat(y), h("div", { class: "wsub" }, y.activeDays + " active days out of " + y.elapsedDays + " · longest streak " + y.longestStreak + " days" + (y.currentStreak ? " · current " + y.currentStreak : ""))) },
+    { bg: "g1", el: helixSl },
+    { bg: "g4", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "YOUR PEAKS"), h("div", { class: "wh2" }, y.bestMonth && y.bestMonth.xp ? new Date(y.year, y.bestMonth.month - 1, 1).toLocaleDateString("en-US", { month: "long" }) : "–"), h("div", { class: "wsub" }, "was your strongest month" + (y.bestMonth && y.bestMonth.xp ? ": " + y.bestMonth.xp + " XP" : "")),
+      h("div", { class: "wh2 small" }, y.peakWeekday ? WDN[y.peakWeekday] + "s · " + hrName(y.peakHour) : "–"), h("div", { class: "wsub" }, "is when you get the most done"),
+      y.bestDay && y.bestDay.xp ? h("div", { class: "wsub", style: "margin-top:18px" }, "Best single day: " + new Date(y.bestDay.day + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" }) + " (" + y.bestDay.xp + " XP)") : null) },
+    { bg: "g5", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THE GRIND"), h("div", { class: "wgrid" }, [["⚡", y.xp, "XP earned"], ["🎯", Math.round(y.focusMin / 60), "hours of focus"], ["✅", y.habits, "habit check-ins"], ["✍", y.journal, "journal entries"], ["🎾", y.training, "training sessions"], ["🤖", y.automations, "autopilot runs"]].map(([i, n, l]) => h("div", { class: "wtile" }, h("div", { class: "wi" }, i), big(n), h("div", { class: "wlbl" }, l))))) },
+    { bg: "g6", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "MONEY MOVES"), big(y.spend, (v) => "$" + Math.round(v).toLocaleString("en-US")), h("div", { class: "wsub" }, "spent this year"),
+      y.topCategories.length ? h("div", { class: "rwcats" }, y.topCategories.map((c, k) => h("div", { style: "--d:" + (0.4 + k * 0.15) + "s" }, h("b", {}, ["🥇", "🥈", "🥉"][k] + " " + c.name), h("span", {}, "$" + c.amount.toLocaleString("en-US"))))) : null,
+      y.portfolioPct !== undefined && y.portfolioPct !== null ? h("div", { class: "wh2 small " + (y.portfolioPct >= 0 ? "up" : "down") }, (y.portfolioPct >= 0 ? "+" : "") + y.portfolioPct + "%") : null, y.portfolioPct !== undefined && y.portfolioPct !== null ? h("div", { class: "wsub" }, "practice portfolio this year") : null) },
+    { bg: "g7", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, y.winsCount + " WINS · THE LATEST"), y.wins.length ? h("ol", { class: "wwins" }, y.wins.slice(0, 8).map((x, k) => h("li", { style: "--d:" + (0.2 + k * 0.14) + "s" }, x))) : h("div", { class: "wsub" }, "Finish a task and it shows up here.")) },
+    { bg: "g8", el: h("div", { class: "wsl" }, h("div", { class: "wkick" }, "THAT WAS " + y.year), h("div", { class: "wcard" }, h("div", { class: "wcard-t" }, y.persona.title), h("div", { class: "wcard-r" }, y.year + " Rewind · through " + new Date(y.to + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })),
+      h("div", { class: "wcard-g" }, [["✅", y.tasksDone, "tasks"], ["⚡", y.xp, "XP"], ["📅", y.activeDays, "active days"], ["🔥", y.longestStreak, "best streak"]].map(([i, n, l]) => h("div", {}, h("b", {}, i + " " + n), h("span", {}, l))))),
+      h("div", { class: "wsub" }, "Here's to " + (y.year + 1) + ". ✨"),
+      h("div", { class: "wbtns" }, h("button", { class: "wbtn", onclick: async (e) => { e.stopPropagation(); try { const r = await api("wrapped/year/save", {}); toast(r.message, "ok"); } catch (er) { toast(er.message, "err"); } } }, "📄 Save to today's page"), h("button", { class: "wbtn", onclick: (e) => { e.stopPropagation(); showSlide(0); } }, "↺ Replay"))) },
+  ];
+  fill("wrapProg", WR.slides.map(() => h("i", {}, h("b"))));
+  fill("wrapStage", WR.slides.map((s) => h("div", { class: "wslide " + s.bg }, s.el)));
+}
+function renderRewindBanner() {
+  const el = $("rwBan"); if (!el || !D) return;
+  const md = D.today.slice(5), show = md >= "12-01" || md <= "01-15";
+  let hidden = false; try { hidden = localStorage.getItem("jarvis.rwban") === D.today.slice(0, 4) + (md <= "01-15" ? "b" : "a"); } catch {}
+  el.style.display = show && !hidden ? "" : "none";
+}
+
+// ---------- v14: Zen mode ----------
+const ZEN = { on: false, raf: 0, parts: [] };
+function openZen() {
+  ZEN.on = true; $("zen").classList.add("open"); $("zen").setAttribute("aria-hidden", "false");
+  const t = D && D.tasks.find((x) => x.id === (F.taskId || $("ftask").value));
+  $("zenTask").textContent = t ? t.title : "Just breathe and focus";
+  $("zenSnd").value = $("fsound").value;
+  try { document.documentElement.requestFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen().catch(() => {}); } catch {}
+  if (!ZEN.raf) ZEN.raf = requestAnimationFrame(drawZen);
+}
+function closeZen() {
+  ZEN.on = false; $("zen").classList.remove("open"); $("zen").setAttribute("aria-hidden", "true"); cancelAnimationFrame(ZEN.raf); ZEN.raf = 0;
+  try { document.fullscreenElement && document.exitFullscreen(); } catch {}
+}
+function drawZen(t) {
+  ZEN.raf = ZEN.on ? requestAnimationFrame(drawZen) : 0;
+  const cv = $("zenCv"), W = innerWidth, H = innerHeight;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; ZEN.parts = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 0.5 + Math.random() * 1.8, v: 0.1 + Math.random() * 0.35, p: Math.random() * 6 })); }
+  const c = cv.getContext("2d"), s = t / 1000, cyan = cssVar("--cyan", "#22d3ee"), vio = cssVar("--violet", "#8b5cf6");
+  c.fillStyle = "#03050d"; c.fillRect(0, 0, W, H);
+  for (let k = 0; k < 3; k++) { // aurora ribbons
+    const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, "transparent"); g.addColorStop(0.5, k % 2 ? vio : cyan); g.addColorStop(1, "transparent");
+    c.globalAlpha = 0.10; c.fillStyle = g; c.beginPath(); c.moveTo(0, H * 0.3);
+    for (let x = 0; x <= W; x += 24) c.lineTo(x, H * (0.25 + k * 0.08) + Math.sin(x / 220 + s * 0.35 + k * 1.7) * 60 + Math.sin(x / 90 + s * 0.6) * 14);
+    c.lineTo(W, 0); c.lineTo(0, 0); c.fill();
+  }
+  c.globalAlpha = 1;
+  for (const p of ZEN.parts) { p.y -= p.v; if (p.y < -5) { p.y = H + 5; p.x = Math.random() * W; } c.fillStyle = "rgba(255,255,255," + (0.25 + 0.35 * Math.sin(s * 1.5 + p.p) ** 2) + ")"; c.beginPath(); c.arc(p.x + Math.sin(s * 0.5 + p.p) * 8, p.y, p.r, 0, 6.283); c.fill(); }
+  // breathing orb: 4 s in, 4 s out
+  const ph = (s % 8) / 8, b = ph < 0.5 ? 0.5 - 0.5 * Math.cos(ph * 2 * Math.PI) : 0.5 - 0.5 * Math.cos(ph * 2 * Math.PI);
+  const R = Math.min(W, H) * (0.13 + 0.06 * b), cx = W / 2, cy = H * 0.46;
+  const og = c.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 2.4); og.addColorStop(0, cyan); og.addColorStop(0.35, vio); og.addColorStop(1, "transparent");
+  c.globalAlpha = 0.18 + 0.12 * b; c.fillStyle = og; c.beginPath(); c.arc(cx, cy, R * 2.4, 0, 6.283); c.fill(); c.globalAlpha = 1;
+  c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, R, 0, 6.283); c.stroke();
+  if (F.total) { c.strokeStyle = cyan; c.lineWidth = 4; c.lineCap = "round"; c.beginPath(); c.arc(cx, cy, R + 14, -Math.PI / 2, -Math.PI / 2 + 6.283 * (1 - F.left / F.total)); c.stroke(); }
+  drawFocus();
+  $("zenTime").textContent = $("ftime").textContent;
+  $("zenBreath").textContent = ph < 0.5 ? "breathe in" : "breathe out";
+  $("zenGo").textContent = F.running ? "Pause" : F.left < F.total ? "Resume" : "Start focus";
+}
+$("zenGo").addEventListener("click", () => { if ($("ftask").value === "" && F.taskId) $("ftask").value = F.taskId; $("fstart").click(); });
+$("zenX").addEventListener("click", closeZen);
+$("zenSnd").addEventListener("change", () => { $("fsound").value = $("zenSnd").value; $("fsound").dispatchEvent(new Event("change")); });
+$("zenBtn").addEventListener("click", openZen);
+$("rwBanGo").addEventListener("click", openRewind);
+$("rwBanX").addEventListener("click", () => { try { const md = D.today.slice(5); localStorage.setItem("jarvis.rwban", D.today.slice(0, 4) + (md <= "01-15" ? "b" : "a")); } catch {} renderRewindBanner(); });
+
+// ---------- v15: confetti, level-up, evening shutdown, screensaver ----------
+const CF = { parts: [], raf: 0 };
+function confetti(x, y, n = 140) {
+  if (RM) return;
+  const cv = $("cfCv"); cv.width = innerWidth; cv.height = innerHeight; cv.style.display = "block";
+  const cols = [cssVar("--cyan", "#22d3ee"), cssVar("--violet", "#8b5cf6"), "#fde68a", "#f472b6", "#34d399", "#fff"];
+  for (let k = 0; k < n; k++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 6 + Math.random() * 10; CF.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: cols[k % cols.length], life: 1, sq: Math.random() > 0.5 }); }
+  if (!CF.raf) CF.raf = requestAnimationFrame(stepConfetti);
+}
+function stepConfetti() {
+  const cv = $("cfCv"), c = cv.getContext("2d"); c.clearRect(0, 0, cv.width, cv.height);
+  for (const p of CF.parts) { p.vy += 0.28; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life -= 0.006;
+    c.save(); c.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); c.translate(p.x, p.y); c.rotate(p.rot); c.fillStyle = p.c;
+    if (p.sq) c.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); else { c.beginPath(); c.arc(0, 0, p.r / 1.6, 0, 6.283); c.fill(); } c.restore(); }
+  CF.parts = CF.parts.filter((p) => p.life > 0 && p.y < cv.height + 40);
+  if (CF.parts.length) CF.raf = requestAnimationFrame(stepConfetti); else { CF.raf = 0; cv.style.display = "none"; }
+}
+function checkLevelUp() {
+  const x = D && D.xp; if (!x || !x.level) return;
+  let prev = 0; try { prev = Number(localStorage.getItem("jarvis.lvl") || 0); localStorage.setItem("jarvis.lvl", String(x.level)); } catch {}
+  if (prev && x.level > prev) {
+    fill("luBox", h("div", { class: "lukick" }, "LEVEL UP"), h("div", { class: "lunum" }, String(x.level)), h("div", { class: "lutitle" }, x.title || "New level unlocked"), h("div", { class: "meta" }, (x.xp || 0).toLocaleString("en-US") + " XP · keep the streak going"), h("button", { class: "btn", onclick: () => $("lvlup").classList.remove("open") }, "Let's go ⚡"));
+    $("lvlup").classList.add("open"); confetti(innerWidth / 2, innerHeight * 0.45, 220); setTimeout(() => $("lvlup").classList.remove("open"), 6000);
+  }
+}
+// Evening shutdown
+async function openShutdown() {
+  let s; try { s = await api("day/shutdown"); } catch (e) { return toast(e.message, "err"); }
+  fill("sdBox", h("div", { class: "sdmoon" }), h("div", { class: "wkick", style: "opacity:.75" }, "EVENING SHUTDOWN"), h("div", { class: "sdh" }, s.done.length ? s.done.length + " thing" + (s.done.length === 1 ? "" : "s") + " done today" : "Time to switch off"),
+    s.done.length ? h("div", { class: "sdlist" }, s.done.slice(0, 6).map((t) => h("span", {}, "✓ " + t))) : null,
+    h("div", { class: "sdsec" }, h("b", {}, s.carryIds.length ? "↪ " + s.carryIds.length + " unfinished move to tomorrow" : "↪ Nothing left over")),
+    s.top3.length ? h("div", { class: "sdsec" }, h("b", {}, "🎯 Tomorrow's top 3"), h("ol", {}, s.top3.map((t) => h("li", {}, t.title)))) : null,
+    h("div", { class: "wbtns" }, h("button", { class: "btn", onclick: async (e) => { e.target.disabled = true; try { const r = await api("day/shutdown", {}); $("sdov").classList.remove("open"); toast(r.message, "ok"); confetti(innerWidth / 2, innerHeight * 0.6, 160); load(); } catch (er) { toast(er.message, "err"); e.target.disabled = false; } } }, "🌙 Shut down the day"), h("button", { class: "btn ghost", onclick: () => $("sdov").classList.remove("open") }, "Not yet")));
+  $("sdov").classList.add("open");
+}
+function renderShutdownBanner() {
+  const el = $("sdBan"); if (!el || !D) return;
+  const hr = Number(new Intl.DateTimeFormat("en-US", { timeZone: tz(), hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  let doneDay = ""; try { doneDay = localStorage.getItem("jarvis.sdban") || ""; } catch {}
+  el.style.display = hr >= 18 && doneDay !== D.today ? "" : "none";
+}
+// Screensaver
+const SS = { on: false, raf: 0, last: Date.now(), blobs: [] };
+const ssEnabled = () => { try { return localStorage.getItem("jarvis.ss") !== "off"; } catch { return true; } };
+function openSaver() {
+  if (SS.on || !D) return; SS.on = true; SS.openedAt = Date.now(); $("ss").classList.add("open"); $("ss").setAttribute("aria-hidden", "false");
+  SS.blobs = Array.from({ length: 6 }, (_, k) => ({ x: Math.random(), y: Math.random(), r: 0.25 + Math.random() * 0.25, vx: (Math.random() - 0.5) * 0.0006, vy: (Math.random() - 0.5) * 0.0006, c: k % 2 ? "--violet" : "--cyan" }));
+  if (!SS.raf) SS.raf = requestAnimationFrame(drawSaver);
+}
+function closeSaver() { if (!SS.on) return; SS.on = false; $("ss").classList.remove("open"); $("ss").setAttribute("aria-hidden", "true"); cancelAnimationFrame(SS.raf); SS.raf = 0; SS.last = Date.now(); }
+function drawSaver(t) {
+  SS.raf = SS.on ? requestAnimationFrame(drawSaver) : 0;
+  const cv = $("ssCv"), W = innerWidth, H = innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const c = cv.getContext("2d"); c.fillStyle = "#02040b"; c.fillRect(0, 0, W, H); c.globalCompositeOperation = "lighter";
+  for (const b of SS.blobs) { b.x += b.vx; b.y += b.vy; if (b.x < -0.1 || b.x > 1.1) b.vx *= -1; if (b.y < -0.1 || b.y > 1.1) b.vy *= -1;
+    const g = c.createRadialGradient(b.x * W, b.y * H, 0, b.x * W, b.y * H, b.r * Math.max(W, H)); g.addColorStop(0, cssVar(b.c, "#22d3ee")); g.addColorStop(1, "transparent");
+    c.globalAlpha = 0.16; c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+  if (Math.floor(t / 1000) !== SS.sec) { SS.sec = Math.floor(t / 1000); paintSaverText(); }
+}
+function paintSaverText() {
+  const now = new Date(), tzn = tz();
+  $("ssTime").textContent = new Intl.DateTimeFormat("en-US", { timeZone: tzn, hour: "numeric", minute: "2-digit" }).format(now);
+  $("ssDate").textContent = new Intl.DateTimeFormat("en-US", { timeZone: tzn, weekday: "long", month: "long", day: "numeric" }).format(now);
+  const w = D.weather; $("ssWx").textContent = w ? WX(w.current.code) + " " + Math.round(w.current.temp) + "° · " + WXW(w.current.code) + (w.place ? " · " + w.place : "") : "";
+  const nx = heroNext()[0];
+  $("ssNext").textContent = nx ? (Date.parse(nx.start) > Date.now() ? "Next: " + nx.title + " in " + dur(Math.max(1, Math.round((Date.parse(nx.start) - Date.now()) / 60000))) : "Now: " + nx.title) : "Nothing else on the calendar today";
+  const top = (D.tasks || []).filter((x) => x.status === "open" && x.due && x.due <= D.today).sort((a, b) => ({ urgent: 0, high: 1, normal: 2, low: 3 }[a.priority] ?? 2) - ({ urgent: 0, high: 1, normal: 2, low: 3 }[b.priority] ?? 2))[0];
+  $("ssTask").textContent = top ? "🎯 " + top.title : "✨ All clear for today";
+}
+["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, (e) => { SS.last = Date.now(); if (SS.on && Date.now() - SS.openedAt > 600) { closeSaver(); if (ev === "keydown") e.stopPropagation(); } }, { capture: true }));
+setInterval(() => {
+  const busy = ZEN.on || HUD.on || MB.on || SH.on || $("wrap").classList.contains("open") || $("sdov").classList.contains("open") || document.hidden;
+  if (!SS.on && !busy && ssEnabled() && Date.now() - SS.last > 4 * 60 * 1000) openSaver();
+}, 15000);
+$("sdBanGo").addEventListener("click", openShutdown);
+$("sdBanX").addEventListener("click", () => { try { localStorage.setItem("jarvis.sdban", D.today); } catch {} renderShutdownBanner(); });
+$("sdov").addEventListener("click", (e) => { if (e.target === $("sdov")) $("sdov").classList.remove("open"); });
+
+// ---------- v16: habit garden ----------
+const GD = { raf: 0, hover: -1, plants: [] };
+function renderGarden() {
+  const cv = $("gardenCv"); if (!cv || !D) return;
+  cv.style.display = D.habits.length ? "" : "none";
+  GD.plants = D.habits.map((x, k) => ({ ...x, k, seed: [...x.id].reduce((a, c) => a + c.charCodeAt(0), 0) }));
+  if (!GD.raf && D.habits.length) GD.raf = requestAnimationFrame(drawGarden);
+}
+function drawGarden(t) {
+  const cv = $("gardenCv");
+  if (!cv || cv.style.display === "none" || !cv.isConnected) { GD.raf = 0; return; }
+  GD.raf = RM ? 0 : requestAnimationFrame(drawGarden);
+  if (!RM && document.hidden) return;
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = 140;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const s = (t || 0) / 1000, hr = Number(new Intl.DateTimeFormat("en-US", { timeZone: tz(), hour: "numeric", hourCycle: "h23" }).format(new Date())), night = hr < 6 || hr >= 19;
+  const sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, night ? "rgba(30,27,75,.55)" : "rgba(56,189,248,.18)"); sky.addColorStop(1, "transparent");
+  c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  if (night) { for (let i = 0; i < 18; i++) { const x = ((i * 97) % W), y = 8 + ((i * 53) % 50); c.fillStyle = "rgba(255,255,255," + (0.3 + 0.3 * Math.sin(s * 2 + i)) + ")"; c.fillRect(x, y, 1.5, 1.5); } }
+  // ground
+  const gy = H - 22; const g = c.createLinearGradient(0, gy, 0, H); g.addColorStop(0, "#14532d"); g.addColorStop(1, "#052e16");
+  c.fillStyle = g; c.beginPath(); c.moveTo(0, gy); for (let x = 0; x <= W; x += 10) c.lineTo(x, gy + Math.sin(x / 40) * 3); c.lineTo(W, H); c.lineTo(0, H); c.fill();
+  const n = GD.plants.length, gap = W / (n + 1), mx = 30;
+  GD.plants.forEach((p, i) => {
+    const x = gap * (i + 1), grow = Math.min(1, Math.log(1 + p.streak) / Math.log(1 + mx)), hgt = 26 + grow * 70;
+    const sway = Math.sin(s * 1.3 + p.seed) * (3 + grow * 5) * (RM ? 0 : 1), tx = x + sway, ty = gy - hgt;
+    c.strokeStyle = p.today || p.done ? "#4ade80" : "#64748b"; c.lineWidth = 2.5 + grow * 1.5; c.lineCap = "round";
+    c.beginPath(); c.moveTo(x, gy); c.quadraticCurveTo(x + sway * 0.2, gy - hgt * 0.6, tx, ty); c.stroke();
+    const leaves = Math.min(8, 1 + Math.floor(p.streak / 2));
+    for (let l = 0; l < leaves; l++) { const f = (l + 1) / (leaves + 1), lx = x + (tx - x) * f, ly = gy - hgt * f, side = l % 2 ? 1 : -1;
+      c.fillStyle = p.today || p.done ? "#22c55e" : "#475569"; c.beginPath(); c.ellipse(lx + side * 7, ly, 7, 3, side * 0.5, 0, 6.283); c.fill(); }
+    const hue = (p.seed * 47) % 360;
+    if (p.done) { // bloom
+      const r = 7 + grow * 5, pulse = 1 + 0.06 * Math.sin(s * 3 + i);
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283 + s * 0.3; c.fillStyle = "hsl(" + hue + ",85%,68%)"; c.beginPath(); c.ellipse(tx + Math.cos(a) * r * 0.75 * pulse, ty + Math.sin(a) * r * 0.75 * pulse, r * 0.6, r * 0.38, a, 0, 6.283); c.fill(); }
+      c.fillStyle = "#fde68a"; c.beginPath(); c.arc(tx, ty, r * 0.4, 0, 6.283); c.fill();
+      c.shadowColor = "hsl(" + hue + ",90%,70%)"; c.shadowBlur = 16; c.fill(); c.shadowBlur = 0;
+    } else if (p.today) { c.fillStyle = "hsl(" + hue + ",60%,45%)"; c.beginPath(); c.ellipse(tx, ty, 4, 6, 0, 0, 6.283); c.fill(); }
+    else { c.fillStyle = "#94a3b8"; c.font = "10px Inter, sans-serif"; c.fillText("z", tx + 4, ty - 4 - Math.abs(Math.sin(s + i)) * 4); }
+    if (night && p.done) { for (let f = 0; f < 2; f++) { const fx = tx + Math.sin(s * 0.8 + f * 3 + i) * 18, fy = ty - 10 + Math.cos(s * 1.1 + f) * 10; c.fillStyle = "rgba(253,230,138," + (0.5 + 0.5 * Math.sin(s * 4 + f)) + ")"; c.beginPath(); c.arc(fx, fy, 1.8, 0, 6.283); c.fill(); } }
+    c.fillStyle = cssVar("--muted", "#94a3b8"); c.font = (GD.hover === i ? "700 " : "") + "10.5px Inter, Segoe UI, sans-serif"; c.textAlign = "center";
+    const mxc = Math.max(4, Math.floor(gap / 6.6)), label = p.name.length > mxc ? p.name.slice(0, mxc - 1) + "…" : p.name; c.fillText(GD.hover === i ? p.name + (p.streak ? " · 🔥" + p.streak : "") : label, x, H - 6); c.textAlign = "start";
+    p.hit = { x0: x - gap / 2, x1: x + gap / 2 };
+  });
+}
+function gardenHit(e) { const r = $("gardenCv").getBoundingClientRect(), x = e.clientX - r.left; return GD.plants.findIndex((p) => p.hit && x >= p.hit.x0 && x < p.hit.x1); }
+$("gardenCv").addEventListener("mousemove", (e) => { GD.hover = gardenHit(e); $("gardenCv").style.cursor = GD.hover >= 0 && GD.plants[GD.hover].today ? "pointer" : "default"; if (RM) drawGarden(0); });
+$("gardenCv").addEventListener("mouseleave", () => { GD.hover = -1; });
+$("gardenCv").addEventListener("click", async (e) => {
+  const p = GD.plants[gardenHit(e)]; if (!p || (!p.today && !p.done)) return;
+  if (!p.done) { sparks(e.clientX, e.clientY); confetti(e.clientX, e.clientY, 40); }
+  await act("habits/" + p.id + "/" + (p.done ? "uncheck" : "check"));
+});
+
+// ---------- v16: seasonal atmosphere + holiday lights ----------
+const SEA = { raf: 0, parts: [], kind: "" };
+const seasonOn = () => { try { return localStorage.getItem("jarvis.season") !== "off"; } catch { return true; } };
+function seasonKind() {
+  const m = Number((D && D.today || "").slice(5, 7)) || new Date().getMonth() + 1;
+  return m === 12 || m <= 2 ? "snow" : m <= 5 ? "petals" : m <= 8 ? "fireflies" : "leaves";
+}
+function startSeason() {
+  const cv = $("seaCv"); const kind = seasonOn() && !RM ? seasonKind() : "";
+  document.body.classList.toggle("holiday", Boolean(D && ((D.today.slice(5) >= "12-15") || D.today.slice(5) <= "01-01")) && seasonOn());
+  if (kind === SEA.kind) return; SEA.kind = kind;
+  if (!kind) { cancelAnimationFrame(SEA.raf); SEA.raf = 0; cv.style.display = "none"; return; }
+  cv.style.display = "block"; SEA.parts = [];
+  if (!SEA.raf) SEA.raf = requestAnimationFrame(drawSeason);
+}
+function drawSeason(t) {
+  SEA.raf = SEA.kind ? requestAnimationFrame(drawSeason) : 0; if (!SEA.kind || document.hidden) return;
+  if (t - (SEA.last || 0) < 33) return; SEA.last = t;
+  const cv = $("seaCv"), W = innerWidth, H = innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const c = cv.getContext("2d"), s = t / 1000, k = SEA.kind, N = k === "fireflies" ? 26 : k === "snow" ? 70 : 34;
+  while (SEA.parts.length < N) SEA.parts.push({ x: Math.random() * W, y: SEA.parts.length < N / 2 ? Math.random() * H : -20, r: k === "snow" ? 1 + Math.random() * 2.6 : 4 + Math.random() * 5, v: k === "snow" ? 0.4 + Math.random() * 0.9 : 0.5 + Math.random() * 0.8, p: Math.random() * 6.28, rot: Math.random() * 6.28, hue: k === "leaves" ? 15 + Math.random() * 35 : 330 + Math.random() * 25 });
+  c.clearRect(0, 0, W, H);
+  for (const p of SEA.parts) {
+    if (k === "fireflies") { p.x += Math.sin(s * 0.6 + p.p) * 0.6; p.y += Math.cos(s * 0.5 + p.p) * 0.5; const a = 0.25 + 0.55 * Math.max(0, Math.sin(s * 1.8 + p.p)); c.fillStyle = "rgba(253,230,138," + a + ")"; c.shadowColor = "#fde68a"; c.shadowBlur = 12; c.beginPath(); c.arc(p.x, p.y, 2, 0, 6.283); c.fill(); c.shadowBlur = 0; if (p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) { p.x = Math.random() * W; p.y = Math.random() * H; } continue; }
+    p.y += p.v; p.x += Math.sin(s * 0.9 + p.p) * (k === "snow" ? 0.4 : 0.9); p.rot += 0.02;
+    if (p.y > H + 20) { p.y = -20; p.x = Math.random() * W; }
+    if (k === "snow") { c.fillStyle = "rgba(255,255,255," + (0.35 + p.r / 8) + ")"; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 6.283); c.fill(); }
+    else { c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.fillStyle = "hsla(" + p.hue + "," + (k === "leaves" ? "80%,50%" : "80%,82%") + ",.75)"; c.beginPath(); c.ellipse(0, 0, p.r, p.r * 0.5, 0, 0, 6.283); c.fill(); c.restore(); }
+  }
+}
+(function holidayLights() { const box = $("hlights"); if (!box) return; const cols = ["#f43f5e", "#fde047", "#22c55e", "#38bdf8", "#c084fc"]; box.replaceChildren(...Array.from({ length: 34 }, (_, i) => h("i", { style: "--c:" + cols[i % cols.length] + ";--d:" + ((i % 5) * 0.35) + "s" }))); })();
+
+// ---------- v17: Showcase mode (cinematic guided tour) ----------
+const SH = { on: false, i: 0, timer: 0, loop: false, voice: true, skin: "", paused: false };
+function showSteps() {
+  const x = D.xp || {}, open = (D.tasks || []).filter((t) => t.status === "open").length;
+  return [
+    { kind: "title", ms: 4200, title: "J.A.R.V.I.S.", sub: "Just A Rather Very Intelligent System · built by " + ((D.prefs && D.prefs.name) || "you") },
+    { tab: "today", sel: "#hero", ms: 5200, title: "Your day, live", sub: "Weather, calendar, what's next and a living sky that follows the sun." },
+    { tab: "today", sel: "#nudgeWrap", ms: 5000, title: "Jarvis notices things", sub: "Overdue work, streaks at risk, budget pace, each with a one-tap fix." },
+    { tab: "today", sel: "#gardenCv", ms: 5000, title: "A garden that grows with you", sub: "Every habit is a plant. Streaks make it grow, today's check-in makes it bloom." },
+    { tab: "today", sel: "#focusCard", ms: 4600, title: "Deep focus", sub: "Timers, focus sounds and a full-screen Zen mode with a breathing orb." },
+    { tab: "today", sel: "#lvl", ms: 4600, title: "Level " + (x.level || 1) + (x.title ? " · " + x.title : ""), sub: (x.xp || 0).toLocaleString("en-US") + " XP earned, streaks and achievements for real progress." },
+    { tab: "plan", sel: ".rtcard", ms: 5600, title: "On autopilot", sub: (D.routinesCount || 0) + " routines armed: morning plan, tidy-up, market recap, evening shutdown, Sunday week plan." },
+    { tab: "markets", sel: "#gxHost", ms: 6800, title: "Markets in 3D", sub: "A live galaxy of your watchlist: return, momentum and volatility in one view." },
+    { tab: "insights", sel: "#mmHost", ms: 6800, title: "Mission Map", sub: "Goals, projects and " + open + " open tasks as a constellation around you." },
+    { kind: "skins", ms: 6000, title: "Make it yours", sub: "Seven skins, from Arc Reactor to Matrix." },
+    { kind: "hud", ms: 6500, title: "Heads-up display", sub: "Press H for the full J.A.R.V.I.S. HUD." },
+    { kind: "outro", ms: 7000 },
+  ];
+}
+function openShow(loop = false) {
+  if (!D) return; if (SH.on) return;
+  closeSaver(); if (ZEN.on) closeZen();
+  SH.on = true; SH.loop = loop; SH.i = 0; SH.paused = false; SH.skin = SKIN;
+  try { SH.voice = localStorage.getItem("jarvis.showvoice") !== "off"; } catch {}
+  document.body.classList.add("showing"); $("show").classList.add("open"); $("show").setAttribute("aria-hidden", "false");
+  $("shVoice").textContent = SH.voice ? "🔊" : "🔇";
+  fill("shDots", showSteps().map(() => h("i")));
+  runShowStep();
+}
+function closeShow() {
+  if (!SH.on) return; SH.on = false; clearTimeout(SH.timer); clearInterval(SH.track);
+  try { speechSynthesis.cancel(); } catch {}
+  if (HUD.on) closeHud(); if (SKIN !== SH.skin) applySkin(SH.skin);
+  document.body.classList.remove("showing"); $("show").classList.remove("open", "shcm"); $("show").setAttribute("aria-hidden", "true");
+  $("shSpot").style.opacity = "0"; setTab("today");
+}
+function showSay(text) { if (!SH.voice) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.02; u.pitch = 0.95; const v = speechSynthesis.getVoices().find((x) => /en-GB/.test(x.lang)) || speechSynthesis.getVoices().find((x) => /^en/.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch {} }
+function placeSpot(el) {
+  const sp = $("shSpot"); if (!el) { sp.style.opacity = "0"; return; }
+  const r = el.getBoundingClientRect(), pad = 10;
+  Object.assign(sp.style, { opacity: "1", left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: Math.min(r.height + pad * 2, innerHeight * 0.62) + "px" });
+}
+function runShowStep() {
+  if (!SH.on) return;
+  const steps = showSteps();
+  if (SH.i >= steps.length) { if (SH.loop) { SH.i = 0; } else { closeShow(); return; } }
+  const st = steps[SH.i];
+  $("shDots").querySelectorAll("i").forEach((d, k) => { d.className = k < SH.i ? "done" : k === SH.i ? "on" : ""; d.style.setProperty("--ms", st.ms + "ms"); });
+  const cap = $("shCap"); cap.classList.remove("in"); void cap.offsetWidth; clearInterval(SH.track);
+  $("show").classList.toggle("shcm", st.kind === "title" || st.kind === "outro");
+  if (HUD.on && st.kind !== "hud") closeHud();
+  if (st.kind === "title" || st.kind === "outro") {
+    placeSpot(null);
+    const x = D.xp || {};
+    if (st.kind === "title") fill("shCard", h("div", { class: "shlogo" }, "J.A.R.V.I.S."), h("div", { class: "shtag" }, "Just A Rather Very Intelligent System"), h("div", { class: "shby" }, "Personal AI · built by " + ((D.prefs && D.prefs.name) || "you")));
+    else {
+      const done = (D.autopilot || []).length, open = (D.tasks || []).filter((t) => t.status === "open").length;
+      fill("shCard", h("div", { class: "shlogo shlogosm" }, "J.A.R.V.I.S."),
+        h("div", { class: "shstats" }, [["⚡", (x.xp || 0).toLocaleString("en-US"), "XP"], ["🏅", "Lv " + (x.level || 1), x.title || "level"], ["🤖", D.routinesCount || 0, "routines armed"], ["✅", open, "open tasks tracked"], ["🌱", (D.habits || []).length, "habits growing"], ["🗓", (D.events || []).length, "events today"]].map(([i, n, l], k) => h("div", { style: "--d:" + (0.15 + k * 0.12) + "s" }, h("b", {}, i + " " + n), h("span", {}, l)))),
+        h("div", { class: "shby" }, "Local-first · your data stays on your computer · " + done + " automations today"),
+        h("div", { class: "wbtns" }, h("button", { class: "wbtn", onclick: () => { SH.i = 0; runShowStep(); } }, "↺ Replay"), h("button", { class: "wbtn", onclick: closeShow }, "Close")));
+      confetti(innerWidth / 2, innerHeight * 0.55, 160);
+    }
+    showSay(st.kind === "title" ? "Hello. I'm Jarvis. Let me show you around." : "That's Jarvis. Your personal AI, running on your own computer.");
+  } else {
+    $("shTitle").textContent = st.title; $("shSub").textContent = st.sub; cap.classList.add("in");
+    showSay(st.title + ". " + st.sub);
+    if (st.tab) {
+      if (tab !== st.tab) setTab(st.tab, false);
+      const go = () => { const el = document.querySelector(st.sel); clearInterval(SH.track); if (el) { el.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "center" }); placeSpot(el); SH.track = setInterval(() => { if (SH.on) placeSpot(el); }, 200); } else placeSpot(null); };
+      setTimeout(go, 350);
+    } else if (st.kind === "skins") {
+      placeSpot(null); window.scrollTo({ top: 0, behavior: "smooth" }); setTab("today", false);
+      ["arc", "neon", "aurora", "stark", "matrix", SH.skin].forEach((k, n) => setTimeout(() => { if (SH.on && SH.i === steps.indexOf(st)) applySkin(k); }, n * 1000));
+    } else if (st.kind === "hud") { placeSpot(null); openHud(); }
+  }
+  clearTimeout(SH.timer);
+  if (!SH.paused) SH.timer = setTimeout(() => { if (st.kind === "outro" && !SH.loop) return; SH.i++; runShowStep(); }, st.ms);
+}
+addEventListener("resize", () => { if (SH.on) { const st = showSteps()[SH.i]; if (st && st.sel) placeSpot(document.querySelector(st.sel)); } });
+$("shX").addEventListener("click", closeShow);
+$("shNext").addEventListener("click", () => { SH.i++; runShowStep(); });
+$("shPrev").addEventListener("click", () => { SH.i = Math.max(0, SH.i - 1); runShowStep(); });
+$("shPause").addEventListener("click", () => { SH.paused = !SH.paused; $("shPause").textContent = SH.paused ? "▶" : "⏸"; $("show").classList.toggle("shpaused", SH.paused); if (!SH.paused) runShowStep(); else clearTimeout(SH.timer); });
+$("shVoice").addEventListener("click", () => { SH.voice = !SH.voice; try { localStorage.setItem("jarvis.showvoice", SH.voice ? "on" : "off"); } catch {} $("shVoice").textContent = SH.voice ? "🔊" : "🔇"; if (!SH.voice) try { speechSynthesis.cancel(); } catch {} });
+$("showBtn").addEventListener("click", () => openShow(false));
+SH.autostart = (() => { try { const q = new URLSearchParams(location.search).get("show"); return q === "loop" ? "loop" : q ? "once" : ""; } catch { return ""; } })();
+
+// ---------- v18: cinematic morning briefing ----------
+const MB = { on: false, i: 0, timer: 0, raf: 0, scenes: [] };
+const mornOn = () => { try { return localStorage.getItem("jarvis.morning.auto") !== "off"; } catch { return true; } };
+function wearTip(w) {
+  if (!w) return "";
+  const t = w.current.temp, d = w.days.find((x) => x.day === D.today) || w.days[0], rain = d ? d.rainPct ?? 0 : 0;
+  const layer = t < 35 ? "Heavy coat, hat and gloves" : t < 50 ? "Warm jacket" : t < 62 ? "Light jacket or hoodie" : t < 78 ? "T-shirt weather" : "Stay cool: light clothes and water";
+  return layer + (rain >= 50 ? " · take an umbrella ☔" : rain >= 25 ? " · maybe an umbrella" : "") + (d && d.uv >= 6 ? " · sunscreen 🧴" : "");
+}
+function mornScenes() {
+  const w = D.weather, d = w && (w.days.find((x) => x.day === D.today) || w.days[0]);
+  const evs = (D.events || []).filter((e) => !e.allDay).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const rank = { urgent: 0, high: 1, normal: 2, low: 3 };
+  const top = (D.tasks || []).filter((t) => t.status === "open" && t.due && t.due <= D.today).sort((a, b) => (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2)).slice(0, 3);
+  const habits = (D.habits || []).filter((x) => x.today && !x.done);
+  const ap = (D.autopilot || []).filter((a) => Date.now() - Date.parse(a.at) < 18 * 3600e3);
+  const fmt = (iso) => new Intl.DateTimeFormat("en-US", { timeZone: tz(), hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  const greet = ((D.briefing && D.briefing.greeting) || "Good morning.").split(". ")[0] + ".";
+  const S = [
+    { ms: 4200, say: greet + " Here's your day.", el: h("div", { class: "mbsc" }, h("div", { class: "mbkick" }, new Intl.DateTimeFormat("en-US", { timeZone: tz(), weekday: "long", month: "long", day: "numeric" }).format(new Date())), h("div", { class: "mbhuge" }, greet), h("div", { class: "mbsub" }, (D.briefing && D.briefing.headline) || "Let's make it a good one.")) },
+  ];
+  if (w) S.push({ ms: 4800, say: "It's " + Math.round(w.current.temp) + " degrees and " + WXW(w.current.code).toLowerCase() + ". " + wearTip(w).split(" · ")[0] + ".", el: h("div", { class: "mbsc" }, h("div", { class: "mbkick" }, "WEATHER · " + (w.place || "").toUpperCase()), h("div", { class: "mbwx" }, h("span", { class: "mbico" }, WX(w.current.code)), h("span", { class: "mbtemp" }, Math.round(w.current.temp) + "°")), h("div", { class: "mbsub" }, WXW(w.current.code) + (d ? " · H " + Math.round(d.max) + "° L " + Math.round(d.min) + "° · " + (d.rainPct ?? 0) + "% rain" : "")), h("div", { class: "mbtip" }, "👕 " + wearTip(w))) });
+  S.push({ ms: 5200, say: evs.length ? "You have " + evs.length + " event" + (evs.length === 1 ? "" : "s") + ". First up, " + evs[0].title + " at " + fmt(evs[0].start) + "." : "Your calendar is clear today.", el: h("div", { class: "mbsc" }, h("div", { class: "mbkick" }, "YOUR SCHEDULE"), evs.length ? h("div", { class: "mbtl" }, evs.slice(0, 6).map((e, k) => h("div", { style: "--d:" + (0.2 + k * 0.18) + "s" }, h("b", {}, fmt(e.start)), h("span", {}, e.title)))) : h("div", { class: "mbhuge sm2" }, "Wide open ✨"), h("div", { class: "mbsub" }, evs.length ? evs.length + " event" + (evs.length === 1 ? "" : "s") + " today" : "A rare free day: perfect for deep work")) });
+  S.push({ ms: 5200, say: top.length ? "Your top priorities: " + top.map((t) => t.title).join(", ") + "." : "No tasks due today.", el: h("div", { class: "mbsc" }, h("div", { class: "mbkick" }, "FOCUS ON"), top.length ? h("ol", { class: "mbtop" }, top.map((t, k) => h("li", { style: "--d:" + (0.2 + k * 0.2) + "s" }, h("span", { class: "mbn" }, String(k + 1)), t.title))) : h("div", { class: "mbhuge sm2" }, "Nothing due 🎉"), habits.length ? h("div", { class: "mbtip" }, "🌱 Habits today: " + habits.map((x) => x.name + (x.streak ? " (🔥" + x.streak + ")" : "")).join(" · ")) : null) });
+  const x = D.xp || {};
+  S.push({ ms: 6000, say: ap.length ? "While you were away I handled " + ap.length + " thing" + (ap.length === 1 ? "" : "s") + ". Let's go." : "Let's go.", final: true, el: h("div", { class: "mbsc" }, h("div", { class: "mbkick" }, "WHILE YOU WERE AWAY"), ap.length ? h("div", { class: "mbap" }, ap.slice(0, 4).map((a, k) => h("div", { style: "--d:" + (0.2 + k * 0.15) + "s" }, "🤖 " + (a.summary.length > 70 ? a.summary.slice(0, 69) + "…" : a.summary)))) : h("div", { class: "mbsub" }, "All quiet overnight."), h("div", { class: "mbtip" }, "⚡ Level " + (x.level || 1) + (x.title ? " " + x.title : "") + (x.streak ? " · " + x.streak + "-day streak" : "")), h("button", { class: "mbgo", onclick: closeMorning }, "Let's go →")) });
+  return S;
+}
+function openMorning() {
+  if (!D || MB.on || SH.on) return; closeSaver();
+  MB.on = true; MB.i = 0; MB.scenes = mornScenes(); MB.t0 = performance.now();
+  try { localStorage.setItem("jarvis.morning", D.today); } catch {}
+  $("morn").classList.add("open"); $("morn").setAttribute("aria-hidden", "false");
+  fill("mbDots", MB.scenes.map(() => h("i")));
+  if (!MB.raf) MB.raf = requestAnimationFrame(drawMorning);
+  showMorningScene();
+}
+function closeMorning() { if (!MB.on) return; MB.on = false; clearTimeout(MB.timer); cancelAnimationFrame(MB.raf); MB.raf = 0; try { speechSynthesis.cancel(); } catch {} $("morn").classList.remove("open"); $("morn").setAttribute("aria-hidden", "true"); }
+function showMorningScene() {
+  if (!MB.on) return; const sc = MB.scenes[MB.i]; if (!sc) return closeMorning();
+  $("mbDots").querySelectorAll("i").forEach((d, k) => { d.className = k < MB.i ? "done" : k === MB.i ? "on" : ""; d.style.setProperty("--ms", sc.ms + "ms"); });
+  fill("mbStage", sc.el); sc.el.classList.remove("in"); void sc.el.offsetWidth; sc.el.classList.add("in");
+  let voice = false; try { voice = localStorage.getItem("jarvis.showvoice") === "on"; } catch {}
+  if (voice) try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(sc.say)); } catch {}
+  clearTimeout(MB.timer); if (!sc.final) MB.timer = setTimeout(() => { MB.i++; showMorningScene(); }, sc.ms);
+}
+function drawMorning(t) {
+  MB.raf = MB.on ? requestAnimationFrame(drawMorning) : 0;
+  const cv = $("mbCv"), W = innerWidth, H = innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const c = cv.getContext("2d"), s = (t - MB.t0) / 1000, rise = Math.min(1, s / 9), e = 1 - Math.pow(1 - rise, 3);
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, `rgb(${Math.round(15 + 40 * e)},${Math.round(23 + 60 * e)},${Math.round(70 + 90 * e)})`);
+  g.addColorStop(0.65, `rgb(${Math.round(60 + 170 * e)},${Math.round(40 + 90 * e)},${Math.round(90 + 20 * e)})`);
+  g.addColorStop(1, `rgb(${Math.round(120 + 130 * e)},${Math.round(70 + 110 * e)},${Math.round(60 + 30 * e)})`);
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const sx = W * 0.8, sy = H * (1.05 - 0.3 * e), R = Math.min(W, H) * 0.09;
+  const halo = c.createRadialGradient(sx, sy, R * 0.2, sx, sy, R * 4); halo.addColorStop(0, "rgba(255,236,170,.75)"); halo.addColorStop(0.3, "rgba(255,170,90,.25)"); halo.addColorStop(1, "transparent");
+  c.fillStyle = halo; c.fillRect(0, 0, W, H);
+  c.fillStyle = "#fff3c4"; c.beginPath(); c.arc(sx, sy, R, 0, 6.283); c.fill();
+  c.globalAlpha = Math.max(0, 0.6 - e * 0.6); for (let k = 0; k < 60; k++) { c.fillStyle = "#fff"; c.fillRect((k * 131) % W, (k * 71) % (H * 0.6), 1.5, 1.5); } c.globalAlpha = 1;
+  for (let l = 0; l < 3; l++) { // hills
+    c.fillStyle = ["#4a3366", "#2a1d4d", "#0e0b24"][l];
+    c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 20) c.lineTo(x, H * (0.78 + l * 0.07) + Math.sin(x / (260 - l * 60) + l * 2 + s * 0.02) * (40 - l * 10)); c.lineTo(W, H); c.fill();
+  }
+}
+$("mbSkip").addEventListener("click", closeMorning);
+$("mbNext").addEventListener("click", () => { if (MB.i < MB.scenes.length - 1) { MB.i++; showMorningScene(); } else closeMorning(); });
+function maybeMorning() {
+  if (!D || !mornOn() || SH.on || SH.autostart) return;
+  const hr = Number(new Intl.DateTimeFormat("en-US", { timeZone: tz(), hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  let seen = ""; try { seen = localStorage.getItem("jarvis.morning") || ""; } catch {}
+  if (hr >= 4 && hr < 12 && seen !== D.today) setTimeout(openMorning, 900);
+}
+
 // ---------- keys, refresh ----------
 document.addEventListener("keydown", (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("palette").classList.contains("open") ? closePalette() : openPalette(); return; }
+  if (e.key === "Escape" && HUD.on) { closeHud(); return; }
+  if (MB.on) { if (e.key === "Escape") closeMorning(); else if (e.key === "ArrowRight" || e.key === " " || e.key === "Enter") { e.preventDefault(); $("mbNext").click(); } return; }
+  if (SH.on) { if (e.key === "Escape") closeShow(); else if (e.key === "ArrowRight") $("shNext").click(); else if (e.key === "ArrowLeft") $("shPrev").click(); else if (e.key === " ") { e.preventDefault(); $("shPause").click(); } return; }
+  if (ZEN.on) { if (e.key === "Escape" || e.key.toLowerCase() === "z") { e.preventDefault(); closeZen(); } else if (e.key === " ") { e.preventDefault(); $("zenGo").click(); } return; }
+  if ($("wrap").classList.contains("open")) { if (e.key === "Escape") closeWrapped(); else if (e.key === "ArrowRight" || e.key === " ") showSlide(WR.i + 1); else if (e.key === "ArrowLeft") showSlide(WR.i - 1); e.preventDefault(); return; }
   if (e.key === "Escape") { close(); closeTalk(); closePalette(); closeDetail(); $("drawer").classList.remove("open"); document.activeElement.blur(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") { e.preventDefault(); openDrawer(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); undo(); return; }
@@ -2908,7 +4304,14 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "/") { e.preventDefault(); $("cap").focus(); }
   else if (/^[1-8]$/.test(e.key)) setTab(TABS[+e.key - 1]);
   else if (e.key === "?") showHelp();
+  else if (e.key.toLowerCase() === "h") (HUD.on ? closeHud() : openHud());
   else if (e.key.toLowerCase() === "t") openTalk();
+  else if (e.key.toLowerCase() === "z") openZen();
+  else if (e.key.toLowerCase() === "r") openRewind();
+  else if (e.key.toLowerCase() === "a") openSaver();
+  else if (e.key.toLowerCase() === "s") openShow(false);
+  else if (e.key.toLowerCase() === "m") openMorning();
+  else if (e.key.toLowerCase() === "n") openShutdown();
   else if (e.key.toLowerCase() === "f") { setTab("today", false); $("fstart").click(); }
   else if (e.key.toLowerCase() === "p") { setTab("plan"); planDay(); }
 });

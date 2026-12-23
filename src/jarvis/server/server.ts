@@ -1,4 +1,5 @@
 import { HIST_RANGES, type HistRange } from "../memory/schemas";
+import { ROUTINE_TEMPLATES } from "../core/routines";
 import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
@@ -25,7 +26,7 @@ import { authUrl, clearTokens, exchangeCode, googleConfig, newAuthRequest, saveT
  * server never approves), so other websites can't change your data.
  */
 /** Bump when the dashboard API changes shape. The page and `jarvis app` compare it to spot an old running server. */
-export const API_VERSION = 9;
+export const API_VERSION = 15;
 
 export interface ServerOptions {
   vaultRoot: string;
@@ -83,7 +84,8 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
     });
   };
   const notifier = opts.notifier ?? systemNotifier(env);
-  const scheduler = createScheduler({ assistant: () => assistant(), notifier });
+  const askAgent = async (agent: string, message: string) => (await runAgent({ assistant: assistant(), agentId: agent, message, client: opts.modelClient, env })).reply;
+  const scheduler = createScheduler({ assistant: () => assistant(), notifier, askAgent });
 
   async function dashboard() {
     const a = assistant();
@@ -131,7 +133,8 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
       applications: vault.list("applications").sort((x, y) => (x.deadline ?? "9999").localeCompare(y.deadline ?? "9999")),
       undo: vault.lastUndoLabel(),
       goals: a.goals(),
-      moneyDepth: a.moneyDepth(),
+      nudges: a.nudges({ habits: habits.map((h) => ({ id: h.id, name: h.name, today: isScheduled(h, today), done: h.log.includes(today), streak: habitStreak(h, today) })), events: events.filter((e) => DateTime.fromISO(e.start).setZone(a.prefs.timezone).toISODate() === today) }),
+      moneyDepth: a.moneyDepth(), xp: a.xp(), autopilot: a.autopilotFeed(8), routinesCount: a.vault.list("routines").filter((r) => r.enabled).length,
       taskStats: a.taskStats(),
       time: a.timeProgress(),
       journal: a.journalSummary(),
@@ -454,6 +457,57 @@ export function createJarvisServer(opts: ServerOptions): JarvisServer {
       return reply(result, `Practice ${trade.side} · ${trade.qty} ${trade.symbol} @ $${trade.price}`);
     }
     if (method === "POST" && parts[0] === "paper" && parts[1] && parts[2] === "remove") return reply(await a.paperRemove(parts[1]), "Practice trade removed");
+    // ----- v10 alerts, equity history, recap
+    if (route === "GET /alerts") return a.alerts();
+    if (route === "POST /alerts") {
+      const { alert, result } = await a.addAlert({ symbol: str("symbol"), kind: str("kind"), value: Number(body.value), note: str("note") || undefined });
+      return reply(result, `Alert set · ${alert.symbol}`);
+    }
+    if (method === "POST" && parts[0] === "alerts" && parts[1] && parts[2] === "toggle") return reply(await a.toggleAlert(parts[1]), "Alert updated");
+    if (method === "POST" && parts[0] === "alerts" && parts[1] && parts[2] === "remove") return reply(await a.removeAlert(parts[1]), "Alert removed");
+    if (route === "POST /alerts/check") return a.checkAlerts();
+    if (route === "GET /equity") return a.equityHistory();
+    // ----- v11 routines, XP, autopilot feed
+    if (route === "GET /routines") return { routines: a.routines(), templates: ROUTINE_TEMPLATES };
+    if (route === "POST /routines") {
+      const { routine, result } = await a.addRoutine({ name: str("name"), icon: str("icon") || undefined, trigger: body.trigger as never, action: body.action as never });
+      return reply(result, `Routine added · ${routine.name}`);
+    }
+    if (method === "POST" && parts[0] === "routines" && parts[1] && parts[2] === "toggle") return reply(await a.toggleRoutine(parts[1]), "Routine updated");
+    if (method === "POST" && parts[0] === "routines" && parts[1] && parts[2] === "remove") return reply(await a.removeRoutine(parts[1]), "Routine removed");
+    if (method === "POST" && parts[0] === "routines" && parts[1] && parts[2] === "run") {
+      const { message, result } = await a.runRoutine(parts[1], "manual", askAgent);
+      return reply(result, message);
+    }
+    if (route === "GET /xp") return a.xp();
+    if (route === "GET /wrapped") return a.wrapped();
+    if (route === "GET /day/shutdown") return a.shutdown();
+    if (route === "POST /day/shutdown") {
+      const { lines, moved, result } = await a.runShutdown();
+      return { ...reply(result, moved ? `Good night: ${moved} task${moved === 1 ? "" : "s"} moved to tomorrow 🌙` : "Good night: all clear 🌙"), lines, moved };
+    }
+    if (route === "GET /wrapped/year") return a.yearWrapped(Number(str("year")) || undefined);
+    if (route === "POST /wrapped/year/save") {
+      const { lines, result } = await a.saveYear(Number(str("year")) || undefined);
+      return { ...reply(result, "Rewind saved to today's page"), lines };
+    }
+    if (route === "POST /nudges/reschedule") {
+      const to: "today" | "tomorrow" | "next week" = str("to") === "tomorrow" ? "tomorrow" : str("to") === "next week" ? "next week" : "today";
+      const ids = Array.isArray(body.ids) ? (body.ids as unknown[]).map(String) : [];
+      if (!ids.length) throw new HttpError(400, "No tasks given.");
+      const { moved, day } = await a.rescheduleTasks(ids, to);
+      return { ok: true, message: moved ? `Moved ${moved} task${moved === 1 ? "" : "s"} to ${to === "next week" ? day : to}` : "Already there", moved };
+    }
+    if (route === "POST /wrapped/save") {
+      const { lines, result } = await a.saveWrapped();
+      return { ...reply(result, "Wrapped saved to today's page"), lines };
+    }
+    if (route === "GET /autopilot") return a.autopilotFeed();
+    if (route === "POST /markets/recap") {
+      const { lines, result } = await a.saveMarketRecap();
+      await a.snapshotEquity();
+      return { ...(await reply(result, "Recap saved to today's page")), lines };
+    }
     if (method === "POST" && parts[0] === "tasks" && parts[1] && parts[2] === "move") return reply(await a.moveTask(parts[1], str("day")), `Moved to ${str("day")}`);
 
     // ----- school

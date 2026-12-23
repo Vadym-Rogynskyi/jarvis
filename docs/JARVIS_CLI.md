@@ -89,6 +89,37 @@ Values are saved to `<vault>\.env` and take effect immediately; keys are never s
 
 Jarvis asks only for `calendar.events` and `gmail.readonly`: it can read your calendar and mail, never send, delete or change mail, and every calendar change waits for your approval. Tokens stay in `<vault>\.secrets\google.json` on your PC. Disconnect any time in the app, with `jarvis disconnect google`, or at https://myaccount.google.com/permissions.
 
+## v12: living sky, Weekly Wrapped, auto-plan
+
+- **Living sky** behind the Today hero, drawn on a canvas from the real time and weather:
+  - Sky colours follow dawn, day, golden hour and night, with the sun or moon moving along an arc between today's sunrise and sunset.
+  - Stars twinkle at night; clouds drift; rain, snow, fog and storm flashes show up as they happen.
+  - A label shows the phase and conditions. It keeps text readable in light and dark themes and respects reduced motion.
+- **Weekly Wrapped** (🎬 in the Level card or the HUD): an 8-slide animated story of the last 7 days.
+  - A persona (The Machine, Deep Diver, Early Riser, Night Owl, Athlete Mode, Market Mind, The Closer…) and tasks finished vs last week, with a per-day chart.
+  - Your best day and peak hour; XP, focus, habits, journal and training; money and the practice portfolio; and your wins.
+  - **Save image** downloads a shareable 1080×1350 PNG; **Save to today's page** writes the summary. Navigate with the arrow keys, Space and Esc, or tap. Pure maths in `core/wrapped.ts`.
+- **New routine actions**: `plan_day` (runs the existing day planner and writes the plan to today's page) and `wrapped` (saves the Weekly Wrapped). New templates: "Morning auto-plan" (weekdays 7:45) and "Sunday Wrapped" (Sun 8 pm).
+- The Planner can show `weekly_wrapped`; `/api/wrapped`, `POST /api/wrapped/save`.
+
+## v11: HUD, routines, levels
+
+- **J.A.R.V.I.S. HUD** (◉ in the header, or press **H**; Esc closes): full-screen animated arc reactor. Its rings show the day elapsed, tasks done, habits and level progress; there's a live clock with a seconds ring and a typed greeting. Panels show next up (live countdown), priorities, autopilot, weather, markets and money. 🔊 reads it aloud. Respects reduced motion.
+- **Routines** (Plan tab, or ask the Planner "every Sunday at 6 pm, save my weekly review"): "when X, do Y" automations run by `jarvis app`, each at most once a day.
+  - Triggers: every day, weekdays, weekly, after market close, rain tomorrow ≥ N%, N+ overdue tasks.
+  - Actions: add a task (kept verbatim, due today), write on today's page, Windows notification, save weekly review, save briefing, ask an agent (answer saved to today's page).
+  - Seven one-click templates. Local actions only: a routine can never email, book, buy or delete.
+- **Autopilot feed** (Today): everything Jarvis did by itself (routines, alerts, recaps, snapshots, backups).
+- **Level & streak** (Today) and **Achievements** (Insights): XP from real, applied actions (finishing tasks, habits, journal, training, focus, reviews, practice trades…), levels with titles, day streaks, a 7-day XP chart and 18 achievements with progress bars. Pure maths in `core/xp.ts`.
+
+## v10: 3D/4D views and market autopilot
+
+- **Market galaxy · 4D** (Markets tab): every ticker is a planet in a 3D box. x = return over the range, y = RSI, z = volatility, and the 4th dimension is time: ▶ Play replays the whole range with trails. Drag to rotate, ＋/－ to zoom, hover for details, click a planet to open its chart. Pure maths in `core/markets.ts#trajectory`.
+- **Your day in 3D** (Today): a 24-hour dial with events as walls (height = length), timed tasks as beacons, to-dos orbiting a core that fills as you finish them, daylight from sunrise to sunset, and a live "now" hand.
+- **Autopilot** (runs from `jarvis app`): price / daily-move / RSI alerts checked every 5 minutes while the US market is open (Windows notification + a line in today's page, at most once a day per alert); after the 4:00 pm ET close, a recap is saved to today's page and the practice portfolio's value is recorded, so a value-over-time chart grows by itself. Market status pill shows open / pre-market / after hours and the countdown.
+- Alerts can also be set by the Researcher ("alert me if NVDA drops below 170"). Alerts never trade.
+- Tiny dependency-free 3D engine in `ui.html` (`scene3d`): canvas projection, drag/zoom, pauses off-screen, respects reduced motion.
+
 ## v9: Markets tab, trading charts, practice portfolio
 
 - **Markets tab** (key 5): heat map of every followed ticker (watchlist + club notes + practice holdings) coloured by today's move with sparklines; market breadth, best/worst mover; a performance comparison rebased to 0% (toggle tickers); a watchlist table with trend, RSI, 52-week position and a signal score.
@@ -267,3 +298,33 @@ The minimum risk per action kind is fixed in `safety/actions.ts` (`POLICY`); a c
 - Scheduled morning brief by email to vadymclaude@gmail.com (Windows Task Scheduler or a worker).
 - A Telegram or SMS bridge and a voice loop.
 - The web app reads the same vault.
+
+## v13 — Jarvis noticed, Mission Map, skins
+- **Jarvis noticed** (Today): Jarvis spots problems (overdue tasks, too much due today, a habit streak about to break, spending pace over budget, goals behind schedule, stale tasks, free time to focus) and offers a one-tap fix for each.
+- **Morning tidy-up** routine: every morning overdue tasks move to today automatically.
+- **Mission Map** (Insights): goals, projects and tasks as a 3D constellation around you, grouped by area; goals show a progress ring, tasks orbit their project. Drag to rotate, click to open.
+- **Skins** (🎨 in the header): Jarvis, Arc Reactor, Aurora, Neon Tokyo, Sunset, Stark Gold, Matrix (with digital rain). Remembered per browser.
+
+## v14 — Year Rewind, Zen mode, monthly automation
+- **Year Rewind** (🎆 in the Level card, key R, or the banner that appears in December and early January): your whole year as a story: persona, tasks month by month, a 365-day "year in pixels", a 3D helix of every active day, peak month/weekday/hour, the grind, money, wins. Save it to today's page.
+- **Monthly Rewind** routine: on the 1st of each month Jarvis saves your year-so-far Rewind on its own. New routine trigger "every month on day N".
+- **Zen mode** (🧘 next to the focus timer, or key Z): full-screen calm focus with an aurora sky, a breathing orb (4 s in, 4 s out), your timer and task, and focus sounds. Space starts or pauses, Esc exits.
+
+## v15 — Evening shutdown, celebrations, ambient screen
+- **Evening shutdown** (banner after 6 pm, key N, or the "Evening shutdown" routine at 9 pm): shows what you finished today, moves anything unfinished to tomorrow, picks tomorrow's top 3, and writes it all to today's page.
+- **Celebrations**: confetti when you clear everything due today, and a Level Up screen when you reach a new level.
+- **Ambient screen** (key A, or automatically after 4 minutes idle): a calm full-screen clock with the date, weather, your next event and your top task over slowly drifting light. Move the mouse to come back. Turn the automatic part off from the command palette.
+
+## v16 — Habit garden, seasons, Sunday week plan
+- **Habit garden** (Habits card): every habit is a plant. It grows taller and leafier with your streak, blooms when you've done it today, and glows with fireflies at night. Click a plant to check it off.
+- **Seasons**: gentle snow in winter, petals in spring, fireflies in summer and falling leaves in autumn drift over the dashboard, plus twinkling holiday lights from Dec 15 to Jan 1. Turn them off from the command palette.
+- **Sunday week plan** routine: every Sunday evening Jarvis writes your week ahead to the page (each day's tasks and events, the heaviest and the lightest day).
+
+## v17 — Showcase mode
+- **Showcase** (▶ in the header, key S, or open `http://127.0.0.1:4777/?show=1`): a cinematic, narrated tour of Jarvis for showing it to people. Black cinema bars, a spotlight that glides to each feature (your day, Jarvis noticed, the habit garden, focus, your level, routines, the 3D market galaxy, the Mission Map, skins, the HUD) and an outro card with your live stats.
+- Arrow keys step through it, Space pauses, Esc exits, 🔊 turns narration on or off.
+- **Kiosk**: `?show=loop` (or "Showcase on loop" in the palette) plays it on repeat, for a TV or a second screen.
+
+## v18 — Cinematic morning briefing
+- The first time you open Jarvis each morning (4 am to noon), it plays a short full-screen briefing over an animated sunrise: your greeting and the day's headline, the weather with what to wear, your schedule, your top 3 tasks and today's habits, and what Jarvis did while you were away. Then "Let's go" drops you into the dashboard.
+- Press **M** to replay it any time. Turn the automatic part off from the command palette. Narration uses the same 🔊 setting as Showcase mode.

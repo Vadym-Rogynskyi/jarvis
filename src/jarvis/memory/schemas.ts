@@ -300,6 +300,37 @@ export const PaperTradeSchema = z.object({
 });
 export type PaperTrade = z.infer<typeof PaperTradeSchema>;
 
+/** Price / move / RSI alert, checked by the scheduler while markets are open. Reminds only; never trades. */
+export const PriceAlertSchema = z.object({
+  ...base,
+  symbol: z.string().regex(/^[A-Z.^=-]{1,10}$/),
+  kind: z.enum(["above", "below", "move", "rsi_above", "rsi_below"]),
+  value: z.number().positive(),
+  note: z.string().optional(),
+  active: z.boolean().default(true),
+  lastFiredAt: z.string().optional(),
+  firedCount: z.number().int().nonnegative().default(0),
+});
+export type PriceAlert = z.infer<typeof PriceAlertSchema>;
+
+/** End-of-day value of the practice portfolio (one per trading day). */
+export const EquitySnapshotSchema = z.object({ ...base, day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), total: z.number(), cash: z.number(), invested: z.number(), returnPct: z.number() });
+export type EquitySnapshot = z.infer<typeof EquitySnapshotSchema>;
+
+/** User-defined automation: when <trigger>, do <action>. Local actions only. */
+export const RoutineSchema = z.object({
+  ...base,
+  name: z.string().min(1).max(80),
+  icon: z.string().max(8).optional(), // emoji can be several UTF-16 units (ZWJ, variation selectors)
+  enabled: z.boolean().default(true),
+  trigger: z.object({ type: z.enum(["daily", "weekdays", "weekly", "market_close", "rain_tomorrow", "overdue", "monthly"]), time: z.string().regex(/^\d{1,2}:\d{2}$/).optional(), weekday: z.number().int().min(1).max(7).optional(), threshold: z.number().min(0).max(100).optional(), monthday: z.number().int().min(1).max(28).optional() }),
+  action: z.object({ type: z.enum(["task", "note", "notify", "review", "briefing", "agent", "plan_day", "wrapped", "tidy", "rewind", "shutdown", "week_plan"]), text: z.string().max(1000).optional(), agent: z.string().optional() }),
+  lastRunAt: z.string().optional(),
+  runCount: z.number().int().nonnegative().default(0),
+  lastResult: z.string().optional(),
+});
+export type Routine = z.infer<typeof RoutineSchema>;
+
 /** Career: a job / internship application. */
 export const ApplicationSchema = z.object({
   ...base,

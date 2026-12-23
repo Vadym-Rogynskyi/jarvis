@@ -90,7 +90,7 @@ describe("life modules", () => {
     expect((await post("stocks", { symbol: "wmt", thesis: "Grocery share gains", stance: "bull", target: 120 })).json.ok).toBe(true);
     expect((await post("applications", { company: "Deloitte", role: "Analytics intern", deadline: "dec 15" })).json.ok).toBe(true);
     const d = await get("dashboard");
-    expect(d.apiVersion).toBe(9);
+    expect(d.apiVersion).toBe(15);
     expect(d.coaching.players[0]).toMatchObject({ name: "Mehetia", sessions: 1 });
     expect(d.coaching.weekMinutes).toBe(90);
     expect(d.stocks[0]).toMatchObject({ symbol: "WMT", stance: "bull", target: 120 });
@@ -205,7 +205,7 @@ describe("v7: goals, journal, training, reading, week, insights, search", () => 
     await start();
     expect((await post("goals", { title: "Land a summer internship", target: "apr 1", milestones: ["Resume", "10 applications"], area: "career" })).json.ok).toBe(true);
     let d = await get("dashboard");
-    expect(d.apiVersion).toBe(9);
+    expect(d.apiVersion).toBe(15);
     const g = d.goals[0];
     expect(g.progress).toMatchObject({ pct: 0, how: "milestones" });
     await post(`goals/${g.id}/update`, { toggle: g.milestones[0].id });
@@ -248,7 +248,7 @@ describe("v8: details everywhere", () => {
     expect(d.item).toMatchObject({ notes: "Use the NPV table", estimateMin: 90 });
     expect(d.history.length).toBeGreaterThanOrEqual(3);
     const dash = await get("dashboard");
-    expect(dash.apiVersion).toBe(9);
+    expect(dash.apiVersion).toBe(15);
     expect(dash.taskStats.subtasksOpen).toBe(1);
     expect(dash.time.year).toBeGreaterThan(90);
     expect((await get("activity?group=Tasks")).items[0].kind).toBe("task.update");
@@ -304,5 +304,196 @@ describe("v9: trading charts", () => {
     expect((await get("portfolio")).positions).toHaveLength(0);
     const audit = fs.readFileSync(path.join(dir, "audit.jsonl"), "utf8");
     expect(audit).toMatch(/paper\.buy/);
+  });
+});
+
+describe("v10: market automation", () => {
+  const startFx = async (now: string) => {
+    const env = { JARVIS_OFFLINE: "1", JARVIS_BACKUP_DIR: backups } as unknown as NodeJS.ProcessEnv;
+    server = createJarvisServer({ vaultRoot: dir, now, env, notifier: notifier as never, fixtures: true, phoneBind: "127.0.0.1" });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  };
+
+  it("checks alerts during market hours once a day, and validates input", async () => {
+    await startFx("2026-12-10T10:15");
+    expect((await post("alerts", { symbol: "AAPL", kind: "above", value: 1, note: "test" })).status).toBe(200);
+    await post("alerts", { symbol: "NVDA", kind: "below", value: 1 });
+    expect((await post("alerts", { symbol: "AAPL", kind: "sideways", value: 1 })).status).toBeGreaterThanOrEqual(400);
+    expect((await post("alerts", { symbol: "AAPL", kind: "rsi_above", value: 120 })).status).toBeGreaterThanOrEqual(400);
+    const fired = await server.jarvis.tick();
+    expect(fired.filter((k) => k.startsWith("alert:"))).toHaveLength(1);
+    expect(notifier.toast).toHaveBeenCalledWith("🔔 Jarvis price alert", expect.stringMatching(/AAPL is at \$[\d.]+, above your \$1\.00 line/));
+    const alerts = await get("alerts");
+    expect(alerts.find((x: { symbol: string }) => x.symbol === "AAPL").firedCount).toBe(1);
+    // same day: no repeat
+    expect((await server.jarvis.tick()).filter((k) => k.startsWith("alert:"))).toHaveLength(0);
+    // pause → toggle works
+    const id = alerts.find((x: { symbol: string }) => x.symbol === "NVDA").id;
+    await post(`alerts/${id}/toggle`);
+    expect((await get("alerts")).find((x: { id: string }) => x.id === id).active).toBe(false);
+    await post(`alerts/${id}/remove`);
+    expect(await get("alerts")).toHaveLength(1);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-10.md"), "utf8");
+    expect(page).toMatch(/## Markets[\s\S]*🔔 AAPL is at/);
+  });
+
+  it("saves the close recap and a portfolio snapshot once, after 4:05 pm ET", async () => {
+    await startFx("2026-12-10T16:20");
+    await post("watch", { tickers: ["AAPL", "NVDA"] });
+    await post("paper", { symbol: "AAPL", side: "buy", qty: 3 });
+    const fired = await server.jarvis.tick();
+    expect(fired).toContain("close:2026-12-10");
+    expect(notifier.toast).toHaveBeenCalledWith("📊 Market close", expect.stringMatching(/^Watchlist (up|down)/));
+    expect((await get("equity"))).toHaveLength(1);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-10.md"), "utf8");
+    expect(page).toMatch(/📊 Watchlist/);
+    expect(page).toMatch(/📊 Practice portfolio/);
+    expect((await server.jarvis.tick())).not.toContain("close:2026-12-10");
+    const m = await get("markets?range=3mo");
+    expect(m.session.state).toBe("after");
+    expect(m.rows[0].traj.length).toBeGreaterThan(10);
+    expect(m.equity).toHaveLength(1);
+  });
+
+  it("does nothing market-related on weekends", async () => {
+    await startFx("2026-12-12T16:20");
+    await post("watch", { tickers: ["AAPL"] });
+    await post("alerts", { symbol: "AAPL", kind: "above", value: 1 });
+    const fired = await server.jarvis.tick();
+    expect(fired.some((k) => k.startsWith("alert:") || k.startsWith("close:"))).toBe(false);
+  });
+});
+
+describe("v11: routines, XP, autopilot", () => {
+  const startFx = async (now: string) => {
+    const env = { JARVIS_OFFLINE: "1", JARVIS_BACKUP_DIR: backups } as unknown as NodeJS.ProcessEnv;
+    server = createJarvisServer({ vaultRoot: dir, now, env, notifier: notifier as never, fixtures: true, phoneBind: "127.0.0.1" });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  };
+
+  it("creates, validates, runs and schedules routines, with an autopilot feed and XP", async () => {
+    await startFx("2026-12-13T18:05"); // Sunday
+    const t = await get("routines");
+    expect(t.templates.length).toBeGreaterThanOrEqual(6);
+    expect((await post("routines", { name: "Bad", trigger: { type: "hourly" }, action: { type: "notify", text: "x" } })).status).toBeGreaterThanOrEqual(400);
+    expect((await post("routines", { name: "No text", trigger: { type: "daily" }, action: { type: "task" } })).status).toBeGreaterThanOrEqual(400);
+    expect((await post("routines", { name: "Sunday review", icon: "🗓", trigger: { type: "weekly", weekday: 7, time: "18:00" }, action: { type: "review" } })).status).toBe(200);
+    expect((await post("routines", { name: "Plan tomorrow", trigger: { type: "daily", time: "21:00" }, action: { type: "task", text: "Plan tomorrow's top 3 today" } })).status).toBe(200);
+    await post("routines", { name: "Note", trigger: { type: "daily", time: "08:00" }, action: { type: "note", text: "Hydrate" } });
+
+    const fired = await server.jarvis.tick();
+    expect(fired.filter((k) => k.startsWith("routine:"))).toHaveLength(2); // review (18:00 Sunday) + note (08:00); not the 21:00 one
+    expect(notifier.toast).toHaveBeenCalledWith("🗓 Sunday review", "Weekly review saved");
+    expect((await server.jarvis.tick()).filter((k) => k.startsWith("routine:"))).toHaveLength(0);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-13.md"), "utf8");
+    expect(page).toMatch(/## Autopilot[\s\S]*Hydrate/);
+
+    const list = (await get("routines")).routines;
+    const plan = list.find((x: { name: string }) => x.name === "Plan tomorrow");
+    expect(plan.when).toBe("Every day at 9:00 pm");
+    const run = await post(`routines/${plan.id}/run`);
+    expect(run.status).toBe(200);
+    const d = await get("dashboard");
+    expect(d.tasks.some((x: { title: string }) => /Plan tomorrow's top 3/.test(x.title))).toBe(true);
+    expect(d.autopilot.length).toBeGreaterThanOrEqual(3);
+    expect(d.autopilot[0].kind).toBe("routine.run");
+    expect(d.xp.level).toBeGreaterThanOrEqual(1);
+    expect(d.xp.xp).toBeGreaterThan(0);
+    expect(d.routinesCount).toBe(3);
+
+    await post(`routines/${plan.id}/toggle`);
+    expect((await get("routines")).routines.find((x: { id: string }) => x.id === plan.id).enabled).toBe(false);
+    await post(`routines/${plan.id}/remove`);
+    expect((await get("routines")).routines).toHaveLength(2);
+    const x = await get("xp");
+    expect(x.badges.find((b: { id: string }) => b.id === "automator").progress).toBe(2);
+  });
+
+  it("plans the day and makes the Weekly Wrapped as routines", async () => {
+    await startFx("2026-12-13T20:05"); // Sunday evening
+    await post("capture", { text: "Write BUS 511 reflection today" });
+    await post("routines", { name: "Sunday Wrapped", icon: "🎬", trigger: { type: "weekly", weekday: 7, time: "20:00" }, action: { type: "wrapped" } });
+    await post("routines", { name: "Auto-plan", trigger: { type: "daily", time: "07:45" }, action: { type: "plan_day" } });
+    const fired = await server.jarvis.tick();
+    expect(fired.filter((k) => k.startsWith("routine:"))).toHaveLength(2);
+    expect(notifier.toast).toHaveBeenCalledWith("🎬 Sunday Wrapped", expect.stringMatching(/^🎬 Week 2026-12-07 → 2026-12-13/));
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-13.md"), "utf8");
+    expect(page).toMatch(/## Wrapped[\s\S]*tasks done/);
+    expect(page).toMatch(/## Plan/);
+    const w = await get("wrapped");
+    expect(w.persona.title).toBeTruthy();
+    expect(w.perDay).toHaveLength(7);
+    expect((await post("wrapped/save")).status).toBe(200);
+  });
+
+  it("makes the Year Rewind and saves it monthly by routine", async () => {
+    await startFx("2026-12-01T09:05");
+    await post("capture", { text: "Finish the rewind test today" });
+    const y = await get("wrapped/year");
+    expect(y.year).toBe(2026);
+    expect(y.days).toHaveLength(365);
+    expect(y.months).toHaveLength(12);
+    await post("routines", { name: "Monthly Rewind", icon: "🎆", trigger: { type: "monthly", monthday: 1, time: "09:00" }, action: { type: "rewind" } });
+    const fired = await server.jarvis.tick();
+    expect(fired.filter((k) => k.startsWith("routine:"))).toHaveLength(1);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-01.md"), "utf8");
+    expect(page).toMatch(/## Rewind[\s\S]*2026 Rewind/);
+    const saved = await post("wrapped/year/save");
+    expect(saved.status).toBe(200);
+    expect(saved.json.lines.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("saves the week ahead by routine", async () => {
+    await startFx("2026-12-13T19:05");
+    const made = await post("routines", { name: "Sunday week plan", icon: "📅", trigger: { type: "weekly", weekday: 7, time: "19:00" }, action: { type: "week_plan" } });
+    const id = made.json.routine?.id ?? (await get("routines")).routines.find((x: { name: string }) => x.name === "Sunday week plan").id;
+    const run = await post(`routines/${id}/run`);
+    expect(run.status).toBe(200);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-13.md"), "utf8");
+    expect(page).toMatch(/## Week plan[\s\S]*Week ahead: heaviest/);
+  });
+
+  it("shuts the day down: carries unfinished tasks to tomorrow, by routine or by hand", async () => {
+    await startFx("2026-12-13T21:05");
+    await post("capture", { text: "Unfinished essay today" });
+    const prev = await get("day/shutdown");
+    expect(prev.carryIds.length).toBeGreaterThanOrEqual(1);
+    await post("routines", { name: "Evening shutdown", icon: "🌙", trigger: { type: "daily", time: "21:00" }, action: { type: "shutdown" } });
+    const fired = await server.jarvis.tick();
+    expect(fired.filter((k) => k.startsWith("routine:"))).toHaveLength(1);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-13.md"), "utf8");
+    expect(page).toMatch(/## Shutdown[\s\S]*Tomorrow's top 3/);
+    const d = await get("dashboard");
+    expect(d.tasks.find((x: { title: string }) => x.title.startsWith("Unfinished essay")).due).toBe("2026-12-14");
+    const r = await post("day/shutdown");
+    expect(r.status).toBe(200);
+    expect(r.json.moved).toBe(0);
+  });
+
+  it("shows nudges with one-tap fixes and tidies up overdue tasks automatically", async () => {
+    await startFx("2026-12-13T07:05");
+    await post("capture", { text: "Old thing due 2026-12-01" });
+    await post("capture", { text: "Another old thing due 2026-12-05" });
+    const d = await get("dashboard");
+    const n = d.nudges.find((x: { id: string }) => x.id === "overdue");
+    expect(n.action.ids.length).toBe(2);
+    expect((await post("nudges/reschedule", { ids: [], to: "today" })).status).toBe(400);
+    const r = await post("nudges/reschedule", { ids: [n.action.ids[0]], to: "tomorrow" });
+    expect(r.json.moved).toBe(1);
+    await post("routines", { name: "Morning tidy-up", icon: "🧹", trigger: { type: "daily", time: "07:00" }, action: { type: "tidy" } });
+    await server.jarvis.tick();
+    expect(notifier.toast).toHaveBeenCalledWith("🧹 Morning tidy-up", "Tidied up: moved 1 overdue task to today");
+    expect((await get("dashboard")).nudges.some((x: { id: string }) => x.id === "overdue")).toBe(false);
+  });
+
+  it("runs agent routines through the injected agent and saves the answer", async () => {
+    await startFx("2026-12-11T17:10"); // Friday
+    await post("routines", { name: "Friday coach", icon: "🤖", trigger: { type: "weekly", weekday: 5, time: "17:00" }, action: { type: "agent", agent: "research", text: "Summarize my week" } });
+    const fired = await server.jarvis.tick();
+    expect(fired.some((k) => k.startsWith("routine:"))).toBe(true);
+    const page = fs.readFileSync(path.join(dir, "daily", "2026-12-11.md"), "utf8");
+    expect(page).toMatch(/## Autopilot[\s\S]*\*\*Friday coach\*\*/);
   });
 });

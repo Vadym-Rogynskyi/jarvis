@@ -2,6 +2,8 @@ import { DateTime } from "luxon";
 import type { Assistant } from "../app/assistant";
 import { renderBriefingMarkdown, type Briefing } from "../core/briefing";
 import type { Notifier } from "../integrations/notify";
+import { marketSession } from "../core/markets";
+import { routineDue } from "../core/routines";
 
 /**
  * Proactive Jarvis: runs every minute while the app is open (it starts with Windows).
@@ -9,11 +11,15 @@ import type { Notifier } from "../integrations/notify";
  *  - morning briefing at 7:00 (saved to today's page, a notification, and an email to your own
  *    address if you switched that on in Settings); catches up until noon if the PC was asleep
  *  - an evening wrap-up nudge, and a weekly folder backup
+ *  - price/RSI alerts every 5 min during US market hours; a recap + practice-portfolio snapshot after the close
+ *  - user routines ("when X, do Y"), each at most once a day
  * Each nudge fires once (remembered in the vault cache).
  */
 export interface SchedulerDeps {
   assistant: () => Assistant;
   notifier: Notifier;
+  /** Lets "agent" routines ask an agent (the server owns the model client and env). */
+  askAgent?: (agent: string, message: string) => Promise<string>;
 }
 
 const SENT = "scheduler-sent";
@@ -69,6 +75,40 @@ export function createScheduler(deps: SchedulerDeps) {
         const left = a.vault.list("tasks").filter((t) => t.status === "open" && t.due && t.due <= today).length;
         await toast("🌙 Time to wrap up", `${doneToday} done today${left ? ` · ${left} still due` : ""}. Open Jarvis → Wrap up day.`);
       });
+    }
+
+    // Markets (v10): alerts every 5 min while the US market is open or in after-hours, then an
+    // end-of-day recap + practice-portfolio snapshot after the 4:00 pm ET close. Reminders only; never trades.
+    const sess = marketSession(now);
+    const nyDay = now.setZone("America/New_York").toISODate();
+    if ((sess.state === "open" || sess.state === "after") && now.minute % 5 === 0 && a.vault.list("alerts").some((x) => x.active)) {
+      const r = await a.checkAlerts().catch(() => ({ fired: [] as { message: string }[] }));
+      for (const f of r.fired) {
+        await toast("🔔 Jarvis price alert", f.message);
+        fired.push(`alert:${f.message}`);
+      }
+    }
+    const ny = now.setZone("America/New_York");
+    if (ny.weekday <= 5 && (ny.hour > 16 || (ny.hour === 16 && ny.minute >= 5)) && a.tickers().length) {
+      await once(`close:${nyDay}`, async () => {
+        await a.snapshotEquity();
+        const { lines } = await a.saveMarketRecap();
+        await toast("📊 Market close", lines[0] ?? "Recap saved to today's page");
+      });
+    }
+
+    // Routines (v11): user automations, each at most once a day; local actions only.
+    const routines = a.vault.list("routines").filter((r) => r.enabled);
+    if (routines.length) {
+      const ctx = await a.routineContext(Boolean(sent[`close:${nyDay}`]) && ny.weekday <= 5);
+      for (const r of routines) {
+        const why = routineDue(r, ctx);
+        if (!why) continue;
+        await once(`routine:${r.id}:${a.today()}`, async () => {
+          const { message } = await a.runRoutine(r.id, why, deps.askAgent);
+          await toast(`${r.icon ?? "⚙"} ${r.name}`, message);
+        });
+      }
     }
 
     // Weekly backup.
