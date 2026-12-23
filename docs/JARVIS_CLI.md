@@ -324,3 +324,7 @@ The minimum risk per action kind is fixed in `safety/actions.ts` (`POLICY`); a c
 - **Showcase** (▶ in the header, key S, or open `http://127.0.0.1:4777/?show=1`): a cinematic, narrated tour of Jarvis for showing it to people. Black cinema bars, a spotlight that glides to each feature (your day, Jarvis noticed, the habit garden, focus, your level, routines, the 3D market galaxy, the Mission Map, skins, the HUD) and an outro card with your live stats.
 - Arrow keys step through it, Space pauses, Esc exits, 🔊 turns narration on or off.
 - **Kiosk**: `?show=loop` (or "Showcase on loop" in the palette) plays it on repeat, for a TV or a second screen.
+
+## v18 — Cinematic morning briefing
+- The first time you open Jarvis each morning (4 am to noon), it plays a short full-screen briefing over an animated sunrise: your greeting and the day's headline, the weather with what to wear, your schedule, your top 3 tasks and today's habits, and what Jarvis did while you were away. Then "Let's go" drops you into the dashboard.
+- Press **M** to replay it any time. Turn the automatic part off from the command palette. Narration uses the same 🔊 setting as Showcase mode.
